@@ -77,6 +77,20 @@ pub struct Ac17MasterKey {
     pub b: Vec<Fr>,
 }
 
+// Clear owned key storage on normal drop and native panic unwinding. This does
+// not cover scalar/group temporaries or copies made inside pairing arithmetic.
+impl Drop for Ac17MasterKey {
+    fn drop(&mut self) {
+        unsafe {
+            std::ptr::write_volatile(&mut self.g, G1::zero());
+            std::ptr::write_volatile(&mut self.h, G2::zero());
+            for v in &mut self.g_k { std::ptr::write_volatile(v, G1::zero()); }
+            for v in self.a.iter_mut().chain(self.b.iter_mut()) { std::ptr::write_volatile(v, Fr::zero()); }
+        }
+        std::sync::atomic::compiler_fence(std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
 /// An AC17 Ciphertext (CT)
 #[derive(Clone, PartialEq, Debug)]
 #[cfg_attr(feature = "borsh", derive(BorshSerialize, BorshDeserialize))]
@@ -136,8 +150,46 @@ pub struct Ac17CpSecretKey {
     pub sk: Ac17SecretKey,
 }
 
+impl Drop for Ac17SecretKey {
+    fn drop(&mut self) {
+        use zeroize::Zeroize;
+        unsafe {
+            for v in &mut self.k_0 { std::ptr::write_volatile(v, G2::zero()); }
+            for v in &mut self.k_p { std::ptr::write_volatile(v, G1::zero()); }
+            for (name, values) in &mut self.k {
+                name.zeroize();
+                for v in values { std::ptr::write_volatile(v, G1::zero()); }
+            }
+        }
+        std::sync::atomic::compiler_fence(std::sync::atomic::Ordering::SeqCst);
+    }
+}
+impl Drop for Ac17CpSecretKey {
+    fn drop(&mut self) {
+        use zeroize::Zeroize;
+        for attr in &mut self.attr { attr.zeroize(); }
+    }
+}
+
 /// The assumption size of the pairing in the AC17 scheme.
 const ASSUMPTION_SIZE: usize = 2;
+
+// Own random-scalar vectors so early returns also clear their live elements.
+#[derive(Default)]
+struct SecretScalars(Vec<Fr>);
+impl std::ops::Deref for SecretScalars {
+    type Target = Vec<Fr>;
+    fn deref(&self) -> &Vec<Fr> { &self.0 }
+}
+impl std::ops::DerefMut for SecretScalars {
+    fn deref_mut(&mut self) -> &mut Vec<Fr> { &mut self.0 }
+}
+impl Drop for SecretScalars {
+    fn drop(&mut self) {
+        for scalar in &mut self.0 { unsafe { std::ptr::write_volatile(scalar, Fr::zero()); } }
+        std::sync::atomic::compiler_fence(std::sync::atomic::Ordering::SeqCst);
+    }
+}
 
 /// The setup algorithm of both AC17CP and AC17KP. Generates an Ac17PublicKey and an Ac17MasterKey.
 pub fn setup() -> (Ac17PublicKey, Ac17MasterKey) {
@@ -203,7 +255,7 @@ pub fn cp_keygen(
     // random number generator
     let mut rng = rand::thread_rng();
     // pick randomness
-    let mut r: Vec<Fr> = Vec::new();
+    let mut r = SecretScalars::default();
     let mut sum = Fr::zero();
     for _i in 0usize..ASSUMPTION_SIZE {
         let random:Fr = rng.gen();
@@ -211,7 +263,7 @@ pub fn cp_keygen(
         sum = sum + random;
     }
     // first compute Br as it will be used later
-    let mut br: Vec<Fr> = Vec::new();
+    let mut br = SecretScalars::default();
     for _i in 0usize..ASSUMPTION_SIZE {
         br.push(msk.b[_i.clone()] * r[_i])
     }
@@ -223,7 +275,7 @@ pub fn cp_keygen(
     }
     // compute [W_1 Br]_1, ...
     let mut k: Vec<(String, Vec<G1>)> = Vec::new();
-    let a = msk.a.clone();
+    let a = &msk.a;
     for attr in attributes {
         let mut key: Vec<G1> = Vec::new();
         let sigma_attr:Fr = rng.gen();
@@ -245,7 +297,7 @@ pub fn cp_keygen(
     }
     // compute [k + VBr]_1
     let mut _k_p: Vec<G1> = Vec::new();
-    let _g_k = msk.g_k.clone();
+    let _g_k = &msk.g_k;
     let _sigma:Fr = rng.gen();
     for _t in 0usize..ASSUMPTION_SIZE {
         let mut _prod = _g_k[_t];
@@ -286,11 +338,11 @@ pub fn cp_encrypt(
     match parse(policy, language) {
         Ok(_policy) => {
             // an msp policy from the given String
-            let msp: AbePolicy = AbePolicy::from_policy(&_policy).unwrap();
+            let msp: AbePolicy = AbePolicy::from_policy(&_policy)?;
             let num_cols = msp.m[0].len();
             let num_rows = msp.m.len();
             // pick randomness
-            let mut s: Vec<Fr> = Vec::new();
+            let mut s = SecretScalars::default();
             let mut sum = Fr::zero();
             for _i in 0usize..ASSUMPTION_SIZE {
                 let random:Fr = rng.gen();
@@ -365,7 +417,7 @@ pub fn cp_encrypt(
             // random msg
             let msg: Gt = rng.gen();
             //Encrypt plaintext using derived key from secret
-            match encrypt_symmetric(msg, &plaintext.to_vec()) {
+            match encrypt_symmetric(msg, plaintext) {
                 Ok(ct) => {
                     Ok(Ac17CpCiphertext {
                         policy: (policy.to_string(), language),

@@ -75,9 +75,9 @@ if [[ "$MODE" == pdf ]]; then
   mkdir -p "$DEPS/lib/pqc-underskrift"
   target_dir="$WORK/pqc-underskrift-target"
   if (( windows )); then target_dir="$(cygpath -am "$target_dir")"; fi
-  export CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_PANIC=abort
-  export RUSTFLAGS='-C panic=abort'
-  CARGO_TARGET_DIR="$target_dir" cargo +"$rust_toolchain" rustc -Zbuild-std=std,panic_abort \
+  export CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_PANIC=unwind
+  export RUSTFLAGS='-C panic=unwind'
+  CARGO_TARGET_DIR="$target_dir" cargo +"$rust_toolchain" rustc -Zbuild-std=std,panic_unwind \
     --locked --release --jobs "$JOBS" --target wasm32-unknown-emscripten \
     --manifest-path bindings/ffi/pqc-underskrift/Cargo.toml \
     --lib --crate-type staticlib --no-default-features
@@ -113,7 +113,7 @@ mkdir -p "$WORK/cryptopp" "$DEPS/include/cryptopp" "$DEPS/lib/cryptopp"
 cp -a vendor/cryptopp/. "$WORK/cryptopp/"
 make -C "$WORK/cryptopp" clean >/dev/null 2>&1 || true
 make -C "$WORK/cryptopp" -j"$JOBS" static CXX=em++ AR=emar RANLIB=emranlib \
-  CXXFLAGS='-O2 -DNDEBUG -DCRYPTOPP_DISABLE_ASM -fexceptions'
+  CXXFLAGS='-O2 -DNDEBUG -DCRYPTOPP_DISABLE_ASM -fwasm-exceptions'
 cp "$WORK/cryptopp/libcryptopp.a" "$DEPS/lib/cryptopp/"
 cp "$WORK/cryptopp/"*.h "$DEPS/include/cryptopp/"
 
@@ -134,10 +134,10 @@ mkdir -p "$DEPS/lib/liboqs" "$DEPS/include/liboqs"
 cp "$WORK/oqs-install/lib/liboqs.a" "$DEPS/lib/liboqs/"
 cp -R "$WORK/oqs-install/include/oqs" "$DEPS/include/liboqs/"
 
-# Rebuild std with the installed Emscripten ABI. Both Rust archives use abort
-# panics and no LTO; the C++ layer retains its own exception handling.
-export CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_PANIC=abort
-export RUSTFLAGS='-C panic=abort'
+# Rebuild std with the installed Emscripten ABI. Rust and C++ consistently use
+# native WASM exceptions so Rust catch_unwind can contain backend panics.
+export CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_PANIC=unwind
+export RUSTFLAGS='-C panic=unwind'
 for dep in rabe covercrypt; do
   if [[ "$dep" == rabe ]]; then
     manifest=bindings/ffi/rabe/Cargo.toml; name=rabe_ffi
@@ -149,7 +149,7 @@ for dep in rabe covercrypt; do
   echo "==> $dep (Rust/Emscripten static archive)"
   target_dir="$WORK/rust-$dep"
   if (( windows )); then target_dir="$(cygpath -am "$target_dir")"; fi
-  CARGO_TARGET_DIR="$target_dir" cargo +"$rust_toolchain" rustc -Zbuild-std=std,panic_abort \
+  CARGO_TARGET_DIR="$target_dir" cargo +"$rust_toolchain" rustc -Zbuild-std=std,panic_unwind \
     --locked --release --jobs "$JOBS" --target wasm32-unknown-emscripten \
     --manifest-path "$manifest" --lib --crate-type staticlib
   mkdir -p "$DEPS/lib/$dep" "$DEPS/include/$dep"
@@ -161,7 +161,9 @@ echo '==> CIRCL FFI (Go js/wasm runtime)'
 mkdir -p "$DEPS/lib/circl"
 (
   cd bindings/ffi/circl
-  GOOS=js GOARCH=wasm CGO_ENABLED=0 go build -mod=readonly -p "$JOBS" -o "$DEPS/lib/circl/circl_ffi.wasm" .
+  # SDK source fingerprints already record provenance. Avoid Go invoking git
+  # status on the entire SDK (including large tracked artifacts) through WSL.
+  GOOS=js GOARCH=wasm CGO_ENABLED=0 go build -buildvcs=false -mod=readonly -p "$JOBS" -o "$DEPS/lib/circl/circl_ffi.wasm" .
   cp "$DEPS/lib/circl/circl_ffi.wasm" "$DEPS/lib/circl/tkn20.wasm"
   goroot="$(go env GOROOT)"
   if (( windows )); then goroot="$(cygpath -u "$goroot")"; fi

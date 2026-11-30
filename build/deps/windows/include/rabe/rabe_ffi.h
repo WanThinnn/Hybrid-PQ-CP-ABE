@@ -19,7 +19,20 @@ extern "C"
         HCPABE_RABE_INVALID_INPUT = -1,
         HCPABE_RABE_INVALID_KEY = -2,
         HCPABE_RABE_CRYPTO_ERROR = -3,
-        HCPABE_RABE_PANIC = -4
+        HCPABE_RABE_PANIC = -4,
+        HCPABE_RABE_LIMIT = -5
+    };
+    /* Per-operation budgets (bytes unless stated otherwise). Oversize inputs
+     * return HCPABE_RABE_LIMIT before cryptographic operations. */
+    enum {
+        HCPABE_RABE_MAX_PUBLIC_JSON = 65536,
+        HCPABE_RABE_MAX_KEY_JSON = 1048576,
+        HCPABE_RABE_MAX_CIPHERTEXT_JSON = 8388608,
+        HCPABE_RABE_MAX_MESSAGE = 1048576,
+        HCPABE_RABE_MAX_POLICY = 16384,
+        HCPABE_RABE_MAX_ATTRIBUTES = 128,
+        HCPABE_RABE_MAX_ATTRIBUTE_BYTES = 256,
+        HCPABE_RABE_MAX_POLICY_DEPTH = 32
     };
 
     /* SDK-owned AC17 CP-ABE bridge. Inputs are borrowed pointer/length pairs.

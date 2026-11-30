@@ -189,7 +189,7 @@ class VendorGit:
         attribution = self.root / 'vendor' / name / 'UPSTREAM.md'
         if attribution.is_file():
             text = attribution.read_text(encoding='utf-8')
-            text = re.sub(r'(?m)^(- Vendored commit:\s*`?)[0-9a-f]+(`?)[ \t]*$',
+            text = re.sub(r'(?m)^((?:- )?(?:Vendored|Pinned) commit:[ \t]*`?)[0-9a-f]{40}(`?)[ \t]*$',
                           lambda m: m[1] + revision + m[2], text)
             attribution.write_text(text, encoding='utf-8')
             self.git(name, 'add', '--', 'UPSTREAM.md')

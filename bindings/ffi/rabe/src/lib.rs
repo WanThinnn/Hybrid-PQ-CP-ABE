@@ -10,10 +10,15 @@ use std::{
     ptr, slice,
 };
 use zeroize::Zeroize;
+mod limits;
+mod public_cache;
+use limits::*;
+use zeroize::Zeroizing;
 
 const INPUT: i32 = -1;
 const KEY: i32 = -2;
 const CRYPTO: i32 = -3;
+const LIMIT: i32 = -5;
 type Result<T> = std::result::Result<T, (i32, &'static str)>;
 thread_local! { static ERROR: RefCell<CString> = RefCell::new(CString::default()); }
 
@@ -60,10 +65,14 @@ unsafe fn text<'a>(data: *const u8, len: usize) -> Result<&'a str> {
     Ok(value)
 }
 unsafe fn decode<T: DeserializeOwned>(data: *const u8, len: usize) -> Result<T> {
+    budget(len, MAX_CIPHERTEXT_JSON)?;
     serde_json::from_slice(bytes(data, len)?).map_err(|_| (KEY, "invalid AC17 JSON"))
 }
 fn encode<T: Serialize>(value: &T) -> Result<Vec<u8>> {
-    serde_json::to_vec(value).map_err(|_| (CRYPTO, "AC17 JSON serialization failed"))
+    let mut json = Zeroizing::new(Vec::new());
+    serde_json::to_writer(&mut *json, value)
+        .map_err(|_| (CRYPTO, "AC17 JSON serialization failed"))?;
+    Ok(std::mem::take(&mut *json))
 }
 unsafe fn store(out: *mut RabeBuffer, value: Vec<u8>) {
     if value.is_empty() {
@@ -74,16 +83,41 @@ unsafe fn store(out: *mut RabeBuffer, value: Vec<u8>) {
     (*out).data = Box::into_raw(value) as *mut u8;
 }
 fn valid_master(key: &Ac17MasterKey) -> bool {
-    key.g_k.len() == 3 && key.a.len() == 2 && key.b.len() == 2
+    key.g_k.len() == 3
+        && key.a.len() == 2
+        && key.b.len() == 2
+        && key.a.iter().all(|a| a.inverse().is_some())
 }
 fn valid_public(key: &Ac17PublicKey) -> bool {
     key.h_a.len() == 3 && key.e_gh_ka.len() == 2
 }
 fn valid_secret(key: &Ac17CpSecretKey) -> bool {
-    key.sk.k_0.len() == 3 && key.sk.k_p.len() == 3 && key.sk.k.iter().all(|(_, v)| v.len() == 3)
+    !key.attr.is_empty()
+        && key.attr.len() <= MAX_ATTRIBUTES
+        && key
+            .attr
+            .iter()
+            .all(|a| !a.is_empty() && a.len() <= MAX_ATTRIBUTE_BYTES)
+        && key.sk.k.len() == key.attr.len()
+        && key.sk.k_0.len() == 3
+        && key.sk.k_p.len() == 3
+        && key
+            .sk
+            .k
+            .iter()
+            .all(|(a, v)| a.len() <= MAX_ATTRIBUTE_BYTES && v.len() == 3)
 }
 fn valid_cipher(ct: &Ac17CpCiphertext) -> bool {
-    ct.ct.c_0.len() == 3 && ct.ct.c.iter().all(|(_, v)| v.len() == 3) && ct.ct.ct.len() >= 28
+    ct.ct.c_0.len() == 3
+        && !ct.ct.c.is_empty()
+        && ct.ct.c.len() <= MAX_ATTRIBUTES
+        && ct
+            .ct
+            .c
+            .iter()
+            .all(|(a, v)| a.len() <= MAX_ATTRIBUTE_BYTES + 32 && v.len() == 3)
+        && ct.ct.ct.len() >= 28
+        && ct.ct.ct.len() <= MAX_MESSAGE + 28
 }
 
 /// # Safety
@@ -97,10 +131,10 @@ pub unsafe extern "C" fn hcpabe_rabe_ac17_setup(pk: *mut RabeBuffer, msk: *mut R
             return Err((INPUT, "aliased outputs"));
         }
         let (public, master) = ac17::setup();
-        let public = encode(&public)?;
-        let master = encode(&master)?;
-        store(pk, public);
-        store(msk, master);
+        let mut public = Zeroizing::new(encode(&public)?);
+        let mut master = Zeroizing::new(encode(&master)?);
+        store(pk, std::mem::take(&mut *public));
+        store(msk, std::mem::take(&mut *master));
         Ok(())
     })
 }
@@ -116,15 +150,12 @@ pub unsafe extern "C" fn hcpabe_rabe_ac17_keygen(
 ) -> i32 {
     boundary(|| {
         output(sk)?;
+        budget(msk_len, MAX_KEY_JSON)?;
+        budget(attributes_len, MAX_ATTRIBUTES * (MAX_ATTRIBUTE_BYTES + 1))?;
+        let attrs = limits::attributes(text(attributes, attributes_len)?)?;
         let master: Ac17MasterKey = decode(msk, msk_len)?;
         if !valid_master(&master) {
             return Err((KEY, "invalid AC17 master-key shape"));
-        }
-        let attrs: Vec<&str> = text(attributes, attributes_len)?
-            .split_whitespace()
-            .collect();
-        if attrs.is_empty() {
-            return Err((INPUT, "empty attribute list"));
         }
         let secret =
             ac17::cp_keygen(&master, &attrs).map_err(|_| (CRYPTO, "AC17 key generation failed"))?;
@@ -146,13 +177,14 @@ pub unsafe extern "C" fn hcpabe_rabe_ac17_encrypt(
 ) -> i32 {
     boundary(|| {
         output(ciphertext)?;
-        let public: Ac17PublicKey = decode(pk, pk_len)?;
-        if !valid_public(&public) {
-            return Err((KEY, "invalid AC17 public-key shape"));
-        }
+        budget(message_len, MAX_MESSAGE)?;
+        budget(policy_len, MAX_POLICY)?;
+        budget(pk_len, MAX_PUBLIC_JSON)?;
+        let public = public_cache::get(pk, pk_len)?;
         let policy = text(policy, policy_len)?;
-        let message = bytes(message, message_len)?.to_vec();
-        let ct = ac17::cp_encrypt(&public, policy, &message, PolicyLanguage::HumanPolicy)
+        limits::policy(policy, PolicyLanguage::HumanPolicy)?;
+        let message = bytes(message, message_len)?;
+        let ct = ac17::cp_encrypt(&public, policy, message, PolicyLanguage::HumanPolicy)
             .map_err(|_| (CRYPTO, "AC17 encryption or policy parsing failed"))?;
         store(ciphertext, encode(&ct)?);
         Ok(())
@@ -170,11 +202,14 @@ pub unsafe extern "C" fn hcpabe_rabe_ac17_decrypt(
 ) -> i32 {
     boundary(|| {
         output(message)?;
+        budget(sk_len, MAX_KEY_JSON)?;
+        budget(ciphertext_len, MAX_CIPHERTEXT_JSON)?;
         let secret: Ac17CpSecretKey = decode(sk, sk_len)?;
         let ct: Ac17CpCiphertext = decode(ciphertext, ciphertext_len)?;
         if !valid_secret(&secret) || !valid_cipher(&ct) {
             return Err((KEY, "invalid AC17 key/ciphertext shape"));
         }
+        limits::policy(&ct.policy.0, ct.policy.1)?;
         let plaintext = ac17::cp_decrypt(&secret, &ct)
             .map_err(|_| (CRYPTO, "AC17 policy or authentication check failed"))?;
         store(message, plaintext);
@@ -210,6 +245,7 @@ mod tests {
                 .to_bytes()
                 .is_empty()
         );
+        #[cfg(not(target_family = "wasm"))]
         std::thread::spawn(|| {
             assert!(
                 unsafe { std::ffi::CStr::from_ptr(hcpabe_rabe_last_error()) }

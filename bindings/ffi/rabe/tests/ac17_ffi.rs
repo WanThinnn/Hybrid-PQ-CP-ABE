@@ -3,6 +3,86 @@ use rabe_ffi::*;
 use serde_json::{json, Value};
 use std::ptr;
 
+#[test]
+fn enforces_resource_budgets_and_rejects_degenerate_secrets() {
+    unsafe {
+        let fixture: Value =
+            serde_json::from_str(include_str!("../../../../tests/fixtures/ac17-legacy.json"))
+                .unwrap();
+        let pk = serde_json::to_vec(&fixture["public_key"]).unwrap();
+        let msk = serde_json::to_vec(&fixture["master_key"]).unwrap();
+        let mut output = Buffer::new();
+        assert_eq!(
+            hcpabe_rabe_ac17_encrypt(
+                ptr::null(),
+                65537,
+                ptr::null(),
+                0,
+                ptr::null(),
+                0,
+                &mut output.0
+            ),
+            -5
+        );
+        assert_eq!(
+            hcpabe_rabe_ac17_encrypt(
+                pk.as_ptr(),
+                pk.len(),
+                ptr::null(),
+                0,
+                ptr::null(),
+                1048577,
+                &mut output.0
+            ),
+            -5
+        );
+        let attrs = vec!["a"; 129].join(" ");
+        assert_eq!(
+            hcpabe_rabe_ac17_keygen(
+                msk.as_ptr(),
+                msk.len(),
+                attrs.as_ptr(),
+                attrs.len(),
+                &mut output.0
+            ),
+            -5
+        );
+        for policy in [
+            format!("{}\"a\"{}", "(".repeat(33), ")".repeat(33)),
+            vec!["\"a\""; 129].join(" and "),
+        ] {
+            assert_eq!(
+                hcpabe_rabe_ac17_encrypt(
+                    pk.as_ptr(),
+                    pk.len(),
+                    policy.as_ptr(),
+                    policy.len(),
+                    ptr::null(),
+                    0,
+                    &mut output.0
+                ),
+                -5
+            );
+            assert!(output.0.data.is_null());
+        }
+        let mut master: rabe::schemes::ac17::Ac17MasterKey = serde_json::from_slice(&msk).unwrap();
+        // A zero scalar previously reached inverse().unwrap() in the backend.
+        master.a[0] = master.a[0] - master.a[0];
+        let invalid = serde_json::to_vec(&master).unwrap();
+        assert_eq!(
+            hcpabe_rabe_ac17_keygen(
+                invalid.as_ptr(),
+                invalid.len(),
+                b"a".as_ptr(),
+                1,
+                &mut output.0
+            ),
+            -2
+        );
+        assert!(rabe::utils::aes::decrypt_symmetric(vec![0u8; 32], &[]).is_err());
+    }
+}
+
 struct Buffer(RabeBuffer);
 impl Buffer {
     fn new() -> Self {

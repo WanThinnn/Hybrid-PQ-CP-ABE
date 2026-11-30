@@ -7,6 +7,12 @@ The default Emscripten factory is available for compatibility. [JavaScript SDK g
 The build includes AC17, TKN20, CoverCrypt, parameterized AES-GCM, ML-DSA and
 standalone ML-KEM, and the CLI entry point.
 
+Rust archives use `panic=unwind` with native WebAssembly exception handling.
+The C++ core and Crypto++ are built with `-fwasm-exceptions` to match. The
+runtime must support native WASM exceptions; use the Node version supplied by
+the activated Emscripten SDK for build verification. Custom consumers must
+rebuild and link all archives with this exception mode consistently.
+
 **Run all commands from the repository root.** Choose the section for your
 platform and keep setup, activation, build and tests in the same terminal.
 

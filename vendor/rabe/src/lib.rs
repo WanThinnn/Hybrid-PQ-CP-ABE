@@ -16,6 +16,7 @@ extern crate rand;
 extern crate pest;
 extern crate aes_gcm;
 extern crate sha3;
+extern crate zeroize;
 #[macro_use]
 extern crate pest_derive;
 extern crate core;

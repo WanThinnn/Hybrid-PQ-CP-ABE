@@ -21,6 +21,7 @@ dependencies = [
  "cfg-if",
  "cipher",
  "cpufeatures",
+ "zeroize",
 ]
 
 [[package]]
@@ -35,6 +36,7 @@ dependencies = [
  "ctr",
  "ghash",
  "subtle",
+ "zeroize",
 ]
 
 [[package]]
@@ -308,6 +310,7 @@ dependencies = [
 name = "rabe"
 version = "0.4.2"
 dependencies = [
+ "aes",
  "aes-gcm",
  "permutation",
  "pest",
@@ -316,6 +319,7 @@ dependencies = [
  "rand",
  "serde",
  "sha3",
+ "zeroize",
 ]
 
 [[package]]

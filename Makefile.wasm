@@ -14,7 +14,7 @@ CXX := em++
 AR := emar
 JOBS ?= 8
 CPPFLAGS := -Iinclude -I$(DEPS_DIR)/include -I$(DEPS_DIR)/include/liboqs -Ibindings/ffi/circl/include -Ibindings/wasm
-CXXFLAGS := -O2 -std=c++17 -fexceptions -MMD -MP
+CXXFLAGS := -O2 -std=c++17 -fwasm-exceptions -MMD -MP
 SRCS := src/hybrid-pq-cp-abe.cpp $(wildcard src/core/*.cpp src/schemes/*.cpp src/crypto/*.cpp src/signatures/*.cpp) bindings/wasm/circl.cpp
 OBJS := $(patsubst %.cpp,$(BUILD_DIR)/obj/%.o,$(SRCS))
 DEPS := $(DEPS_DIR)/lib/cryptopp/libcryptopp.a $(DEPS_DIR)/lib/rabe/librabe_ffi.a $(DEPS_DIR)/lib/covercrypt/libcovercrypt_ffi.a $(DEPS_DIR)/lib/liboqs/liboqs.a
@@ -46,7 +46,7 @@ FORCE_VERSION:
 include/hybrid_pq_cp_abe/version.h: $(VERSION_FILE) scripts/generate-version-header.py FORCE_VERSION
 	@python3 scripts/generate-version-header.py "$(VERSION_FILE)" "$@"
 
-$(BUILD_DIR)/obj/%.o: %.cpp $(HEADERS) include/hybrid_pq_cp_abe/version.h | $(READY)
+$(BUILD_DIR)/obj/%.o: %.cpp Makefile.wasm $(HEADERS) include/hybrid_pq_cp_abe/version.h | $(READY)
 	@mkdir -p $(dir $@)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -c $< -o $@
 

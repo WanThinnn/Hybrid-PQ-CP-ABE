@@ -39,7 +39,9 @@ class VendorGitTests(unittest.TestCase):
             (work / '.gitignore').write_text('Cargo.lock\ntarget/\n')
             (work / 'library.c').write_text('upstream library\nlocal integration patch\n')
             (work / 'Cargo.lock').write_text('pinned dependencies\n')
-            (work / 'UPSTREAM.md').write_text(f'- Vendored commit: `{base}`\n')
+            (work / 'UPSTREAM.md').write_text(
+                f'- Vendored commit: `{base}`\nPinned commit: {base}\n'
+                f'Original baseline: {base}\n')
             manifest = {'example': {'url': upstream.as_uri(), 'commit': base}}
             (root / 'vendor/upstreams.json').write_text(json.dumps(manifest))
             self.git(root, 'add', '.')
@@ -64,6 +66,9 @@ class VendorGitTests(unittest.TestCase):
             self.assertIn('vendor/example/new-api.h', self.git(root, 'ls-files', '--others', '--exclude-standard'))
             self.assertEqual(manager.git('example', 'status', '--porcelain').stdout, '')
             self.assertEqual(json.loads(manager.manifest.read_text())['example']['commit'], revision)
+            self.assertEqual((work / 'UPSTREAM.md').read_text(),
+                             f'- Vendored commit: `{revision}`\nPinned commit: {revision}\n'
+                             f'Original baseline: {base}\n')
 
     def test_adopt_embedded_clone_preserves_history_and_source(self):
         with tempfile.TemporaryDirectory(prefix='vendor embedded clone ') as directory:

@@ -55,6 +55,7 @@ namespace
         case HCPABE_RABE_OK:
             return HCPABE_SUCCESS;
         case HCPABE_RABE_INVALID_INPUT:
+        case HCPABE_RABE_LIMIT:
             return HCPABE_ERR_INVALID_PARAM;
         case HCPABE_RABE_INVALID_KEY:
             return HCPABE_ERR_INVALID_KEY;
