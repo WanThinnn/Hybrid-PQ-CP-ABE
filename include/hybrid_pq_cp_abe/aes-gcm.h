@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 #ifndef HCPABE_AES_GCM_H
 #define HCPABE_AES_GCM_H
 

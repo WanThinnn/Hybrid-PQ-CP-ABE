@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //go:build js && wasm
 
 package main
@@ -27,15 +28,14 @@ func jsResult(values ...[]byte) interface{} {
 	return result
 }
 
-func callTKN20(_ js.Value, args []js.Value) (result interface{}) {
-	// An invalid key/ciphertext must not tear down the persistent Go runtime.
+func callCIRCL(_ js.Value, args []js.Value) (result interface{}) {
 	defer func() {
 		if recover() != nil {
 			result = nil
 		}
 	}()
 	switch args[0].Int() {
-	case 4: // CIRCL Ed448 public key from a 57-byte seed
+	case 4:
 		seed := jsBytes(args[1])
 		defer clear(seed)
 		if len(seed) != ed448.SeedSize {
@@ -44,7 +44,7 @@ func callTKN20(_ js.Value, args []js.Value) (result interface{}) {
 		private := ed448.NewKeyFromSeed(seed)
 		defer clear(private)
 		return jsResult(private[ed448.SeedSize:])
-	case 5: // Pure Ed448, empty context; Composite representatives only
+	case 5:
 		seed, message := jsBytes(args[1]), jsBytes(args[3])
 		defer clear(seed)
 		if len(seed) != ed448.SeedSize || len(message) > 1024 {
@@ -134,7 +134,8 @@ func callTKN20(_ js.Value, args []js.Value) (result interface{}) {
 }
 
 func main() {
-	callback := js.FuncOf(callTKN20)
-	js.Global().Set("__hybridTKN20", callback)
+	callback := js.FuncOf(callCIRCL)
+	js.Global().Set("__hybridCIRCL", callback)
+	js.Global().Set("__hybridTKN20", callback) // v6.1 WASM compatibility alias
 	select {}
 }

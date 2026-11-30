@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Modern functions plus compatible historical imports.
 
 Canonical implementations live in functional and legacy respectively.

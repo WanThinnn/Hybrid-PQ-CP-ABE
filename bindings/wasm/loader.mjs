@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import createHybridCPABE from './api/legacy.mjs';
 import { wrapModule } from './api/functional.mjs';
 export * from './models/enums.mjs';

@@ -1,4 +1,4 @@
-module cpabe_tkn20
+module circl_ffi
 
 go 1.25.0
 

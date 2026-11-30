@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Command line for the Python 6.1 bindings."""
 import argparse
 import base64

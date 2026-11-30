@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Native C ABI loader for the Hybrid-PQ-CP-ABE library."""
 import ctypes
 from ctypes import POINTER, c_char_p, c_ubyte, c_size_t
@@ -34,15 +35,22 @@ if _lib_path is None:
 # Retain the handles for the process lifetime so dependent DLLs stay discoverable.
 _dll_directories = []
 if _SYSTEM == "Windows":
-    # The core DLL imports the separate Go/TKN20 runtime DLL.
-    _tkn20_path = _lib_path.parent / "libcpabe_tkn20.dll"
-    if not _tkn20_path.is_file():
+    # v6.2 uses libcircl_ffi.dll. Keep the v6.1 filename available so an older
+    # core/package can still be loaded from the same Python SDK.
+    _circl_paths = [
+        _lib_path.parent / "libcircl_ffi.dll",
+        _lib_path.parent / "libcpabe_tkn20.dll",
+    ]
+    if not any(path.is_file() for path in _circl_paths):
         raise OSError(
-            "Missing Windows TKN20 runtime: " + str(_tkn20_path)
-            + ". Ship libcpabe_tkn20.dll beside libhybrid-pq-cp-abe.dll."
+            "Missing Windows CIRCL runtime. Ship libcircl_ffi.dll (v6.2+) "
+            "or libcpabe_tkn20.dll (v6.1 compatibility) beside "
+            "libhybrid-pq-cp-abe.dll."
         )
     if hasattr(os, "add_dll_directory"):
         _dll_directories.append(os.add_dll_directory(str(_lib_path.parent)))
+    # Keep explicitly loaded runtime handles alive for the process lifetime.
+    _circl_handles = [ctypes.WinDLL(str(path)) for path in _circl_paths if path.is_file()]
 
 abe_lib = ctypes.CDLL(str(_lib_path))
 

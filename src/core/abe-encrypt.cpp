@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 #include "abe-internal.h"
 #include <cryptopp/sha3.h>
 

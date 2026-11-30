@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """Package release outputs and verify the extracted runtimes."""
 
 import argparse
@@ -18,7 +19,7 @@ TARGETS = (("linux", "x86_64"), ("windows", "x86_64"),
            ("macos", "x86_64"), ("macos", "arm64"))
 VAULT_TARGETS = (("linux", "x86_64"),)
 WASM_FILES = ("loader.mjs", "api.mjs", "loader.d.mts", "hybrid-pq-cp-abe.mjs", "hybrid-pq-cp-abe.wasm",
-              "tkn20.wasm", "wasm_exec.js", f"{LIBRARY}.a",
+              "circl_ffi.wasm", "tkn20.wasm", "wasm_exec.js", f"{LIBRARY}.a",
               "api/legacy.mjs", "api/functional.mjs", "runtime/native.mjs", "runtime/buffers.mjs",
               "models/enums.mjs", "utils/errors.mjs", "utils/validation.mjs", "utils/encoding.mjs",
               "pq_cp_abe.mjs", "abe/index.mjs", "abe/base.mjs", "abe/ac17.mjs", "abe/tkn20.mjs", "abe/covercrypt.mjs",
@@ -63,6 +64,8 @@ def required_outputs(target):
         deps = ["cryptopp/libcryptopp.lib", "cryptopp/cryptopp.dll", "cryptopp/cryptopp.lib",
                 "liboqs/liboqs.lib", "liboqs/liboqs.dll", "liboqs/liboqs_import.lib",
                 "rabe/librabe_ffi.lib", "rabe/rabe_ffi.dll",
+                "circl/libcircl_ffi.lib", "circl/libcircl_ffi.dll",
+                "circl/libcpabe_tkn20.lib", "circl/libcpabe_tkn20.dll",
                 "tkn20/libcpabe_tkn20.lib", "tkn20/libcpabe_tkn20.dll",
                 "covercrypt/libcovercrypt_ffi.lib"]
     else:
@@ -70,8 +73,14 @@ def required_outputs(target):
         core = [f"{LIBRARY}.a", f"{LIBRARY}.{extension}", "pq-cp-abe"]
         deps = [f"{dep}/{name}.{ext}" for dep, name in (
             ("cryptopp", "libcryptopp"), ("liboqs", "liboqs"),
-            ("rabe", "librabe_ffi"), ("tkn20", "libcpabe_tkn20"))
+            ("rabe", "librabe_ffi"), ("circl", "libcircl_ffi"))
             for ext in ("a", extension)]
+        deps.extend([
+            f"circl/libcpabe_tkn20.{ext}" for ext in ("a", extension)
+        ])
+        deps.extend([
+            f"tkn20/libcpabe_tkn20.{ext}" for ext in ("a", extension)
+        ])
         deps.append("covercrypt/libcovercrypt_ffi.a")
     return core, deps
 
@@ -88,6 +97,19 @@ def license_files(source, destination):
                 shutil.copy2(item, output)
 
 
+def generate_third_party_licenses(root, package):
+    bash = shutil.which("bash")
+    if bash is None:
+        raise RuntimeError("bash is required to generate THIRD_PARTY_LICENSES.txt")
+    output = package / "THIRD_PARTY_LICENSES.txt"
+    subprocess.run(
+        [bash, str(root / "scripts/gen-third-party-licenses.sh"), str(output)],
+        cwd=root,
+        check=True,
+    )
+    return output
+
+
 def collect_notices(root, package, include_vault=False):
     license_files(root / "vendor", package / "vendor")
     cargo = ["cargo"]
@@ -97,7 +119,11 @@ def collect_notices(root, package, include_vault=False):
         if recorded:
             cargo.append("+" + recorded[1].strip())
     packages = {}
-    for manifest in ("vendor/librabe-ffi/Cargo.toml", "bindings/ffi/covercrypt/Cargo.toml"):
+    for manifest in (
+        "vendor/librabe-ffi/Cargo.toml",
+        "bindings/ffi/covercrypt/Cargo.toml",
+        "bindings/ffi/pdf-signature/Cargo.toml",
+    ):
         metadata = json.loads(subprocess.check_output(cargo + [
             "metadata", "--format-version", "1", "--locked", "--manifest-path",
             str(root / manifest)], cwd=root, text=True, encoding="utf-8"))
@@ -116,7 +142,7 @@ def collect_notices(root, package, include_vault=False):
                 shutil.copy2(license, destination / license.name)
         inventory.append({"ecosystem": "rust", "name": dependency["name"],
                           "version": dependency["version"], "license": dependency.get("license")})
-    module_dirs = [root / "bindings/ffi/tkn20"]
+    module_dirs = [root / "bindings/ffi/circl"]
     if include_vault:
         module_dirs.append(root / "plugins/vault/vault-plugin-abe")
     modules = "\n".join(subprocess.check_output(["go", "list", "-m", "-json", "all"],
@@ -135,6 +161,7 @@ def collect_notices(root, package, include_vault=False):
     (package / "licenses").mkdir(exist_ok=True)
     (package / "licenses/dependencies.json").write_text(
         json.dumps(inventory, indent=2) + "\n", encoding="utf-8")
+    generate_third_party_licenses(root, package)
 
 
 def copy_project_files(root, package, names):
@@ -154,7 +181,10 @@ def stage_package(root, package, target):
         require_file(build / name)
     for name in dependencies:
         require_file(deps / "lib" / name)
-    for name in ("cryptopp/aes.h", "rabe/rabe.h", "liboqs/oqs/oqs.h", "tkn20/cpabe_tkn20.h", "covercrypt/covercrypt_ffi.h"):
+    for name in ("cryptopp/aes.h", "rabe/rabe.h", "liboqs/oqs/oqs.h",
+                 "circl/circl_ffi.h", "circl/cpabe_tkn20.h",
+                 "tkn20/cpabe_tkn20.h", "tkn20/circl_ffi.h",
+                 "covercrypt/covercrypt_ffi.h"):
         require_file(deps / "include" / name)
     package.mkdir(parents=True)
     shutil.copytree(root / "include", package / "include")
@@ -167,14 +197,15 @@ def stage_package(root, package, target):
     shutil.copytree(deps / "lib", package / "lib/deps", ignore=shutil.ignore_patterns(".*"))
     if target == "windows":
         for folder in ("lib", "bin"):
-            shutil.copy2(deps / "lib/tkn20/libcpabe_tkn20.dll", package / folder)
+            shutil.copy2(deps / "lib/circl/libcircl_ffi.dll", package / folder)
+            shutil.copy2(deps / "lib/circl/libcpabe_tkn20.dll", package / folder)
     copy_project_files(root, package, ("LICENSE", "NOTICE", "README.md", "VERSION"))
     (package / "PACKAGE.md").write_text(
         "# Native library package\n\n"
         "Public and dependency headers are in include/. Add include/liboqs to your include paths when using oqs headers.\n"
-        "The native static/shared libraries are in lib/, the CLI in bin/, and individual dependency libraries in lib/deps/.\n"
-        "Third-party notices are retained under vendor/ and licenses/. Missing license metadata is recorded as null, not relicensed.\n"
-        "On Windows, link libhybrid-pq-cp-abe_dll.lib for the DLL or libhybrid-pq-cp-abe.lib for static use. Keep libcpabe_tkn20.dll beside the consuming executable. The MSVC runtime is required.\n"
+        "The native static/shared libraries are in lib/, the CLI in bin/, and individual dependency libraries in lib/deps/. v6.1 compatibility paths remain under include/tkn20/ and lib/deps/tkn20/.\n"
+        "Third-party notices are retained under vendor/ and licenses/, with a consolidated THIRD_PARTY_LICENSES.txt at the package root. Missing license metadata is never relicensed.\n"
+        "On Windows, link libhybrid-pq-cp-abe_dll.lib for the DLL or libhybrid-pq-cp-abe.lib for static use. Keep libcircl_ffi.dll beside the consuming executable. libcpabe_tkn20.dll is also shipped as the v6.1 compatibility alias. The MSVC runtime is required.\n"
         "On Linux/macOS, static consumers also link the platform system libraries shown in the repository Makefile; shared consumers configure their library search path.\n",
         encoding="utf-8")
 
@@ -199,7 +230,7 @@ def stage_vault_package(root, package):
         "JSON is sent by the client and stored per mount; no server-side configuration file is required.\n"
         "Add dimensions through abe/add_dimension dimension_json=@dimension.json; retain the returned updated public key.\n"
         "This is a native Linux package; match the CPU architecture and use a compatible glibc.\n"
-        "Third-party notices are included under vendor/ and licenses/.\n", encoding="utf-8")
+        "Third-party notices are included under vendor/ and licenses/, with THIRD_PARTY_LICENSES.txt at the package root.\n", encoding="utf-8")
 
 
 def stage_wasm_package(root, package):
@@ -213,7 +244,7 @@ def stage_wasm_package(root, package):
     shutil.copytree(root / "include/hybrid_pq_cp_abe", headers)
     copy_project_files(root, package, ("LICENSE", "NOTICE", "VERSION"))
     shutil.copy2(require_file(root / "bindings/wasm/README.md"), package / "README.md")
-    goroot = subprocess.check_output(["go", "env", "GOROOT"], cwd=root / "bindings/ffi/tkn20",
+    goroot = subprocess.check_output(["go", "env", "GOROOT"], cwd=root / "bindings/ffi/circl",
                                      text=True, encoding="utf-8").strip()
     go_notices = package / "licenses/go-runtime"
     go_notices.mkdir(parents=True)

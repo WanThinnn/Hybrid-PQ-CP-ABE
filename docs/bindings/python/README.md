@@ -44,7 +44,7 @@ python -m pip install -e ./bindings/python
 python -c "import pq_cp_abe; print(pq_cp_abe.__file__)"
 ~~~
 
-An editable installation updates Python code as you edit it. **It does not rebuild native libraries.** In source checkouts, `pq_cp_abe/_native.py` first looks for packaged `pq_cp_abe/_libs/`, then the repository's `lib/` fallback. If you rebuild a native binary, verify which library the Python process loads. On Windows, `libcpabe_tkn20.dll` must accompany the main DLL.
+An editable installation updates Python code as you edit it. **It does not rebuild native libraries.** In source checkouts, `pq_cp_abe/_native.py` first looks for packaged `pq_cp_abe/_libs/`, then the repository's `lib/` fallback. If you rebuild a native binary, verify which library the Python process loads. On Windows, v6.2 uses `libcircl_ffi.dll` beside the main DLL; `libcpabe_tkn20.dll` is also packaged as the v6.1 compatibility alias.
 
 ## Quick start — CoverCrypt with in-memory keys
 

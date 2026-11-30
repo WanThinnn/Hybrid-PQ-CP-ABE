@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 export const Scheme = Object.freeze({ AC17: 0, TKN20: 1, COVERCRYPT: 2 });
 export const KemMode = Object.freeze({ CLASSIC: 0, POST_QUANTUM: 1, HYBRIDIZED: 2 });
 export const MlDsaParameterSet = Object.freeze({ ML_DSA_44: 44, ML_DSA_65: 65, ML_DSA_87: 87 });

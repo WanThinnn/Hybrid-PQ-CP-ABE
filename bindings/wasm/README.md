@@ -26,7 +26,7 @@ Configure runs as a child
 process, so its environment changes do not reach your current terminal. It
 writes activation scripts with the detected SDK path; you do not need to locate
 `emsdk_env.sh` or `emsdk_env.bat` manually. Go must satisfy
-`bindings/ffi/tkn20/go.mod`; Node.js 18+ is required (the SDK also provides Node).
+`bindings/ffi/circl/go.mod`; Node.js 18+ is required (the SDK also provides Node).
 
 ## **Linux, WSL, and macOS**
 
@@ -204,7 +204,8 @@ Each build copies its deployment package to `lib/wasm`:
 | `loader.mjs` | Async factory initializing both runtimes |
 | `hybrid-pq-cp-abe.mjs` | Emscripten module factory |
 | `hybrid-pq-cp-abe.wasm` | C++/Rust/Crypto++/liboqs module |
-| `tkn20.wasm` | CIRCL TKN20 with Go runtime |
+| `circl_ffi.wasm` | Canonical CIRCL Go runtime for TKN20 and Ed448 |
+| `tkn20.wasm` | v6.1 compatibility alias of `circl_ffi.wasm` |
 | `wasm_exec.js` | Runtime support matching the Go compiler |
 | `libhybrid-pq-cp-abe.a` | Merged archive for Emscripten C/C++ consumers |
 

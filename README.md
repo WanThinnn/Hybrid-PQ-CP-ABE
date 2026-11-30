@@ -239,10 +239,30 @@ measurements and raw samples.
 - [HashiCorp Vault plugin](plugins/vault/README.md)
 - [Release maintenance](docs/project/releases.md)
 
-## License
+## Licensing and third-party components
 
-Project code is licensed under [Apache 2.0](LICENSE). See [NOTICE](NOTICE)
-for attribution. Vendored dependencies retain their upstream licenses,
-including [BUSL-1.1 for CoverCrypt](vendor/cover_crypt/LICENSE.md).
-Contributions intentionally submitted for inclusion in the original project
-code are licensed under Apache 2.0 unless explicitly stated otherwise.
+The [Apache License 2.0](LICENSE) applies only to original Hybrid PQ-CP-ABE
+project code for which this project has licensing authority. It does **not**
+relicense vendored or transitive dependencies. See [NOTICE](NOTICE.md) and the
+generated `THIRD_PARTY_LICENSES.txt` shipped with release packages for the
+controlling third-party notices and license texts.
+
+| Component | License / status | Notes |
+| --- | --- | --- |
+| Original Hybrid PQ-CP-ABE code | Apache-2.0 | Applies to first-party SDK code, bindings, packaging and project tooling unless a file states otherwise. |
+| circl (Cloudflare) | BSD-3-Clause | Vendored upstream terms are retained. |
+| liboqs (Open Quantum Safe) | MIT, with additional licenses in some submodules | The release license bundle includes discovered submodule license files. |
+| Crypto++ | BSL-1.0 | Vendored upstream terms are retained. |
+| rabe | MIT | Fraunhofer AISEC crate used by the ABE FFI dependency. |
+| pqc-underskrift / underskrift | BSD-2-Clause | Fork of `kushaldas/underskrift`; the fork ships a BSD-2-Clause `LICENSE` file. |
+| CoverCrypt (Cosmian) | BUSL-1.1 | The vendored license's Additional Use Grant limits production use to a total of 4 vCPUs on virtual machines or 2 physical cores on bare metal, and does not include offering the Licensed Work to third parties. See the vendored license for the controlling text. |
+| librabe-ffi / rabe-ffi | License unresolved | The upstream wrapper currently has no confirmed license file. Release license checks intentionally fail while this remains unresolved. |
+
+CoverCrypt is therefore **not** covered by the project's Apache-2.0 grant.
+Read [the vendored CoverCrypt license](vendor/cover_crypt/LICENSE.md) before
+production use or redistribution.
+
+Contributions intentionally submitted for inclusion in original project code
+are licensed under Apache-2.0 unless explicitly stated otherwise. Release
+artifacts also include a CycloneDX SBOM and third-party license bundle for
+dependency review.

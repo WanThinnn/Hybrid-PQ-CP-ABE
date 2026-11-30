@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 #ifndef HCPABE_ML_KEM_H
 #define HCPABE_ML_KEM_H
 

@@ -15,7 +15,7 @@ explicit algorithm selectors. No automatic fallback or downgrade is performed.
 
 Use the named constants in `crypto-params.h`, rather than numeric literals.
 CIRCL's Ed448 implementation is reused through the existing Go C ABI/runtime
-in `bindings/ffi/tkn20`; no second Go runtime, OpenSSL or Rust signing
+in `bindings/ffi/circl`; no second Go runtime, OpenSSL or Rust signing
 backend is added. Those functions have CIRCL_Ed448 names and do not use ABE.
 
 ## Public headers

@@ -16,3 +16,11 @@ Include the following where available.
 - The potential impact and any relevant logs with sensitive information removed.
 
 Use test keys and synthetic data. Keep production keys, credentials, plaintext, and personal data out of the report.
+
+## Security status and warranty
+
+Unless a specific release explicitly states otherwise, this project has not
+been independently security-audited. The software is provided without warranty
+under the applicable licenses. Do not treat the SDK, its cryptographic
+compositions, or its release artifacts as independently certified or audited
+security products.

@@ -96,7 +96,7 @@ The resulting shared library is placed in the repository's `lib/` directory:
 
 | Platform | Runtime required by the Python loader |
 | --- | --- |
-| Windows x64 | `libhybrid-pq-cp-abe.dll` and `libcpabe_tkn20.dll` |
+| Windows x64 | `libhybrid-pq-cp-abe.dll` + `libcircl_ffi.dll`; `libcpabe_tkn20.dll` is bundled for v6.1 compatibility |
 | Linux x64 | `libhybrid-pq-cp-abe.so` |
 | macOS Intel / Apple Silicon | `libhybrid-pq-cp-abe.dylib` for the current architecture |
 

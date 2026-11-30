@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 package main
 
 /*
@@ -12,10 +13,9 @@ import (
 	"github.com/cloudflare/circl/sign/ed448"
 )
 
-// Reuse the existing CIRCL/Go runtime for the one traditional primitive absent
-// from Crypto++. These internal functions only handle Composite representatives
-// (at most 1024 bytes), use pure Ed448, and always use an empty Ed448 context.
-// C owns all inputs/outputs. No Go allocation or pointer escapes the call.
+// Reuse the CIRCL/Go runtime for the traditional primitive absent from Crypto++.
+// These internal functions only handle Composite representatives (at most 1024
+// bytes), use pure Ed448, and always use an empty Ed448 context.
 
 //export CIRCL_Ed448_PublicKey
 func CIRCL_Ed448_PublicKey(seed *C.uint8_t, publicKey *C.uint8_t) (status C.int) {

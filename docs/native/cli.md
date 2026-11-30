@@ -61,12 +61,13 @@ step from running the prebuilt CLI. Use the installed SDK paths when linking:
 ```bat
 cl /I"%LOCALAPPDATA%\Programs\pq-cp-abe\include" /c app.cpp
 cl app.obj /link /LIBPATH:"%LOCALAPPDATA%\Programs\pq-cp-abe\lib" ^
-  libhybrid-pq-cp-abe.lib libcpabe_tkn20.lib bcrypt.lib advapi32.lib ntdll.lib userenv.lib ws2_32.lib
+  libhybrid-pq-cp-abe.lib libcircl_ffi.lib bcrypt.lib advapi32.lib ntdll.lib userenv.lib ws2_32.lib
 ```
 
 The static library includes the project and bundled native dependencies;
-`libcpabe_tkn20.lib` links its runtime DLL. The shared-library import library is
-`libhybrid-pq-cp-abe_dll.lib`; its DLL is installed in `bin/`.
+`libcircl_ffi.lib` links the CIRCL runtime DLL used by TKN20 and Ed448. The shared-library import library is
+`libhybrid-pq-cp-abe_dll.lib`; its DLL is installed in `bin/`. `libcpabe_tkn20.lib` and
+`libcpabe_tkn20.dll` are also installed as v6.1 compatibility aliases.
 
 ```sh
 Usage: pq-cp-abe <command> [options] [arguments]

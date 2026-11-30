@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 from .base import BaseCPABE as BaseCPABE
 from .ac17 import AC17CPABE as AC17CPABE
 from .tkn20 import TKN20CPABE as TKN20CPABE

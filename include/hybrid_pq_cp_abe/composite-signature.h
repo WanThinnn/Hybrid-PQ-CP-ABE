@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 #ifndef HCPABE_COMPOSITE_SIGNATURE_H
 #define HCPABE_COMPOSITE_SIGNATURE_H
 

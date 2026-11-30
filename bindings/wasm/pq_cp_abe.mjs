@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { BaseCPABE } from './abe/base.mjs';
 import { AC17CPABE } from './abe/ac17.mjs';
 import { TKN20CPABE } from './abe/tkn20.mjs';

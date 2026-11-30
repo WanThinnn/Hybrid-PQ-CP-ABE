@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { NativePrimitive } from '../runtime/primitive.mjs';
 import { MlDsaParameterSet } from '../models/enums.mjs';
 import { parameterValue } from '../utils/validation.mjs';

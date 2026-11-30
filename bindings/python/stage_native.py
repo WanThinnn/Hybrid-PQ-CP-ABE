@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """Stage native binaries from a verified GitHub Release, never a local build.
 
 The root VERSION selects the immutable release tag. SHA256SUMS.txt must match
@@ -23,7 +24,7 @@ TARGETS = {("windows", "x86_64"), ("linux", "x86_64"),
            ("macos", "x86_64"), ("macos", "arm64")}
 EXT = {"windows": "dll", "linux": "so", "macos": "dylib"}
 SYSTEM = {"windows": "Windows", "linux": "Linux", "macos": "Darwin"}
-REQUIRED_NOTICES = {"LICENSE", "NOTICE", "vendor/cover_crypt/LICENSE.md"}
+REQUIRED_NOTICES = {"LICENSE", "NOTICE", "THIRD_PARTY_LICENSES.txt", "vendor/cover_crypt/LICENSE.md"}
 
 def normalized_arch():
     machine = (platform.machine() or os.getenv("PROCESSOR_ARCHITECTURE")
@@ -81,7 +82,8 @@ def stage(platform_name, arch):
     print(f"Verified SHA-256: {archive_name} ({digest})", flush=True)
 
     core = f"libhybrid-pq-cp-abe.{EXT[platform_name]}"
-    required = [core] + (["libcpabe_tkn20.dll"] if platform_name == "windows" else [])
+    required = [core] + (["libcircl_ffi.dll", "libcpabe_tkn20.dll"]
+                         if platform_name == "windows" else [])
     root_name = archive_name.removesuffix(".zip")
     with zipfile.ZipFile(io.BytesIO(raw)) as archive:
         entries = {}

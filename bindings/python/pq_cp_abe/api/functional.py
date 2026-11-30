@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Typed public API. Legacy call_* wrappers retain their behavior.
 
 This layer adds no console output; native file operations may still emit logs.

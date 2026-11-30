@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Hybrid-PQ-CP-ABE Python bindings."""
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path

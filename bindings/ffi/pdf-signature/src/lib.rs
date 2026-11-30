@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! C ABI facade for keyless Composite ML-DSA PDF/CMS signing.
 #![allow(non_camel_case_types)]
 

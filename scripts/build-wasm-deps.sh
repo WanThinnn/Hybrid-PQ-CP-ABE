@@ -93,14 +93,14 @@ fi
 echo '==> Checking WASM dependency cache (toolchains and sources)'
 source_digest="$(python3 scripts/wasm-source-digest.py "$WORK/source-digests.json" \
   vendor/cryptopp vendor/liboqs vendor/circl vendor/librabe-ffi/src \
-  vendor/cover_crypt/src bindings/ffi/covercrypt/src bindings/ffi/tkn20)"
+  vendor/cover_crypt/src bindings/ffi/covercrypt/src bindings/ffi/circl)"
 digest="$({
   printf '%s\n' "$source_digest"
   emcc --version && cargo +"$rust_toolchain" --version && rustc +"$rust_toolchain" -vV &&
-    (cd bindings/ffi/tkn20 && go version) &&
+    (cd bindings/ffi/circl && go version) &&
     "${hash[@]}" scripts/{build-wasm-deps.sh,wasm-source-digest.py} vendor/librabe-ffi/rabe.h bindings/ffi/covercrypt/include/covercrypt_ffi.h vendor/librabe-ffi/Cargo.{toml,lock} vendor/cover_crypt/Cargo.{toml,lock} bindings/ffi/covercrypt/Cargo.{toml,lock}
 } | "${hash[@]}" | cut -d' ' -f1)"
-outputs=(lib/cryptopp/libcryptopp.a lib/liboqs/liboqs.a lib/rabe/librabe_ffi.a lib/covercrypt/libcovercrypt_ffi.a lib/tkn20/tkn20.wasm lib/tkn20/wasm_exec.js include/cryptopp/aes.h include/liboqs/oqs/oqs.h include/rabe/rabe.h include/covercrypt/covercrypt_ffi.h)
+outputs=(lib/cryptopp/libcryptopp.a lib/liboqs/liboqs.a lib/rabe/librabe_ffi.a lib/covercrypt/libcovercrypt_ffi.a lib/circl/circl_ffi.wasm lib/circl/tkn20.wasm lib/circl/wasm_exec.js include/cryptopp/aes.h include/liboqs/oqs/oqs.h include/rabe/rabe.h include/covercrypt/covercrypt_ffi.h)
 cached=true
 for output in "${outputs[@]}"; do [[ -f "$DEPS/$output" ]] || cached=false; done
 if $cached && [[ -f "$DEPS/lib/.ready" ]] && [[ "$(cat "$DEPS/lib/.ready")" == "$digest" ]]; then
@@ -157,14 +157,15 @@ for dep in rabe covercrypt; do
   cp "$header" "$DEPS/include/$dep/"
 done
 
-echo '==> TKN20 (Go js/wasm runtime)'
-mkdir -p "$DEPS/lib/tkn20"
+echo '==> CIRCL FFI (Go js/wasm runtime)'
+mkdir -p "$DEPS/lib/circl"
 (
-  cd bindings/ffi/tkn20
-  GOOS=js GOARCH=wasm CGO_ENABLED=0 go build -mod=readonly -p "$JOBS" -o "$DEPS/lib/tkn20/tkn20.wasm" .
+  cd bindings/ffi/circl
+  GOOS=js GOARCH=wasm CGO_ENABLED=0 go build -mod=readonly -p "$JOBS" -o "$DEPS/lib/circl/circl_ffi.wasm" .
+  cp "$DEPS/lib/circl/circl_ffi.wasm" "$DEPS/lib/circl/tkn20.wasm"
   goroot="$(go env GOROOT)"
   if (( windows )); then goroot="$(cygpath -u "$goroot")"; fi
-  install -m 644 "$goroot/lib/wasm/wasm_exec.js" "$DEPS/lib/tkn20/wasm_exec.js"
+  install -m 644 "$goroot/lib/wasm/wasm_exec.js" "$DEPS/lib/circl/wasm_exec.js"
 )
 printf '%s\n' "$digest" > "$DEPS/lib/.ready"
 echo "WASM dependencies staged in $DEPS"

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """Pack the WASM release ZIP and smoke-test the installed npm package."""
 
 import argparse
@@ -17,7 +18,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 RUNTIME = {
     "lib/wasm/loader.mjs", "lib/wasm/api.mjs", "lib/wasm/loader.d.mts", "lib/wasm/hybrid-pq-cp-abe.mjs",
-    "lib/wasm/hybrid-pq-cp-abe.wasm", "lib/wasm/tkn20.wasm",
+    "lib/wasm/hybrid-pq-cp-abe.wasm", "lib/wasm/circl_ffi.wasm", "lib/wasm/tkn20.wasm",
     "lib/wasm/wasm_exec.js",
     "lib/wasm/api/legacy.mjs", "lib/wasm/api/functional.mjs",
     "lib/wasm/runtime/native.mjs", "lib/wasm/runtime/buffers.mjs",
@@ -28,7 +29,7 @@ RUNTIME = {
     "lib/wasm/primitives/ml_kem.mjs", "lib/wasm/runtime/primitive.mjs",
 }
 REQUIRED_NOTICES = {
-    "LICENSE", "NOTICE", "licenses/go-runtime/LICENSE",
+    "LICENSE", "NOTICE", "THIRD_PARTY_LICENSES.txt", "licenses/go-runtime/LICENSE",
     "vendor/cover_crypt/LICENSE.md",
 }
 

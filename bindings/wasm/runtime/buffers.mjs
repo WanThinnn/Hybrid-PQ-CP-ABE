@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { AbeError, PolicyMismatchError, SignatureInvalidError } from '../utils/errors.mjs';
 import { text, schemeValue } from '../utils/validation.mjs';
 

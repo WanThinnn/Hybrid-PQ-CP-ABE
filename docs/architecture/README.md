@@ -57,9 +57,9 @@ The v5.2 public function names and parameters remain unchanged. Select
 Existing default functions continue to select AC17. Keys are specific to a scheme;
 changing the selection does not convert existing keys or ciphertexts.
 
-Windows core builds publish `libcpabe_tkn20.dll` beside the public library in
-`lib/` and beside the CLI in `build/artifacts/windows/`. Python bindings load
-the public library and its runtime dependencies from `lib/`.
+Starting with v6.2, Windows core builds publish `libcircl_ffi.dll` beside the public library in
+`lib/` and beside the CLI in `build/artifacts/windows/`. `libcpabe_tkn20.dll` remains
+a v6.1 compatibility alias with the same `TKN20_*` ABI. Native release packages also retain the legacy `lib/deps/tkn20/` and `include/tkn20/` paths so existing v6.1 build scripts keep working. Python bindings load the public library and its runtime dependencies from `lib/`.
 
 ```text
 src/hybrid-pq-cp-abe.cpp       Public interface and forwarding

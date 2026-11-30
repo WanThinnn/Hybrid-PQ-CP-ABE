@@ -112,7 +112,7 @@ Compile the example and copy the two runtime files next to it:
 gcc -std=c17 -DUSE_DLL "-I$SDK/include" demo.c "$SDK/lib/libhybrid-pq-cp-abe_dll.lib" -o demo.exe
 if ($LASTEXITCODE -ne 0) { throw "Compilation failed" }
 Copy-Item "$SDK\lib\libhybrid-pq-cp-abe.dll" .
-Copy-Item "$SDK\lib\libcpabe_tkn20.dll" .
+Copy-Item "$SDK\lib\libcircl_ffi.dll" .
 ```
 
 #### 3. Run the example

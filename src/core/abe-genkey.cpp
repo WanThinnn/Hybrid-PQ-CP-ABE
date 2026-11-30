@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 #include "abe-internal.h"
 
 // User-key generation; CoverCrypt file mode persists authority state.

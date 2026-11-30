@@ -17,7 +17,7 @@ if [[ -z "$PLATFORM" ]]; then
 fi
 
 case "$DEPENDENCY" in
-  all|cryptopp|liboqs|rabe|tkn20|covercrypt|covercrypt-test|pqc-underskrift) ;;
+  all|cryptopp|liboqs|rabe|circl|tkn20|covercrypt|covercrypt-test|pqc-underskrift) ;;
   *) echo "Unknown dependency: $DEPENDENCY" >&2; exit 2 ;;
 esac
 
@@ -367,12 +367,14 @@ test_covercrypt() {
   CARGO_TARGET_DIR="$ROOT/build/artifacts/$PLATFORM/covercrypt-rust-tests" cargo test --locked --release --jobs "$INNER_JOBS" --manifest-path vendor/cover_crypt/Cargo.toml --lib --no-default-features --features curve25519,mlkem-768
 }
 
-build_tkn20() (
-  local upstream gomod gosum bridge gover cc ccver fingerprint work outlib
+build_circl() (
+  local upstream gomod gosum tknbridge ed448bridge header gover cc ccver fingerprint work outlib
   upstream="$(hash_file vendor/circl/UPSTREAM.md)"
-  gomod="$(hash_file bindings/ffi/tkn20/go.mod)"
-  gosum="$(hash_file bindings/ffi/tkn20/go.sum)"
-  bridge="$(hash_file bindings/ffi/tkn20/cpabe_tkn20.go)"
+  gomod="$(hash_file bindings/ffi/circl/go.mod)"
+  gosum="$(hash_file bindings/ffi/circl/go.sum)"
+  tknbridge="$(hash_file bindings/ffi/circl/tkn20.go)"
+  ed448bridge="$(hash_file bindings/ffi/circl/ed448.go)"
+  header="$(hash_file bindings/ffi/circl/include/circl_ffi.h)"
   gover="$(go version)"
   cc="${CC:-cc}"
   ccver="$($cc --version | head -n 1)"
@@ -383,43 +385,67 @@ build_tkn20() (
     export CGO_CXXFLAGS="${CGO_CXXFLAGS:--O2 -g} $LINUX_CXX_HARDENING"
     export CGO_LDFLAGS="${CGO_LDFLAGS:-} $LINUX_LD_HARDENING"
   fi
-  fingerprint="$(native_fingerprint tkn20 "tkn20|$BUILD_VERSION|$PLATFORM|$upstream|$gomod|$gosum|$bridge|$gover|$ccver")"
-  outlib="$LIB_DIR/tkn20/libcpabe_tkn20.a"
+  fingerprint="$(native_fingerprint circl "circl|$BUILD_VERSION|$PLATFORM|$upstream|$gomod|$gosum|$tknbridge|$ed448bridge|$header|$gover|$ccver|v6.2-canonical+v6.1-aliases")"
+  outlib="$LIB_DIR/circl/libcircl_ffi.a"
+  local legacy_lib_dir="$LIB_DIR/tkn20"
+  local legacy_include_dir="$INCLUDE_DIR/tkn20"
 
-  local shared_name="libcpabe_tkn20.so"
-  [[ "$PLATFORM" == "macos" ]] && shared_name="libcpabe_tkn20.dylib"
-  if cache_matches tkn20 "$fingerprint" "$outlib" "$LIB_DIR/tkn20/$shared_name" "$INCLUDE_DIR/tkn20/cpabe_tkn20.h"; then
-    echo "==> CIRCL/TKN20: cached"
+  local shared_name="libcircl_ffi.so"
+  local compat_shared_name="libcpabe_tkn20.so"
+  [[ "$PLATFORM" == "macos" ]] && shared_name="libcircl_ffi.dylib"
+  [[ "$PLATFORM" == "macos" ]] && compat_shared_name="libcpabe_tkn20.dylib"
+  if cache_matches circl "$fingerprint" \
+      "$outlib" "$LIB_DIR/circl/$shared_name" \
+      "$LIB_DIR/circl/libcpabe_tkn20.a" "$LIB_DIR/circl/$compat_shared_name" \
+      "$INCLUDE_DIR/circl/circl_ffi.h" "$INCLUDE_DIR/circl/cpabe_tkn20.h" \
+      "$legacy_lib_dir/libcpabe_tkn20.a" "$legacy_lib_dir/$compat_shared_name" \
+      "$legacy_include_dir/cpabe_tkn20.h" "$legacy_include_dir/circl_ffi.h"; then
+    echo "==> CIRCL FFI: cached"
     return
   fi
 
-  echo "==> CIRCL/TKN20 ($INNER_JOBS jobs)"
-  work="$WORK_DIR/tkn20"
-  rm -rf "$work" "$INCLUDE_DIR/tkn20" "$LIB_DIR/tkn20"
-  mkdir -p "$work" "$INCLUDE_DIR/tkn20" "$LIB_DIR/tkn20"
+  echo "==> CIRCL FFI ($INNER_JOBS jobs)"
+  work="$WORK_DIR/circl"
+  rm -rf "$work" "$INCLUDE_DIR/circl" "$LIB_DIR/circl" "$legacy_include_dir" "$legacy_lib_dir"
+  mkdir -p "$work" "$INCLUDE_DIR/circl" "$LIB_DIR/circl" "$legacy_include_dir" "$legacy_lib_dir"
 
   (
-    cd bindings/ffi/tkn20
-    CGO_ENABLED=1 CC="$cc" go build -p "$INNER_JOBS" -buildmode=c-archive -o "$work/libcpabe_tkn20.a" .
+    cd bindings/ffi/circl
+    CGO_ENABLED=1 CC="$cc" go build -p "$INNER_JOBS" -buildmode=c-archive -o "$work/libcircl_ffi.a" .
   )
-  cp "$work/libcpabe_tkn20.a" "$outlib"
-  cp "$work/libcpabe_tkn20.h" "$INCLUDE_DIR/tkn20/cpabe_tkn20.h"
+  cp "$work/libcircl_ffi.a" "$outlib"
+  cp "$outlib" "$LIB_DIR/circl/libcpabe_tkn20.a"
+  cp "$outlib" "$legacy_lib_dir/libcpabe_tkn20.a"
+  cp bindings/ffi/circl/include/circl_ffi.h "$INCLUDE_DIR/circl/circl_ffi.h"
+  cp bindings/ffi/circl/include/cpabe_tkn20.h "$INCLUDE_DIR/circl/cpabe_tkn20.h"
+  cp bindings/ffi/circl/include/cpabe_tkn20.h "$legacy_include_dir/cpabe_tkn20.h"
+  cp bindings/ffi/circl/include/circl_ffi.h "$legacy_include_dir/circl_ffi.h"
 
   if [[ "$PLATFORM" == "macos" ]]; then
     (
-      cd bindings/ffi/tkn20
+      cd bindings/ffi/circl
+      CGO_ENABLED=1 CC="$cc" go build -p "$INNER_JOBS" -buildmode=c-shared -o "$work/libcircl_ffi.dylib" .
+      # Build the legacy filename separately so its Mach-O install name remains
+      # compatible with consumers that linked against v6.1.
       CGO_ENABLED=1 CC="$cc" go build -p "$INNER_JOBS" -buildmode=c-shared -o "$work/libcpabe_tkn20.dylib" .
     )
-    cp "$work/libcpabe_tkn20.dylib" "$LIB_DIR/tkn20/"
+    cp "$work/libcircl_ffi.dylib" "$LIB_DIR/circl/libcircl_ffi.dylib"
+    cp "$work/libcpabe_tkn20.dylib" "$LIB_DIR/circl/libcpabe_tkn20.dylib"
+    cp "$work/libcpabe_tkn20.dylib" "$legacy_lib_dir/libcpabe_tkn20.dylib"
   else
     (
-      cd bindings/ffi/tkn20
+      cd bindings/ffi/circl
+      CGO_ENABLED=1 CC="$cc" go build -p "$INNER_JOBS" -buildmode=c-shared -o "$work/libcircl_ffi.so" .
+      # Preserve the legacy shared-object identity instead of only renaming a
+      # canonical binary; this keeps old DT_NEEDED/loader workflows safe.
       CGO_ENABLED=1 CC="$cc" go build -p "$INNER_JOBS" -buildmode=c-shared -o "$work/libcpabe_tkn20.so" .
     )
-    cp "$work/libcpabe_tkn20.so" "$LIB_DIR/tkn20/"
+    cp "$work/libcircl_ffi.so" "$LIB_DIR/circl/libcircl_ffi.so"
+    cp "$work/libcpabe_tkn20.so" "$LIB_DIR/circl/libcpabe_tkn20.so"
+    cp "$work/libcpabe_tkn20.so" "$legacy_lib_dir/libcpabe_tkn20.so"
   fi
 
-  write_fingerprint tkn20 "$fingerprint"
+  write_fingerprint circl "$fingerprint"
   rm -rf "$work"
 )
 
@@ -431,7 +457,7 @@ print_outputs() {
   echo " Libraries: build/deps/$PLATFORM/lib/"
   echo "----------------------------------------------------------------"
   local dep
-  for dep in cryptopp liboqs rabe tkn20 covercrypt pqc-underskrift; do
+  for dep in cryptopp liboqs rabe circl covercrypt pqc-underskrift; do
     echo " [$dep]"
     echo "   include: build/deps/$PLATFORM/include/$dep/"
     echo "   lib    : build/deps/$PLATFORM/lib/$dep/"
@@ -453,7 +479,7 @@ run_dep() {
 }
 
 run_all() {
-  local deps=(liboqs cryptopp rabe tkn20 covercrypt pqc-underskrift)
+  local deps=(liboqs cryptopp rabe circl covercrypt pqc-underskrift)
   local count="${#deps[@]}"
   local status=0
   local pids=()
@@ -511,7 +537,8 @@ case "$DEPENDENCY" in
   cryptopp) build_cryptopp ;;
   liboqs) build_liboqs ;;
   rabe) build_rabe ;;
-  tkn20) build_tkn20 ;;
+  circl) build_circl ;;
+  tkn20) build_circl ;; # v6.1 build-command compatibility alias
   covercrypt) build_covercrypt ;;
   pqc-underskrift) build_pqc_underskrift ;;
   covercrypt-test) test_covercrypt ;;

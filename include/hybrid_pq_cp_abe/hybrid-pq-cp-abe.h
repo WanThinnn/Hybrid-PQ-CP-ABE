@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 #ifndef HYBRID_PQ_CP_ABE_H
 #define HYBRID_PQ_CP_ABE_H
 

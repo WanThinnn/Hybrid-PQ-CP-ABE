@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Conversions at the native ABI boundary."""
 from ctypes import c_ubyte
 

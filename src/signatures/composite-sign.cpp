@@ -1,5 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
 #include "../crypto/pqc-internal.h"
-#include "circl-ed448.h"
+#include "circl_ffi.h"
 #include <cryptopp/dsa.h>
 #include <cryptopp/eccrypto.h>
 #include <cryptopp/oids.h>

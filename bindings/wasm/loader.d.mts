@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 export const Scheme: Readonly<{ AC17: 0; TKN20: 1; COVERCRYPT: 2 }>;
 export type SchemeValue = typeof Scheme[keyof typeof Scheme];
 export const KemMode: Readonly<{ CLASSIC: 0; POST_QUANTUM: 1; HYBRIDIZED: 2 }>;

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Algorithm identifiers shared by functional and object APIs."""
 from enum import IntEnum
 

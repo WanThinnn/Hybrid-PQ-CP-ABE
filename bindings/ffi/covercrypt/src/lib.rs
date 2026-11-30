@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! Native C ABI for the vendored CoverCrypt KEM. No cryptographic primitives are reimplemented.
 use cosmian_cover_crypt::{traits::KemAc, AccessPolicy, Covercrypt, EncryptionHint,
     MasterPublicKey, MasterSecretKey, QualifiedAttribute, UserSecretKey, XEnc};

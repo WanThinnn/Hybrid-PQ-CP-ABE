@@ -15,7 +15,35 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  license-compliance:
+    name: Verify third-party licensing
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          lfs: false
+          persist-credentials: false
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Configure Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - name: Generate and validate third-party license bundle
+        run: bash scripts/gen-third-party-licenses.sh THIRD_PARTY_LICENSES.txt
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: third-party-licenses
+          path: THIRD_PARTY_LICENSES.txt
+          if-no-files-found: error
+
   build:
+    needs: license-compliance
     name: Build ${{ matrix.platform }} ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
@@ -47,8 +75,8 @@ jobs:
 
       - uses: actions/setup-go@v7
         with:
-          go-version-file: bindings/ffi/tkn20/go.mod
-          cache-dependency-path: bindings/ffi/tkn20/go.sum
+          go-version-file: bindings/ffi/circl/go.mod
+          cache-dependency-path: bindings/ffi/circl/go.sum
 
       - name: Install Linux build tools
         if: runner.os == 'Linux'
@@ -176,6 +204,7 @@ jobs:
           if-no-files-found: error
 
   build-wasm:
+    needs: license-compliance
     name: Build WebAssembly SDK on Linux
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -195,8 +224,8 @@ jobs:
 
       - uses: actions/setup-go@v7
         with:
-          go-version-file: bindings/ffi/tkn20/go.mod
-          cache-dependency-path: bindings/ffi/tkn20/go.sum
+          go-version-file: bindings/ffi/circl/go.mod
+          cache-dependency-path: bindings/ffi/circl/go.sum
 
       - name: Install Emscripten and Rust toolchains
         run: |
@@ -242,8 +271,9 @@ jobs:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           python scripts/package-release.py --verify-assets build/release --include-wasm --version "$RELEASE_TAG"
+          python scripts/generate-sbom.py --assets build/release --version "$RELEASE_TAG" --output build/release/SBOM.cdx.json
           cd build/release
-          sha256sum *.zip > SHA256SUMS.txt
+          sha256sum *.zip SBOM.cdx.json > SHA256SUMS.txt
           cd ../..
           if [[ -f "release_notes/$RELEASE_TAG.md" ]]; then
             echo "path=release_notes/$RELEASE_TAG.md" >> "$GITHUB_OUTPUT"
@@ -254,6 +284,7 @@ jobs:
           tag_name: ${{ github.ref_name }}
           files: |
             build/release/*.zip
+            build/release/SBOM.cdx.json
             build/release/SHA256SUMS.txt
           fail_on_unmatched_files: true
           body_path: ${{ steps.notes.outputs.path }}

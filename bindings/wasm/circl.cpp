@@ -1,26 +1,29 @@
-#include "cpabe_tkn20.h"
+// SPDX-License-Identifier: Apache-2.0
+#include "circl_ffi.h"
 #include <cstdlib>
-#include <emscripten.h>
 #include <cstring>
+#include <emscripten.h>
 #include <vector>
-#include "../../src/signatures/circl-ed448.h"
 
 // Go and Emscripten have independent memories. Copy at each ABI boundary.
-EM_JS(int, tkn20_call, (int op, const uint8_t *a, size_t alen, const char *text,
+// v6.2 uses Module.circl; Module.tkn20 remains accepted for v6.1 consumers.
+EM_JS(int, circl_call, (int op, const uint8_t *a, size_t alen, const char *text,
                        const uint8_t *b, size_t blen, CByteArray *out, CByteArray *out2), {
     const allocated = [];
     HEAPU32[out >> 2] = 0; HEAPU32[(out + 4) >> 2] = 0;
     if (out2) { HEAPU32[out2 >> 2] = 0; HEAPU32[(out2 + 4) >> 2] = 0; }
     const inputA = HEAPU8.slice(a, a + alen);
     try {
-        const result = Module['tkn20'](op, inputA,
+        const bridge = Module['circl'] || Module['tkn20'];
+        if (typeof bridge !== 'function') return -1;
+        const result = bridge(op, inputA,
             text ? UTF8ToString(text) : "", HEAPU8.slice(b, b + blen));
         if (!result) return -1;
         const outputs = [out, out2];
         for (let i = 0; i < result.length; ++i) {
             const data = result[i];
             const ptr = _malloc(data.length || 1);
-            if (!ptr) throw new Error('TKN20 allocation failed');
+            if (!ptr) throw new Error('CIRCL allocation failed');
             allocated.push(ptr);
             HEAPU8.set(data, ptr);
             HEAPU32[outputs[i] >> 2] = ptr;
@@ -36,44 +39,48 @@ EM_JS(int, tkn20_call, (int op, const uint8_t *a, size_t alen, const char *text,
         if (op === 4 || op === 5) inputA.fill(0);
     }
 });
+
 extern "C" {
 int CIRCL_Ed448_PublicKey(const uint8_t *seed, uint8_t *pk) {
     if (!seed || !pk) return -1;
     CByteArray out{};
-    int status = tkn20_call(4, seed, 57, nullptr, nullptr, 0, &out, nullptr);
+    int status = circl_call(4, seed, 57, nullptr, nullptr, 0, &out, nullptr);
     if (status == 0 && out.len == 57) std::memcpy(pk, out.data, 57); else status = -1;
     free(out.data);
     return status;
 }
+
 int CIRCL_Ed448_Sign(const uint8_t *seed, const uint8_t *message, size_t length, uint8_t *signature) {
     if (!seed || !signature || length > 1024 || (!message && length)) return -1;
     CByteArray out{};
-    int status = tkn20_call(5, seed, 57, nullptr, message, length, &out, nullptr);
+    int status = circl_call(5, seed, 57, nullptr, message, length, &out, nullptr);
     if (status == 0 && out.len == 114) std::memcpy(signature, out.data, 114); else status = -1;
     free(out.data);
     return status;
 }
+
 int CIRCL_Ed448_Verify(const uint8_t *pk, const uint8_t *message, size_t length, const uint8_t *signature) {
     if (!pk || !signature || length > 1024 || (!message && length)) return -1;
     std::vector<uint8_t> encoded(signature, signature + 114);
     if (length) encoded.insert(encoded.end(), message, message + length);
     CByteArray out{};
-    int status = tkn20_call(6, pk, 57, nullptr, encoded.data(), encoded.size(), &out, nullptr);
+    int status = circl_call(6, pk, 57, nullptr, encoded.data(), encoded.size(), &out, nullptr);
     if (status != 0 || out.len != 1 || out.data[0] != 1) status = -1;
     free(out.data);
     return status;
 }
+
 void TKN20_FreeByteArray(CByteArray a) { free(a.data); }
 int TKN20_Setup(CByteArray *pk, CByteArray *msk) {
-    return tkn20_call(0, nullptr, 0, nullptr, nullptr, 0, pk, msk);
+    return circl_call(0, nullptr, 0, nullptr, nullptr, 0, pk, msk);
 }
 int TKN20_KeyGen(uint8_t *msk, size_t n, char *attrs, CByteArray *out) {
-    return tkn20_call(1, msk, n, attrs, nullptr, 0, out, nullptr);
+    return circl_call(1, msk, n, attrs, nullptr, 0, out, nullptr);
 }
 int TKN20_Encrypt(uint8_t *pk, size_t n, char *policy, uint8_t *msg, size_t m, CByteArray *out) {
-    return tkn20_call(2, pk, n, policy, msg, m, out, nullptr);
+    return circl_call(2, pk, n, policy, msg, m, out, nullptr);
 }
 int TKN20_Decrypt(uint8_t *sk, size_t n, uint8_t *ct, size_t m, CByteArray *out) {
-    return tkn20_call(3, sk, n, nullptr, ct, m, out, nullptr);
+    return circl_call(3, sk, n, nullptr, ct, m, out, nullptr);
 }
 }

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Named results shared by functional and object APIs."""
 from typing import NamedTuple
 

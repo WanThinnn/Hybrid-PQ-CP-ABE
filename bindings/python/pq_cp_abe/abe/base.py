@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Common CP-ABE contract. Scheme objects own configuration, not keys."""
 from abc import ABC, abstractmethod
 from ..api import functional as api

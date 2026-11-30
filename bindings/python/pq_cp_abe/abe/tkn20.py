@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 from .base import _FunctionalCPABE
 from ..models import Scheme
 

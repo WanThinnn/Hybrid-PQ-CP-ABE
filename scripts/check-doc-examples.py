@@ -108,7 +108,7 @@ def run_example(sdk, directory, *, clean_env=False, powershell='pwsh'):
         snippets = blocks(section, 'powershell')
         compilation = next(block for block in snippets if block.lstrip().startswith('gcc -std='))
         execution = next(block for block in snippets if block.lstrip().startswith('Set-Content'))
-        for name in ('libhybrid-pq-cp-abe.dll', 'libcpabe_tkn20.dll'):
+        for name in ('libhybrid-pq-cp-abe.dll', 'libcircl_ffi.dll'):
             if not (sdk / 'lib' / name).is_file():
                 raise ValueError(f'Missing packaged runtime: {name}')
         if clean_env:

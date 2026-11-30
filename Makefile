@@ -61,7 +61,7 @@ OBJ_DIR = $(BUILD_DIR)/obj
 INC_DIR = include
 DEPS_INC_DIR = $(DEPS_DIR)/include
 OQS_INC_DIR = $(DEPS_INC_DIR)/liboqs
-TKN20_INC_DIR = $(DEPS_INC_DIR)/tkn20
+CIRCL_INC_DIR = $(DEPS_INC_DIR)/circl
 SCHEMES_DIR = src/schemes
 CORE_DIR = src/core
 CRYPTO_DIR = src/crypto
@@ -92,7 +92,7 @@ SOURCE_NAMES = $(notdir $(SRCS:.cpp=))
 PROJECT_HEADERS = $(wildcard $(INC_DIR)/hybrid_pq_cp_abe/*.h) $(wildcard $(CRYPTO_DIR)/*.h $(SIGNATURES_DIR)/*.h) $(VERSION_HEADER) $(CORE_DIR)/abe-internal.h
 RABE_HEADER = $(DEPS_INC_DIR)/rabe/rabe.h
 OQS_HEADER = $(OQS_INC_DIR)/oqs/oqs.h
-TKN20_HEADER = $(TKN20_INC_DIR)/cpabe_tkn20.h
+CIRCL_HEADER = $(CIRCL_INC_DIR)/circl_ffi.h
 COVERCRYPT_HEADER = $(DEPS_INC_DIR)/covercrypt/covercrypt_ffi.h
 COVERCRYPT_TEST_SRC = tests/cpp/covercrypt_test.cpp
 PARAMS_TEST_SRC = tests/cpp/params_test.cpp
@@ -101,7 +101,7 @@ PARAMS_TEST_SRC = tests/cpp/params_test.cpp
 CRYPTOPP_HEADERS = $(DEPS_INC_DIR)/cryptopp/aes.h $(DEPS_INC_DIR)/cryptopp/gcm.h $(DEPS_INC_DIR)/cryptopp/filters.h \
                    $(DEPS_INC_DIR)/cryptopp/osrng.h $(DEPS_INC_DIR)/cryptopp/sha.h $(DEPS_INC_DIR)/cryptopp/sha3.h \
                    $(DEPS_INC_DIR)/cryptopp/base64.h
-GENERATED_HEADERS = $(RABE_HEADER) $(OQS_HEADER) $(TKN20_HEADER) $(CRYPTOPP_HEADERS) $(COVERCRYPT_HEADER)
+GENERATED_HEADERS = $(RABE_HEADER) $(OQS_HEADER) $(CIRCL_HEADER) $(CRYPTOPP_HEADERS) $(COVERCRYPT_HEADER)
 COMMON_HEADERS = $(PROJECT_HEADERS) $(GENERATED_HEADERS)
 
 vpath %.cpp src $(SCHEMES_DIR) $(CORE_DIR) $(CRYPTO_DIR) $(SIGNATURES_DIR)
@@ -124,7 +124,7 @@ endif
 ifeq ($(COMPILER),msvc)
     CXX_BASE = cl.exe
     CXX = $(CXX_WRAPPER) $(CXX_BASE)
-    CXXFLAGS = /nologo /MD /GS /sdl /guard:cf /O2 /Z7 /EHsc /utf-8 /std:$(CXX_STANDARD) /I$(INC_DIR) /I$(DEPS_INC_DIR) /I$(OQS_INC_DIR) /I$(TKN20_INC_DIR)
+    CXXFLAGS = /nologo /MD /GS /sdl /guard:cf /O2 /Z7 /EHsc /utf-8 /std:$(CXX_STANDARD) /I$(INC_DIR) /I$(DEPS_INC_DIR) /I$(OQS_INC_DIR) /I$(CIRCL_INC_DIR)
     DLL_DEFINE = /DBUILD_DLL
 
     STATIC_OBJ_DIR = $(OBJ_DIR)/static
@@ -145,10 +145,13 @@ ifeq ($(COMPILER),msvc)
     BENCHMARK_BRIDGE = $(BENCHMARK_BRIDGE_DIR)/native_primitive_bridge.dll
 
     WIN_STATIC_DEPS = $(DEPS_LIB_DIR)/cryptopp/libcryptopp.lib $(DEPS_LIB_DIR)/liboqs/liboqs.lib $(DEPS_LIB_DIR)/rabe/librabe_ffi.lib $(COVERCRYPT_LIB)
-    TKN20_IMPORT_LIB = $(DEPS_LIB_DIR)/tkn20/libcpabe_tkn20.lib
-    TKN20_DLL = $(DEPS_LIB_DIR)/tkn20/libcpabe_tkn20.dll
-    PUBLISHED_TKN20_DLL = $(LIB_DIR)/libcpabe_tkn20.dll
-    WIN_LINK_DEPS = $(WIN_STATIC_DEPS) $(TKN20_IMPORT_LIB)
+    CIRCL_IMPORT_LIB = $(DEPS_LIB_DIR)/circl/libcircl_ffi.lib
+    CIRCL_DLL = $(DEPS_LIB_DIR)/circl/libcircl_ffi.dll
+    CIRCL_COMPAT_IMPORT_LIB = $(DEPS_LIB_DIR)/circl/libcpabe_tkn20.lib
+    CIRCL_COMPAT_DLL = $(DEPS_LIB_DIR)/circl/libcpabe_tkn20.dll
+    PUBLISHED_CIRCL_DLL = $(LIB_DIR)/libcircl_ffi.dll
+    PUBLISHED_CIRCL_COMPAT_DLL = $(LIB_DIR)/libcpabe_tkn20.dll
+    WIN_LINK_DEPS = $(WIN_STATIC_DEPS) $(CIRCL_IMPORT_LIB)
     WIN_SYSTEM_LIBS = bcrypt.lib advapi32.lib ntdll.lib userenv.lib ws2_32.lib
     LDFLAGS = /link /ignore:4099 /MACHINE:X64 /DYNAMICBASE /HIGHENTROPYVA /NXCOMPAT /GUARD:CF
 else
@@ -159,7 +162,7 @@ else
         LDFLAGS = -lpthread -lm
     else
         CXX_BASE = g++
-        # TKN20's static archive embeds a Go runtime. Keep archive symbols
+        # The CIRCL FFI static archive embeds a Go runtime. Keep archive symbols
         # private so a Go/CGO consumer (Vault) cannot interpose its own runtime.
         LINUX_EXPORT_MAP = $(BUILD_DIR)/exports.map
         SHARED_FLAG = -DBUILD_DLL -shared -Wl,--exclude-libs,ALL -Wl,--version-script,$(LINUX_EXPORT_MAP)
@@ -169,7 +172,7 @@ else
     endif
 
     CXX = $(CXX_WRAPPER) $(CXX_BASE)
-    CXXFLAGS = -O2 -g -Wall -std=$(CXX_STANDARD) -I$(INC_DIR) -I$(DEPS_INC_DIR) -I$(OQS_INC_DIR) -I$(TKN20_INC_DIR) -fPIC -MMD -MP
+    CXXFLAGS = -O2 -g -Wall -std=$(CXX_STANDARD) -I$(INC_DIR) -I$(DEPS_INC_DIR) -I$(OQS_INC_DIR) -I$(CIRCL_INC_DIR) -fPIC -MMD -MP
     ifeq ($(PLATFORM),linux)
         LINUX_CXX_HARDENING := $(shell python3 scripts/linux-hardening.py --compiler "$(CXX_BASE)" --language c++ --format flags)
         ifeq ($(strip $(LINUX_CXX_HARDENING)),)
@@ -202,9 +205,9 @@ else
 
     CRYPTOPP_LIB = $(DEPS_LIB_DIR)/cryptopp/libcryptopp.a
     RABE_LIB = $(DEPS_LIB_DIR)/rabe/librabe_ffi.a
-    TKN20_LIB = $(DEPS_LIB_DIR)/tkn20/libcpabe_tkn20.a
+    CIRCL_LIB = $(DEPS_LIB_DIR)/circl/libcircl_ffi.a
     OQS_LIB = $(DEPS_LIB_DIR)/liboqs/liboqs.a
-    STATIC_LIBS_GCC = $(CRYPTOPP_LIB) $(RABE_LIB) $(TKN20_LIB) $(OQS_LIB) $(COVERCRYPT_LIB)
+    STATIC_LIBS_GCC = $(CRYPTOPP_LIB) $(RABE_LIB) $(CIRCL_LIB) $(OQS_LIB) $(COVERCRYPT_LIB)
 endif
 
 .DEFAULT_GOAL := all
@@ -239,7 +242,8 @@ ifeq ($(PLATFORM),windows)
 	@echo " Native static : $(STATIC_LIB)"
 	@echo " Native shared : $(SHARED_LIB)"
 	@echo " CLI           : $(EXEC)"
-	@echo " Runtime DLL   : $(BUILD_DIR)/libcpabe_tkn20.dll"
+	@echo " Runtime DLL   : $(BUILD_DIR)/libcircl_ffi.dll"
+	@echo " v6.1 alias    : $(BUILD_DIR)/libcpabe_tkn20.dll"
 else
 	@echo " Native static : $(STATIC_LIB)"
 	@echo " Native shared : $(SHARED_LIB)"
@@ -367,12 +371,12 @@ ifeq ($(COMPILER),msvc)
 # enabling SDL for this translation unit are tracked in security-phase-3.md.
 $(STATIC_OBJ_DIR)/covercrypt.obj $(SHARED_OBJ_DIR)/covercrypt.obj: private CXXFLAGS := $(filter-out /sdl,$(CXXFLAGS))
 
-$(COVERCRYPT_TEST): $(COVERCRYPT_TEST_SRC) $(PROJECT_HEADERS) $(STATIC_LIB) $(COVERCRYPT_HEADER) $(TKN20_IMPORT_LIB) $(TKN20_DLL) | $(BUILD_DIR) $(MAIN_OBJ_DIR)
-	$(CXX) $(CXXFLAGS) /Fo"$(subst /,\,$(MAIN_OBJ_DIR))\\" /Fe:"$(subst /,\,$@)" $(COVERCRYPT_TEST_SRC) $(LDFLAGS) "$(subst /,\,$(STATIC_LIB))" "$(subst /,\,$(TKN20_IMPORT_LIB))" $(WIN_SYSTEM_LIBS)
-	@copy /Y "$(subst /,\,$(TKN20_DLL))" "$(subst /,\,$(BUILD_DIR))\" >nul
+$(COVERCRYPT_TEST): $(COVERCRYPT_TEST_SRC) $(PROJECT_HEADERS) $(STATIC_LIB) $(COVERCRYPT_HEADER) $(CIRCL_IMPORT_LIB) $(CIRCL_DLL) | $(BUILD_DIR) $(MAIN_OBJ_DIR)
+	$(CXX) $(CXXFLAGS) /Fo"$(subst /,\,$(MAIN_OBJ_DIR))\\" /Fe:"$(subst /,\,$@)" $(COVERCRYPT_TEST_SRC) $(LDFLAGS) "$(subst /,\,$(STATIC_LIB))" "$(subst /,\,$(CIRCL_IMPORT_LIB))" $(WIN_SYSTEM_LIBS)
+	@copy /Y "$(subst /,\,$(CIRCL_DLL))" "$(subst /,\,$(BUILD_DIR))\" >nul
 
 # Dependency artifacts are produced by the order-only deps phase.
-$(WIN_STATIC_DEPS) $(TKN20_IMPORT_LIB) $(TKN20_DLL): | $(DEPS_READY)
+$(WIN_STATIC_DEPS) $(CIRCL_IMPORT_LIB) $(CIRCL_DLL) $(CIRCL_COMPAT_IMPORT_LIB) $(CIRCL_COMPAT_DLL): | $(DEPS_READY)
 
 $(BUILD_DIR) $(LIB_DIR):
 	@if not exist "$(subst /,\,$@)" mkdir "$(subst /,\,$@)"
@@ -381,7 +385,10 @@ $(BENCHMARK_BRIDGE_DIR): | $(BUILD_DIR)
 	@if not exist "$(subst /,\,$@)" mkdir "$(subst /,\,$@)"
 
 # Keep the runtime beside the public DLL even on an otherwise up-to-date build.
-$(PUBLISHED_TKN20_DLL): $(TKN20_DLL) | $(LIB_DIR)
+$(PUBLISHED_CIRCL_DLL): $(CIRCL_DLL) | $(LIB_DIR)
+	@copy /Y "$(subst /,\,$<)" "$(subst /,\,$@)" >nul
+
+$(PUBLISHED_CIRCL_COMPAT_DLL): $(CIRCL_COMPAT_DLL) | $(LIB_DIR)
 	@copy /Y "$(subst /,\,$<)" "$(subst /,\,$@)" >nul
 
 $(OBJ_DIR): | $(BUILD_DIR)
@@ -399,7 +406,7 @@ $(SHARED_OBJ_DIR)/%.obj: %.cpp $(COMMON_HEADERS) Makefile $(DEPS_READY) | $(SHAR
 $(MAIN_OBJ): $(MAIN_SRC) $(COMMON_HEADERS) Makefile $(DEPS_READY) | $(MAIN_OBJ_DIR)
 	$(CXX) $(CXXFLAGS) /Fo"$(subst /,\,$@)" /c "$(MAIN_SRC)"
 
-static: $(STATIC_LIB) $(PUBLISHED_TKN20_DLL)
+static: $(STATIC_LIB) $(PUBLISHED_CIRCL_DLL) $(PUBLISHED_CIRCL_COMPAT_DLL)
 
 $(STATIC_LIB): $(STATIC_OBJS) $(WIN_STATIC_DEPS) Makefile scripts/normalize-msvc-library.ps1 | $(BUILD_DIR) $(LIB_DIR)
 	@if exist "$(subst /,\,$@)" del /Q "$(subst /,\,$@)"
@@ -410,27 +417,29 @@ $(STATIC_LIB): $(STATIC_OBJS) $(WIN_STATIC_DEPS) Makefile scripts/normalize-msvc
 	@copy /Y "$(subst /,\,$@)" "$(subst /,\,$(LIB_DIR))\" >nul
 	@echo Done! Static library: $@
 
-shared: $(SHARED_LIB) $(PUBLISHED_TKN20_DLL)
+shared: $(SHARED_LIB) $(PUBLISHED_CIRCL_DLL) $(PUBLISHED_CIRCL_COMPAT_DLL)
 
-$(SHARED_LIB): $(SHARED_OBJS) $(WIN_STATIC_DEPS) $(TKN20_IMPORT_LIB) $(TKN20_DLL) Makefile | $(BUILD_DIR) $(LIB_DIR)
+$(SHARED_LIB): $(SHARED_OBJS) $(WIN_STATIC_DEPS) $(CIRCL_IMPORT_LIB) $(CIRCL_DLL) $(CIRCL_COMPAT_DLL) Makefile | $(BUILD_DIR) $(LIB_DIR)
 	$(CXX) /nologo /LD /Fe:"$(subst /,\,$@)" $(foreach o,$(SHARED_OBJS),"$(subst /,\,$(o))") $(LDFLAGS) $(foreach l,$(WIN_LINK_DEPS),"$(subst /,\,$(l))") $(WIN_SYSTEM_LIBS) /IMPLIB:"$(subst /,\,$(BUILD_DIR))\libhybrid-pq-cp-abe_dll.lib"
-	@copy /Y "$(subst /,\,$(TKN20_DLL))" "$(subst /,\,$(BUILD_DIR))\" >nul
+	@copy /Y "$(subst /,\,$(CIRCL_DLL))" "$(subst /,\,$(BUILD_DIR))\" >nul
+	@copy /Y "$(subst /,\,$(CIRCL_COMPAT_DLL))" "$(subst /,\,$(BUILD_DIR))\" >nul
 	@copy /Y "$(subst /,\,$@)" "$(subst /,\,$(LIB_DIR))\" >nul
 	@copy /Y "$(subst /,\,$(SHARED_IMPORT_LIB))" "$(subst /,\,$(LIB_DIR))\" >nul
 	@del /Q "$(subst /,\,$(BUILD_DIR))\*.exp" >nul 2>&1
 	@echo Done! Shared library: $@
 
-executable: $(EXEC) $(PUBLISHED_TKN20_DLL)
+executable: $(EXEC) $(PUBLISHED_CIRCL_DLL) $(PUBLISHED_CIRCL_COMPAT_DLL)
 
-install: $(EXEC) static shared $(TKN20_DLL) $(TKN20_IMPORT_LIB)
-	@powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/install-cli.ps1 -Executable "$(EXEC)" -Runtime "$(TKN20_DLL)" -IncludeDirectory "$(INC_DIR)" -StaticLibrary "$(LIB_DIR)/libhybrid-pq-cp-abe.lib" -SharedLibrary "$(LIB_DIR)/libhybrid-pq-cp-abe.dll" -SharedImportLibrary "$(LIB_DIR)/libhybrid-pq-cp-abe_dll.lib" -RuntimeImportLibrary "$(TKN20_IMPORT_LIB)" $(if $(strip $(PREFIX)),-Prefix "$(PREFIX)") $(if $(filter 0,$(UPDATE_PATH)),-SkipPathUpdate)
+install: $(EXEC) static shared $(CIRCL_DLL) $(CIRCL_IMPORT_LIB) $(CIRCL_COMPAT_DLL) $(CIRCL_COMPAT_IMPORT_LIB)
+	@powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/install-cli.ps1 -Executable "$(EXEC)" -Runtime "$(CIRCL_DLL)" -LegacyRuntime "$(CIRCL_COMPAT_DLL)" -IncludeDirectory "$(INC_DIR)" -StaticLibrary "$(LIB_DIR)/libhybrid-pq-cp-abe.lib" -SharedLibrary "$(LIB_DIR)/libhybrid-pq-cp-abe.dll" -SharedImportLibrary "$(LIB_DIR)/libhybrid-pq-cp-abe_dll.lib" -RuntimeImportLibrary "$(CIRCL_IMPORT_LIB)" -LegacyRuntimeImportLibrary "$(CIRCL_COMPAT_IMPORT_LIB)" $(if $(strip $(PREFIX)),-Prefix "$(PREFIX)") $(if $(filter 0,$(UPDATE_PATH)),-SkipPathUpdate)
 
 benchmark-bridge:
 	@powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/build-benchmark-bridge.ps1
 
-$(EXEC): $(MAIN_OBJ) $(STATIC_LIB) $(TKN20_IMPORT_LIB) $(TKN20_DLL) Makefile | $(BUILD_DIR)
+$(EXEC): $(MAIN_OBJ) $(STATIC_LIB) $(CIRCL_IMPORT_LIB) $(CIRCL_DLL) $(CIRCL_COMPAT_DLL) Makefile | $(BUILD_DIR)
 	$(CXX) /nologo /Fe:"$(subst /,\,$@)" "$(subst /,\,$(MAIN_OBJ))" $(LDFLAGS) "$(subst /,\,$(STATIC_LIB))" $(foreach l,$(WIN_LINK_DEPS),"$(subst /,\,$(l))") $(WIN_SYSTEM_LIBS)
-	@copy /Y "$(subst /,\,$(TKN20_DLL))" "$(subst /,\,$(BUILD_DIR))\" >nul
+	@copy /Y "$(subst /,\,$(CIRCL_DLL))" "$(subst /,\,$(BUILD_DIR))\" >nul
+	@copy /Y "$(subst /,\,$(CIRCL_COMPAT_DLL))" "$(subst /,\,$(BUILD_DIR))\" >nul
 	@echo Done! Executable: $@
 
 clean:
@@ -443,11 +452,11 @@ clean:
 $(BUILD_DIR)/crypto-params-header.obj: tests/cpp/header_checks/crypto_params.c $(PROJECT_HEADERS) | $(BUILD_DIR)
 	$(CXX) $(filter-out /std:c++%,$(CXXFLAGS)) /TC /c /Fo"$(subst /,\,$@)" "$<"
 
-$(PARAMS_TEST): $(PARAMS_TEST_SRC) $(PROJECT_HEADERS) $(STATIC_LIB) $(TKN20_IMPORT_LIB) $(TKN20_DLL) $(BUILD_DIR)/crypto-params-header.obj | $(BUILD_DIR) $(MAIN_OBJ_DIR)
-	$(CXX) $(CXXFLAGS) /Fo"$(subst /,\,$(MAIN_OBJ_DIR))\\" /Fe:"$(subst /,\,$@)" $(PARAMS_TEST_SRC) $(LDFLAGS) "$(subst /,\,$(STATIC_LIB))" "$(subst /,\,$(TKN20_IMPORT_LIB))" $(WIN_SYSTEM_LIBS)
-	@copy /Y "$(subst /,\,$(TKN20_DLL))" "$(subst /,\,$(BUILD_DIR))\\" >nul
+$(PARAMS_TEST): $(PARAMS_TEST_SRC) $(PROJECT_HEADERS) $(STATIC_LIB) $(CIRCL_IMPORT_LIB) $(CIRCL_DLL) $(BUILD_DIR)/crypto-params-header.obj | $(BUILD_DIR) $(MAIN_OBJ_DIR)
+	$(CXX) $(CXXFLAGS) /Fo"$(subst /,\,$(MAIN_OBJ_DIR))\\" /Fe:"$(subst /,\,$@)" $(PARAMS_TEST_SRC) $(LDFLAGS) "$(subst /,\,$(STATIC_LIB))" "$(subst /,\,$(CIRCL_IMPORT_LIB))" $(WIN_SYSTEM_LIBS)
+	@copy /Y "$(subst /,\,$(CIRCL_DLL))" "$(subst /,\,$(BUILD_DIR))\\" >nul
 
-test: $(EXEC) $(COVERCRYPT_TEST) $(PARAMS_TEST) $(PUBLISHED_TKN20_DLL)
+test: $(EXEC) $(COVERCRYPT_TEST) $(PARAMS_TEST) $(PUBLISHED_CIRCL_DLL) $(PUBLISHED_CIRCL_COMPAT_DLL)
 	@python tests/run_native_tests.py "$(EXEC)" "$(COVERCRYPT_TEST)" "$(PARAMS_TEST)"
 
 else
@@ -478,7 +487,7 @@ else
 	@printf '%s\n' \
 	  "create $(STATIC_LIB)" \
 	  "addlib $(CORE_ARCHIVE)" \
-	  "addlib $(TKN20_LIB)" \
+	  "addlib $(CIRCL_LIB)" \
 	  "addlib $(RABE_LIB)" \
 	  "addlib $(COVERCRYPT_LIB)" \
 	  "addlib $(OQS_LIB)" \

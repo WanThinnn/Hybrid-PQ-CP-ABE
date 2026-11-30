@@ -1,0 +1,10 @@
+LIBRARY libcircl_ffi
+EXPORTS
+    CIRCL_Ed448_PublicKey
+    CIRCL_Ed448_Sign
+    CIRCL_Ed448_Verify
+    TKN20_FreeByteArray
+    TKN20_Setup
+    TKN20_KeyGen
+    TKN20_Encrypt
+    TKN20_Decrypt

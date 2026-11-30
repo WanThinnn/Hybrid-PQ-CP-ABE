@@ -15,8 +15,9 @@ ROOT = Path(__file__).resolve().parents[1]
 class WindowsRuntimeTests(unittest.TestCase):
     def test_runtime_is_published_for_library_and_cli_consumers(self):
         for relative in (
-            "lib/libhybrid-pq-cp-abe.dll", "lib/libcpabe_tkn20.dll",
+            "lib/libhybrid-pq-cp-abe.dll", "lib/libcircl_ffi.dll", "lib/libcpabe_tkn20.dll",
             "build/artifacts/windows/pq-cp-abe.exe",
+            "build/artifacts/windows/libcircl_ffi.dll",
             "build/artifacts/windows/libcpabe_tkn20.dll",
         ):
             with self.subTest(path=relative):
@@ -25,7 +26,7 @@ class WindowsRuntimeTests(unittest.TestCase):
     def test_public_dll_loads_with_only_its_published_runtime(self):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory)
-            for name in ("libhybrid-pq-cp-abe.dll", "libcpabe_tkn20.dll"):
+            for name in ("libhybrid-pq-cp-abe.dll", "libcircl_ffi.dll"):
                 shutil.copy2(ROOT / "lib" / name, output / name)
             worker = """
 import ctypes, os, sys

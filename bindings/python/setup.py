@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Wheel configuration for a ctypes package with bundled native libraries.
 
 The Python API is interpreter-independent, but its shared libraries are NOT
@@ -43,7 +44,10 @@ class PlatformWheel(bdist_wheel):
         core = PACKAGE / f"libhybrid-pq-cp-abe.{extension}"
         required = [core]
         if extension == "dll":
-            required.append(PACKAGE / "libcpabe_tkn20.dll")
+            required.extend([
+                PACKAGE / "libcircl_ffi.dll",
+                PACKAGE / "libcpabe_tkn20.dll",
+            ])
         for artifact in required:
             if not artifact.is_file() or artifact.stat().st_size == 0:
                 raise SetupError(
@@ -51,7 +55,7 @@ class PlatformWheel(bdist_wheel):
                     "Run bindings/python/stage_native.py first."
                 )
         notices = PACKAGE.parents[1] / "release-licenses"
-        for name in ("LICENSE", "NOTICE", "vendor/cover_crypt/LICENSE.md"):
+        for name in ("LICENSE", "NOTICE", "THIRD_PARTY_LICENSES.txt", "vendor/cover_crypt/LICENSE.md"):
             if not (notices / name).is_file():
                 raise SetupError(f"Missing release license file: {name}. Run bindings/python/stage_native.py first.")
         super().run()

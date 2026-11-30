@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Complete runnable self-test of the 33 native C exports.
 
 Runs exclusively in TemporaryDirectory. Instrumented calls record which DLL

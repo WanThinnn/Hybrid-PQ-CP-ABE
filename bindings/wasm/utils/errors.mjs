@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 export class AbeError extends Error {
   constructor(code, operation, detail) {
     super(`${operation}: ${detail} (code: ${code})`);

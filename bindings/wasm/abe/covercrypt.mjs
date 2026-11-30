@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { FunctionalCPABE } from './base.mjs';
 import { Scheme, KemMode, MlKemParameterSet } from '../models/enums.mjs';
 import { parameterValue } from '../utils/validation.mjs';

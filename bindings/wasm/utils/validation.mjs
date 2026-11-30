@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { Scheme } from '../models/enums.mjs';
 
 export const text = value => {

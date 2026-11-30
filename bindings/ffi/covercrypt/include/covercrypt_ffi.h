@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 #ifndef HYBRID_COVERCRYPT_FFI_H
 #define HYBRID_COVERCRYPT_FFI_H
 #include <stddef.h>

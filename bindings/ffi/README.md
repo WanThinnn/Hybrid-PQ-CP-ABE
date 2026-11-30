@@ -7,7 +7,7 @@ language-facing SDKs or separately versioned Python/JavaScript packages.
 | Module | Language | Interface to the native SDK | Cryptographic / document engine |
 | --- | --- | --- | --- |
 | `covercrypt/` | Rust | C ABI (`covercrypt_ffi.h`) | Vendored Cosmian CoverCrypt |
-| `tkn20/` | Go | C ABI (`cpabe_tkn20.h`) | Vendored Cloudflare CIRCL |
+| `circl/` | Go | C ABI (`circl_ffi.h`; `cpabe_tkn20.h` compatibility shim) | Vendored Cloudflare CIRCL: TKN20 + Ed448 |
 | `pdf-signature/` | Rust | C ABI (`pdf_signature_ffi.h`) | Vendored pqc-underskrift (PDF/CMS only) |
 
 **Public-facing integrations** remain alongside this directory:
@@ -25,5 +25,5 @@ Composite ML-DSA signer/verifier remains in the planned C++ crypto layer.
 
 Moving one of these modules requires updating its Cargo/Go relative path
 dependencies, CI Go module paths, scripts, vendor fingerprint inputs, release
-packaging, and documentation. The shared library outputs under
-`build/deps/<platform>/` are intentionally unchanged by this organization.
+packaging, and documentation. Starting with v6.2, the canonical CIRCL artifacts are `libcircl_ffi` and
+`circl_ffi.h`; `libcpabe_tkn20` and `cpabe_tkn20.h` remain v6.1 compatibility aliases.

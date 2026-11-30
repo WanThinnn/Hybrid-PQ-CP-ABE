@@ -9,9 +9,10 @@ FFI = ROOT / "bindings" / "ffi"
 
 class FfiLayoutTests(unittest.TestCase):
     def test_internal_ffi_modules_live_under_one_parent(self):
-        for name in ("covercrypt", "tkn20", "pdf-signature"):
+        for name in ("covercrypt", "circl", "pdf-signature"):
             self.assertTrue((FFI / name).is_dir(), name)
             self.assertFalse((ROOT / "bindings" / name).exists(), name)
+        self.assertFalse((FFI / "tkn20").exists(), "legacy source module must not remain canonical")
         self.assertTrue((FFI / "README.md").is_file())
         for name in ("python", "wasm", "npm"):
             self.assertTrue((ROOT / "bindings" / name).is_dir(), name)
@@ -28,12 +29,12 @@ class FfiLayoutTests(unittest.TestCase):
                              (ROOT / "vendor" / vendor).resolve())
 
     def test_go_circl_replace_path_resolves_to_vendor(self):
-        go_mod = (FFI / "tkn20" / "go.mod").read_text(encoding="utf-8")
+        go_mod = (FFI / "circl" / "go.mod").read_text(encoding="utf-8")
         match = re.search(
             r"replace\s+github\.com/cloudflare/circl\s*=>\s*(\S+)", go_mod
         )
         self.assertIsNotNone(match)
-        self.assertEqual((FFI / "tkn20" / match.group(1)).resolve(),
+        self.assertEqual((FFI / "circl" / match.group(1)).resolve(),
                          (ROOT / "vendor" / "circl").resolve())
 
 

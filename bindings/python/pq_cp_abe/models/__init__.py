@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 from .enums import Scheme as Scheme
 from .enums import KemMode as KemMode
 from .enums import MlDsaParameterSet as MlDsaParameterSet, MlKemParameterSet as MlKemParameterSet

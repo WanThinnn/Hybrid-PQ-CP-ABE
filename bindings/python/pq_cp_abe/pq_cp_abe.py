@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Convenient facade over the selected CP-ABE implementation."""
 from .abe import BaseCPABE, AC17CPABE, TKN20CPABE, CoverCryptABE
 from .models import AuthorityKeys, AuthoritySigningKeys, Scheme, KemMode, MlDsaParameterSet, MlKemParameterSet

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import createNative from '../runtime/native.mjs';
 import { wrapModule } from '../api/functional.mjs';
 

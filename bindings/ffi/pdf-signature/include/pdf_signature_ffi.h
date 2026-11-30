@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 #ifndef HYBRID_PDF_SIGNATURE_FFI_H
 #define HYBRID_PDF_SIGNATURE_FFI_H
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 /**
  * @file main.cpp
  * @brief Command-line interface for scheme selection, encryption, and ML-DSA signatures.

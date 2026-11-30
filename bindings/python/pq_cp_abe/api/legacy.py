@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Compatibility API: preserves call_* and historical helper behavior.
 
 Only this module implements legacy wrappers. New applications use functional.

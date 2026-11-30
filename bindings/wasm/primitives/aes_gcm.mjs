@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { NativePrimitive } from '../runtime/primitive.mjs';
 
 export class AesGcm extends NativePrimitive {

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 #include "hybrid_pq_cp_abe/hybrid-pq-cp-abe.h"
 #include "core/abe-internal.h"
 

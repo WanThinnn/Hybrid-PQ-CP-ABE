@@ -8,8 +8,9 @@ $artifactDir = Join-Path $Root 'build\artifacts\windows'
 $depsDir = Join-Path $Root 'build\deps\windows'
 $source = Join-Path $Root 'benchmark\native_primitive_bridge.cpp'
 $staticLib = Join-Path $artifactDir 'libhybrid-pq-cp-abe.lib'
-$tkn20Import = Join-Path $depsDir 'lib\tkn20\libcpabe_tkn20.lib'
-$tkn20Dll = Join-Path $depsDir 'lib\tkn20\libcpabe_tkn20.dll'
+$circlImport = Join-Path $depsDir 'lib\circl\libcircl_ffi.lib'
+$circlDll = Join-Path $depsDir 'lib\circl\libcircl_ffi.dll'
+$legacyCirclDll = Join-Path $depsDir 'lib\circl\libcpabe_tkn20.dll'
 $outDir = Join-Path $artifactDir 'benchmark'
 $outDll = Join-Path $outDir 'native_primitive_bridge.dll'
 $outImport = Join-Path $outDir 'native_primitive_bridge.lib'
@@ -17,7 +18,7 @@ $outObj = Join-Path $outDir 'native_primitive_bridge.obj'
 $outPdb = Join-Path $outDir 'native_primitive_bridge.pdb'
 $tempDir = Join-Path $Root 'build\tmp\benchmark-bridge'
 
-foreach ($required in @($source, $staticLib, $tkn20Import, $tkn20Dll)) {
+foreach ($required in @($source, $staticLib, $circlImport, $circlDll, $legacyCirclDll)) {
     if (-not (Test-Path -LiteralPath $required)) {
         throw ('Missing existing build artifact: ' + $required + [Environment]::NewLine +
                'Build the core/dependencies separately before building the benchmark bridge.')
@@ -46,14 +47,14 @@ $env:TMP = $tempDir
 $includeRoot = Join-Path $Root 'include'
 $depsInclude = Join-Path $depsDir 'include'
 $oqsInclude = Join-Path $depsInclude 'liboqs'
-$tkn20Include = Join-Path $depsInclude 'tkn20'
+$circlInclude = Join-Path $depsInclude 'circl'
 
 $compile = @(
     'cl.exe', '/nologo', '/MD', '/GS', '/O2', '/EHsc', '/utf-8',
     ('/I"' + $includeRoot + '"'),
     ('/I"' + $depsInclude + '"'),
     ('/I"' + $oqsInclude + '"'),
-    ('/I"' + $tkn20Include + '"'),
+    ('/I"' + $circlInclude + '"'),
     '/LD',
     ('/Fo:"' + $outObj + '"'),
     ('"' + $source + '"'),
@@ -61,7 +62,7 @@ $compile = @(
     '/link', '/MACHINE:X64', '/IGNORE:4099',
     ('/PDB:"' + $outPdb + '"'),
     ('"' + $staticLib + '"'),
-    ('"' + $tkn20Import + '"'),
+    ('"' + $circlImport + '"'),
     'bcrypt.lib', 'advapi32.lib', 'ntdll.lib', 'userenv.lib', 'ws2_32.lib',
     ('/IMPLIB:"' + $outImport + '"')
 ) -join ' '
@@ -72,7 +73,8 @@ if ($LASTEXITCODE -ne 0) {
     throw "Benchmark bridge build failed with exit code $LASTEXITCODE"
 }
 
-Copy-Item -Force $tkn20Dll (Join-Path $outDir 'libcpabe_tkn20.dll')
+Copy-Item -Force $circlDll (Join-Path $outDir 'libcircl_ffi.dll')
+Copy-Item -Force $legacyCirclDll (Join-Path $outDir 'libcpabe_tkn20.dll')
 Get-ChildItem $outDir -Filter '*.exp' -ErrorAction SilentlyContinue | Remove-Item -Force
 
 Write-Host "Done! Benchmark primitive bridge: $outDll"

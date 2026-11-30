@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 #ifndef HCPABE_CRYPTO_PARAMS_H
 #define HCPABE_CRYPTO_PARAMS_H
 

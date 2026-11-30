@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 from dataclasses import dataclass
 from ..api import functional as api
 from ..models import KeyPair, KemEncapsulation, MlKemParameterSet

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 #ifndef CPABE_SCHEME_H
 #define CPABE_SCHEME_H
 

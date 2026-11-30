@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 #include "pqc-internal.h"
 
 size_t ml_dsa_87_public_key_size() { return OQS_SIG_ml_dsa_87_length_public_key; }

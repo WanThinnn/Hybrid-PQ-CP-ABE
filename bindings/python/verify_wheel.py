@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """Check native wheel contents, version and all three ABE schemes after install."""
 
 import argparse
@@ -29,7 +30,10 @@ def verify(wheel_path: Path):
                     "pq_cp_abe/primitives/aes_gcm.py", "pq_cp_abe/primitives/ml_dsa.py",
                     "pq_cp_abe/primitives/ml_kem.py", "pq_cp_abe/py.typed"}
         if EXTENSION == "dll":
-            required.add(lib_prefix + "libcpabe_tkn20.dll")
+            required.update({
+                lib_prefix + "libcircl_ffi.dll",
+                lib_prefix + "libcpabe_tkn20.dll",
+            })
         missing = required - names
         if missing:
             raise RuntimeError(f"Missing native runtimes: {sorted(missing)}")

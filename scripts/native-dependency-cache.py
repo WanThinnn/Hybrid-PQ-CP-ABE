@@ -23,7 +23,7 @@ SOURCES = {
     'liboqs': ['vendor/liboqs'],
     'rabe': ['vendor/librabe-ffi'],
     'covercrypt': ['vendor/cover_crypt', 'bindings/ffi/covercrypt'],
-    'tkn20': ['vendor/circl', 'bindings/ffi/tkn20'],
+    'circl': ['vendor/circl', 'bindings/ffi/circl'],
     'pqc-underskrift': ['vendor/pqc-underskrift', 'bindings/ffi/pdf-signature'],
 }
 EXCLUDED = {'.git', 'target', 'build', 'build-cmake', 'CMakeFiles',
@@ -160,6 +160,9 @@ def output_paths(base, name):
         return [lib / 'cryptopp.dll', lib / 'cryptopp.lib']
     if name == 'pqc-underskrift':
         return [*tree(lib), *tree(base / 'include' / dep)]
+    if name == 'circl':
+        return [*tree(lib), *tree(base / 'include' / dep),
+                *tree(base / 'lib' / 'tkn20'), *tree(base / 'include' / 'tkn20')]
     if name == 'cryptopp' and (base / 'lib').parent.name == 'windows':
         return [lib / 'libcryptopp.lib', *tree(base / 'include' / dep)]
     return [*tree(lib), *tree(base / 'include' / dep)]
@@ -178,8 +181,16 @@ def snapshot(base, name):
                 ['lib/rabe/librabe_ffi.a', f'lib/rabe/librabe_ffi.{extension}', 'include/rabe/rabe.h'],
         'covercrypt': ['lib/covercrypt/libcovercrypt_ffi.lib', 'lib/covercrypt/covercrypt_ffi.dll', 'lib/covercrypt/covercrypt_ffi.dll.lib', 'include/covercrypt/covercrypt_ffi.h'] if windows else
                      ['lib/covercrypt/libcovercrypt_ffi.a', f'lib/covercrypt/libcovercrypt_ffi.{extension}', 'include/covercrypt/covercrypt_ffi.h'],
-        'tkn20': ['lib/tkn20/libcpabe_tkn20.dll', 'lib/tkn20/libcpabe_tkn20.lib', 'include/tkn20/cpabe_tkn20.h'] if windows else
-                 ['lib/tkn20/libcpabe_tkn20.a', f'lib/tkn20/libcpabe_tkn20.{extension}', 'include/tkn20/cpabe_tkn20.h'],
+        'circl': ['lib/circl/libcircl_ffi.dll', 'lib/circl/libcircl_ffi.lib',
+                  'lib/circl/libcpabe_tkn20.dll', 'lib/circl/libcpabe_tkn20.lib',
+                  'include/circl/circl_ffi.h', 'include/circl/cpabe_tkn20.h',
+                  'lib/tkn20/libcpabe_tkn20.dll', 'lib/tkn20/libcpabe_tkn20.lib',
+                  'include/tkn20/cpabe_tkn20.h', 'include/tkn20/circl_ffi.h'] if windows else
+                 ['lib/circl/libcircl_ffi.a', f'lib/circl/libcircl_ffi.{extension}',
+                  'lib/circl/libcpabe_tkn20.a', f'lib/circl/libcpabe_tkn20.{extension}',
+                  'include/circl/circl_ffi.h', 'include/circl/cpabe_tkn20.h',
+                  'lib/tkn20/libcpabe_tkn20.a', f'lib/tkn20/libcpabe_tkn20.{extension}',
+                  'include/tkn20/cpabe_tkn20.h', 'include/tkn20/circl_ffi.h'],
         'pqc-underskrift': ['lib/pqc-underskrift/libpdf_signature_ffi.lib',
                            'lib/pqc-underskrift/pdf_signature_ffi.dll',
                            'lib/pqc-underskrift/pdf_signature_ffi.dll.lib',
@@ -233,7 +244,7 @@ def main():
             (base / 'lib' / '.ready').unlink(missing_ok=True)
             raise SystemExit(1)
     else:
-        names = ['cryptopp', 'liboqs', 'rabe', 'tkn20', 'covercrypt', 'pqc-underskrift']
+        names = ['cryptopp', 'liboqs', 'rabe', 'circl', 'covercrypt', 'pqc-underskrift']
         if args.platform == 'windows':
             names.append('cryptopp-dll')
         try:

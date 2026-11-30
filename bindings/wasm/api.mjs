@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 /** Compatibility import path. Canonical implementations live in api/. */
 export { wrapModule } from './api/functional.mjs';
 export * from './models/enums.mjs';

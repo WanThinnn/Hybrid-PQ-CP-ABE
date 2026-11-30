@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 import { Scheme, KemMode, MlDsaParameterSet, MlKemParameterSet } from '../models/enums.mjs';
 import { text, parameterValue } from '../utils/validation.mjs';
 import { SignatureInvalidError } from '../utils/errors.mjs';

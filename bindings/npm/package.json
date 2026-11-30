@@ -30,11 +30,12 @@
     "bindings/wasm/selftest.mjs",
     "LICENSE",
     "NOTICE",
+    "THIRD_PARTY_LICENSES.txt",
     "licenses",
     "vendor"
   ],
 
-  "license": "SEE LICENSE IN NOTICE",
+  "license": "Apache-2.0",
 
   "repository": {
     "type": "git",

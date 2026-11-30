@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Native error translation shared by modern APIs."""
 from .._native import abe_lib
 

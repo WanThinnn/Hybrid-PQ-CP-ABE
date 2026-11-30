@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 /**
  * @file tkn20.cpp
  * @brief TKN20 CP-ABE scheme implementation using Go CIRCL DLL
@@ -12,7 +13,7 @@
 #include "hybrid_pq_cp_abe/cpabe-scheme.h"
 #include "hybrid_pq_cp_abe/hybrid-pq-cp-abe.h"
 #include "hybrid_pq_cp_abe/common-utils.h"
-#include "cpabe_tkn20.h"
+#include "circl_ffi.h"
 
 #include <iostream>
 #include <string>
