@@ -79,8 +79,10 @@ initially NULL/0 and must not alias input memory. Release byte outputs with
 `freeBuffer`. A key handle has one owner: free it once, do not copy it or
 use it after free, and do not free it during another call.
 
-Private-key handles remain process-local; import/export and persistence are
-not implemented yet. liboqs supplies expanded ML-DSA keys, while RFC 10073
+Standalone private-key handles remain process-local; their direct public
+import/export APIs are not implemented. User profiles now provide SDK-specific
+persistence for all seven algorithms; see [user-profiles.md](user-profiles.md).
+liboqs supplies expanded ML-DSA keys, while RFC 10073
 private-key serialization requires a 32-byte ML-DSA seed. Expanded keys are
 not presented as RFC seed keys. No global RNG replacement is used to recover
 seeds. Expanded ML-DSA buffers are securely erased on free; Crypto++ secblocks
@@ -92,8 +94,9 @@ private-key buffers after calls.
 This is the native cryptographic layer, independent of ABE encryption.
 The existing Rust PDF/CMS FFI supports four Composite algorithms and still
 needs to be connected to the native signing layer. PQC-only PDF/CMS handling,
-certificate issuance/trust validation, and Python/WASM convenience APIs are
-subsequent integration work. A valid cryptographic signature does not imply
+certificate issuance/trust validation, and PDF Python/WASM convenience APIs are
+subsequent integration work. Python user-profile signing/decryption is available
+separately. A valid cryptographic signature does not imply
 trusted X.509 identity or PDF-reader interoperability.
 
 The existing encrypt-and-sign/decrypt-and-verify ciphertext workflow retains

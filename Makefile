@@ -83,6 +83,7 @@ SRCS = $(SCHEMES_DIR)/ac17.cpp \
        $(CORE_DIR)/abe-params.cpp \
        $(CRYPTO_DIR)/ml-dsa.cpp \
        $(SIGNATURES_DIR)/composite-sign.cpp \
+       $(SIGNATURES_DIR)/user-profile.cpp \
        $(CRYPTO_DIR)/ml-kem.cpp \
        $(CRYPTO_DIR)/aes-gcm.cpp
 

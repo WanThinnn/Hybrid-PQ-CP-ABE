@@ -127,3 +127,6 @@ from .pq_cp_abe import PqCpAbe
 from .primitives import AesGcm, MlDsa, MlKem
 
 __all__ += ["BaseCPABE", "AC17CPABE", "TKN20CPABE", "CoverCryptABE", "PqCpAbe", "AesGcm", "MlDsa", "MlKem"]
+
+from .user_profile import UserProfile, SignatureAlgorithm
+__all__ += ["UserProfile", "SignatureAlgorithm"]

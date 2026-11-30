@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: Apache-2.0
+#pragma once
+#include "hybrid_pq_cp_abe/composite-signature.h"
+#include <cryptopp/secblock.h>
+#include <memory>
+#include <vector>
+
+namespace signature_keys
+{
+    using Key = std::unique_ptr<HCPABESignatureKey, decltype(&digital_signature_key_free)>;
+    // Private SDK format, contains expanded ML-DSA keys, not RFC seed/PKCS#8.
+    CryptoPP::SecByteBlock encode(const HCPABESignatureKey &key);
+    Key decode(const unsigned char *data, size_t size);
+    const std::vector<unsigned char> &public_key(const HCPABESignatureKey &key);
+    int algorithm(const HCPABESignatureKey &key);
+}

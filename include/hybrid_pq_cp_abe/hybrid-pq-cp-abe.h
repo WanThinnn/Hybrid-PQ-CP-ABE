@@ -237,6 +237,7 @@ extern "C"
 // Compatibility umbrella: individual primitive headers can also be included directly.
 #include "crypto-params.h"
 #include "ml-dsa.h"
+#include "user-profile.h"
 #include "ml-kem.h"
 #include "aes-gcm.h"
 #include "composite-signature.h"

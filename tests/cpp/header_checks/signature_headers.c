@@ -1,6 +1,7 @@
 /* Primitive headers before the ABE umbrella, in C and C++. */
 #include "hybrid_pq_cp_abe/crypto-params.h"
 #include "hybrid_pq_cp_abe/composite-signature.h"
+#include "hybrid_pq_cp_abe/user-profile.h"
 #include "hybrid_pq_cp_abe/aes-gcm.h"
 #include "hybrid_pq_cp_abe/ml-kem.h"
 #include "hybrid_pq_cp_abe/ml-dsa.h"

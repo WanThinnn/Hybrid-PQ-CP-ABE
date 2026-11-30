@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "../crypto/pqc-internal.h"
 #include "circl_ffi.h"
+#include "signature-key-internal.h"
 #include <cryptopp/dsa.h>
 #include <cryptopp/eccrypto.h>
 #include <cryptopp/oids.h>
@@ -10,15 +11,17 @@
 #include <cryptopp/xed25519.h>
 #include <cstring>
 #include <new>
+#include <stdexcept>
 #include <vector>
 
 using Ecdsa = CryptoPP::ECDSA<CryptoPP::ECP, CryptoPP::SHA384>;
 
-// Expanded liboqs keys stay internal, rather than being serialized as RFC seeds.
+// SDK persistence stores expanded keys explicitly, never as RFC seed keys.
 struct HCPABECompositeKey
 {
     int algorithm;
     pqc::Bytes mldsa;
+    std::vector<unsigned char> public_key;
     std::unique_ptr<CryptoPP::ed25519Signer> ed25519;
     CryptoPP::SecByteBlock ed448_seed;
     std::unique_ptr<Ecdsa::PrivateKey> ecdsa;
@@ -130,6 +133,92 @@ namespace
     }
 }
 
+namespace signature_keys
+{
+    const std::vector<unsigned char> &public_key(const HCPABESignatureKey &key) { return key.public_key; }
+    int algorithm(const HCPABESignatureKey &key) { return key.algorithm; }
+
+    CryptoPP::SecByteBlock encode(const HCPABESignatureKey &key)
+    {
+        const auto info = algorithm_info(key.algorithm);
+        auto sig = info ? pqc::signature(info->parameter) : pqc::signature(0);
+        if (!sig || key.public_key.size() != sig->length_public_key + info->public_size)
+            throw std::invalid_argument("invalid signature key");
+        const size_t traditional_size = info->traditional == Traditional::Ed25519 ? 32 : info->traditional == Traditional::Ed448   ? 57
+                                                                                     : info->traditional == Traditional::EcdsaP384 ? 48
+                                                                                                                                   : 0;
+        CryptoPP::SecByteBlock result(9 + key.public_key.size() + sig->length_secret_key + traditional_size);
+        std::memcpy(result.data(), "HCPASK01", 8);
+        result[8] = static_cast<unsigned char>(key.algorithm);
+        auto out = result.data() + 9;
+        std::memcpy(out, key.public_key.data(), key.public_key.size());
+        out += key.public_key.size();
+        std::memcpy(out, key.mldsa.get(), sig->length_secret_key);
+        out += sig->length_secret_key;
+        if (info->traditional == Traditional::Ed25519)
+        {
+            const auto &ed = static_cast<const CryptoPP::ed25519PrivateKey &>(key.ed25519->GetPrivateKey());
+            std::memcpy(out, ed.GetPrivateKeyBytePtr(), 32);
+        }
+        else if (info->traditional == Traditional::Ed448)
+            std::memcpy(out, key.ed448_seed.data(), 57);
+        else if (info->traditional == Traditional::EcdsaP384)
+            key.ecdsa->GetPrivateExponent().Encode(out, 48);
+        return result;
+    }
+
+    Key decode(const unsigned char *data, size_t size)
+    {
+        if (!data || size < 9 || std::memcmp(data, "HCPASK01", 8))
+            throw std::invalid_argument("unknown SDK signature key format");
+        const int id = data[8];
+        const auto info = algorithm_info(id);
+        if (!info)
+            throw std::invalid_argument("unknown signature algorithm");
+        auto sig = pqc::signature(info->parameter);
+        if (!sig)
+            throw std::runtime_error("signature backend unavailable");
+        const size_t traditional_size = info->traditional == Traditional::Ed25519 ? 32 : info->traditional == Traditional::Ed448   ? 57
+                                                                                     : info->traditional == Traditional::EcdsaP384 ? 48
+                                                                                                                                   : 0;
+        const size_t public_size = sig->length_public_key + info->public_size;
+        if (size != 9 + public_size + sig->length_secret_key + traditional_size)
+            throw std::invalid_argument("incorrect signature key length");
+        auto secret = pqc::allocate(sig->length_secret_key);
+        if (!secret)
+            throw std::bad_alloc();
+        std::memcpy(secret.get(), data + 9 + public_size, sig->length_secret_key);
+        Key key(new HCPABESignatureKey(id, std::move(secret)), digital_signature_key_free);
+        key->public_key.assign(data + 9, data + 9 + public_size);
+        const auto traditional = data + 9 + public_size + sig->length_secret_key;
+        if (info->traditional == Traditional::Ed25519)
+            key->ed25519 = std::make_unique<CryptoPP::ed25519Signer>(traditional);
+        else if (info->traditional == Traditional::Ed448)
+            key->ed448_seed.Assign(traditional, 57);
+        else if (info->traditional == Traditional::EcdsaP384)
+        {
+            CryptoPP::DL_GroupParameters_EC<CryptoPP::ECP> params(CryptoPP::ASN1::secp384r1());
+            CryptoPP::Integer scalar(traditional, 48);
+            if (scalar <= CryptoPP::Integer::Zero() || scalar >= params.GetSubgroupOrder())
+                throw std::invalid_argument("invalid P-384 scalar");
+            key->ecdsa = std::make_unique<Ecdsa::PrivateKey>();
+            key->ecdsa->Initialize(params, scalar);
+        }
+        // A profile is usable only when both public and private components match.
+        unsigned char challenge[32];
+        CryptoPP::AutoSeededRandomPool rng;
+        rng.GenerateBlock(challenge, sizeof(challenge));
+        unsigned char *raw = nullptr;
+        size_t length = 0;
+        const int status = digital_signature_sign(key.get(), challenge, sizeof(challenge), nullptr, 0, &raw, &length);
+        pqc::Bytes proof(raw, pqc::WipeFree{length});
+        if (status != HCPABE_SUCCESS || digital_signature_verify(id, challenge, sizeof(challenge), nullptr, 0,
+                                                                 proof.get(), length, key->public_key.data(), key->public_key.size()) != HCPABE_SUCCESS)
+            throw std::invalid_argument("signature keypair mismatch");
+        return key;
+    }
+}
+
 extern "C"
 {
     int digital_signature_generate_keypair(int algorithm, unsigned char **pk, size_t *pk_len,
@@ -181,6 +270,7 @@ extern "C"
                     public_ec.GetGroupParameters().GetCurve().EncodePoint(traditional_pk, public_ec.GetPublicElement(), false);
                 }
             }
+            result->public_key.assign(public_key.get(), public_key.get() + sig->length_public_key + info->public_size);
             *pk_len = sig->length_public_key + info->public_size;
             *pk = public_key.release();
             *key = result.release();

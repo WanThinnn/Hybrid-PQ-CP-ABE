@@ -208,6 +208,12 @@ def get_function(name):
     return function
 
 _parameterized_exports = {
+    "user_profile_create": [c_char_p, c_ubyte_p, c_size_t, ctypes.c_int],
+    "user_profile_load": [c_char_p, POINTER(ctypes.c_void_p)],
+    "user_profile_public_key": [ctypes.c_void_p, POINTER(ctypes.c_int), _out_buf, _out_len],
+    "user_profile_sign": [ctypes.c_void_p, c_ubyte_p, c_size_t, c_ubyte_p, c_size_t, _out_buf, _out_len],
+    "user_profile_decrypt": [ctypes.c_void_p, c_ubyte_p, c_size_t, _out_buf, _out_len],
+    "user_profile_decrypt_and_verify": [ctypes.c_void_p, c_ubyte_p, c_size_t, c_ubyte_p, c_size_t, _out_buf, _out_len],
     "hybrid_cpabe_setup_with_ml_dsa": [c_char_p, ctypes.c_int, ctypes.c_int],
     "hybrid_cpabe_setup_with_signing_keys": [c_char_p, ctypes.c_int, ctypes.c_int],
     "hybrid_cpabe_setupBuffer_with_ml_dsa": [_out_buf, _out_len] * 4 + [ctypes.c_int, ctypes.c_int],
@@ -235,3 +241,7 @@ _parameterized_exports = {
 for _name, _arguments in _parameterized_exports.items():
     if hasattr(abe_lib, _name):
         _declare(_name, _arguments)
+
+if hasattr(abe_lib, "user_profile_free"):
+    abe_lib.user_profile_free.argtypes = [ctypes.c_void_p]
+    abe_lib.user_profile_free.restype = None
