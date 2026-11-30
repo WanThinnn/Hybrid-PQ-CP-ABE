@@ -68,6 +68,7 @@ import json
 import os
 import subprocess
 import sys
+from scripts.license_metadata import rust_license_files
 
 out = Path(sys.argv[1])
 manifests = [
@@ -120,14 +121,10 @@ with out.open("a", encoding="utf-8") as stream:
         if "NO SPDX" in upper_expression or any(token in upper_expression for token in RISKY):
             print(f"REVIEW: {package['name']} {package['version']} [{expression}]", file=sys.stderr)
         stream.write(f"\n--- {package['name']} {package['version']} [{expression}] ---\n")
-        files = license_files(source)
-        explicit = package.get("license_file")
-        if explicit:
-            candidate = source / explicit
-            if candidate.is_file() and candidate not in files:
-                files.append(candidate)
+        files = rust_license_files(package, Path.cwd())
         for file in sorted(set(files)):
-            stream.write(f"\n(file: {file.name})\n\n")
+            label = "SDK root LICENSE" if file == Path("LICENSE").resolve() else file.name
+            stream.write(f"\n(file: {label})\n\n")
             stream.write(file.read_text(encoding="utf-8", errors="replace"))
             stream.write("\n")
         if package["name"] == "rabe":

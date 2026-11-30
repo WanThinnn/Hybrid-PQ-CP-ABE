@@ -85,6 +85,23 @@ def download_sdk(destination):
     return extract_archive(raw, destination)
 
 
+def windows_runtime_dll(sdk):
+    """Return the CIRCL/TKN20 runtime name exposed by this packaged SDK."""
+    library = sdk / 'lib'
+    if (library / 'libcircl_ffi.dll').is_file():
+        return 'libcircl_ffi.dll'
+    if (library / 'libcpabe_tkn20.dll').is_file():
+        return 'libcpabe_tkn20.dll'
+    raise ValueError('Missing packaged runtime: libcircl_ffi.dll or libcpabe_tkn20.dll')
+
+
+def adapt_windows_compilation(compilation, sdk):
+    runtime = windows_runtime_dll(sdk)
+    if runtime == 'libcircl_ffi.dll':
+        return compilation
+    return compilation.replace('libcircl_ffi.dll', runtime)
+
+
 def run_example(sdk, directory, *, clean_env=False, powershell='pwsh'):
     code, text = extract_examples()
     sdk = sdk.resolve()
@@ -108,9 +125,10 @@ def run_example(sdk, directory, *, clean_env=False, powershell='pwsh'):
         snippets = blocks(section, 'powershell')
         compilation = next(block for block in snippets if block.lstrip().startswith('gcc -std='))
         execution = next(block for block in snippets if block.lstrip().startswith('Set-Content'))
-        for name in ('libhybrid-pq-cp-abe.dll', 'libcircl_ffi.dll'):
-            if not (sdk / 'lib' / name).is_file():
-                raise ValueError(f'Missing packaged runtime: {name}')
+        core_runtime = 'libhybrid-pq-cp-abe.dll'
+        if not (sdk / 'lib' / core_runtime).is_file():
+            raise ValueError(f'Missing packaged runtime: {core_runtime}')
+        compilation = adapt_windows_compilation(compilation, sdk)
         if clean_env:
             windows = Path(os.environ['SystemRoot'])
             env['PATH'] = os.pathsep.join([str(Path(compiler).parent), str(Path(shell).parent), str(windows / 'System32'), str(windows)])

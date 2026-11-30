@@ -23,6 +23,35 @@ NPM_SPEC.loader.exec_module(NPM)
 
 
 class ReleasePackageTests(unittest.TestCase):
+    def test_rust_missing_license_blocks_packaging_before_go_collection(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "dependency"
+            source.mkdir()
+            dependency = {"id": "external", "name": "external", "version": "1.0.0",
+                          "license": "MIT", "manifest_path": str(source / "Cargo.toml")}
+            with patch.object(PACKAGE.subprocess, "check_output", return_value=json.dumps({"packages": [dependency]})), \
+                    patch.object(PACKAGE, "go_dependency_modules") as go:
+                with self.assertRaisesRegex(RuntimeError, "No nonempty license text"):
+                    PACKAGE.collect_notices(root, root / "package")
+                go.assert_not_called()
+
+    def test_sdk_bridge_license_fallback_is_copied_into_package(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "LICENSE").write_text("SDK license text")
+            source = root / "bindings/ffi/rabe"
+            source.mkdir(parents=True)
+            dependency = {"id": "bridge", "name": "hcpabe-rabe-ffi", "version": "0.1.0",
+                          "license": "Apache-2.0", "source": None,
+                          "manifest_path": str(source / "Cargo.toml")}
+            package = root / "package"
+            with patch.object(PACKAGE.subprocess, "check_output", return_value=json.dumps({"packages": [dependency]})), \
+                    patch.object(PACKAGE, "go_dependency_modules", return_value=[]), \
+                    patch.object(PACKAGE, "generate_third_party_licenses"):
+                PACKAGE.collect_notices(root, package)
+            self.assertEqual((package / "licenses/rust/hcpabe-rabe-ffi-0.1.0/SDK-LICENSE").read_text(), "SDK license text")
+
     def fixture(self, root, target):
         core, dependencies = PACKAGE.required_outputs(target)
         names = [f"build/artifacts/{target}/{name}" for name in core]

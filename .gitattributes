@@ -12,3 +12,5 @@ scripts/build-wasm-deps.sh text eol=lf
 # cmd.exe CALL/label parsing requires CRLF even when CI uses autocrlf=input.
 *.bat text eol=crlf
 *.cmd text eol=crlf
+# Preserve the upstream bytes checked by the Rust license source catalog.
+licenses/rust/** -text

@@ -3,6 +3,7 @@
 """Package release outputs and verify the extracted runtimes."""
 
 import argparse
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -12,6 +13,12 @@ import shutil
 import subprocess
 import tempfile
 import zipfile
+
+_LICENSE_SPEC = importlib.util.spec_from_file_location(
+    "release_license_metadata", Path(__file__).with_name("license_metadata.py"))
+_LICENSE_MODULE = importlib.util.module_from_spec(_LICENSE_SPEC)
+_LICENSE_SPEC.loader.exec_module(_LICENSE_MODULE)
+rust_license_files = _LICENSE_MODULE.rust_license_files
 
 
 LIBRARY = "libhybrid-pq-cp-abe"
@@ -161,13 +168,16 @@ def collect_notices(root, package, include_vault=False):
     for dependency in packages.values():
         source = Path(dependency["manifest_path"]).parent
         destination = package / "licenses/rust" / f"{dependency['name']}-{dependency['version']}"
-        # Cargo crates keep license files in their package root or subdirectories.
-        license_files(source, destination)
-        if dependency.get("license_file"):
-            license = source / dependency["license_file"]
-            if license.is_file():
-                destination.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(license, destination / license.name)
+        for license in rust_license_files(dependency, root):
+            try:
+                relative = license.relative_to(source.resolve())
+            except ValueError:
+                relative = Path("SDK-LICENSE") if license == (root / "LICENSE").resolve() else Path("external") / license.name
+            output = destination / relative
+            output.parent.mkdir(parents=True, exist_ok=True)
+            if output.exists() and output.read_bytes() != license.read_bytes():
+                raise RuntimeError(f"Conflicting Rust license destination: {output}")
+            shutil.copy2(license, output)
         inventory.append({"ecosystem": "rust", "name": dependency["name"],
                           "version": dependency["version"], "license": dependency.get("license")})
     go_sources = [(root / "bindings/ffi/circl", True)]
