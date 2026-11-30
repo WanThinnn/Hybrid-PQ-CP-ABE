@@ -63,6 +63,34 @@ it does not push to either repository. Review and commit the resulting files
 in the main project. Updates to the original `kushaldas/underskrift` must first
 be brought into the fork separately.
 
+### RABE fork (`rabe`)
+
+`vendor/rabe/` tracks the maintainer fork at
+`https://github.com/WanThinnn/rabe.git`. It uses the same ordinary-source,
+private-Git-database workflow as the other managed vendors.
+
+If `vendor/rabe/` was cloned directly and still contains its own `.git`
+directory, adopt it once before initialization:
+
+```sh
+python scripts/vendor.py adopt rabe
+python scripts/vendor.py init rabe
+```
+
+Routine synchronization then uses:
+
+```sh
+python scripts/vendor.py status rabe
+python scripts/vendor.py pull rabe
+python scripts/vendor.py snapshot rabe -m "Describe local RABE changes"
+python scripts/vendor.py push rabe
+```
+
+`pull` follows the fork's default branch (currently `master`) and updates
+the pinned commit in `vendor/upstreams.json`. `push` is enabled for this
+maintainer-owned fork, but still refuses dirty or diverged history and never
+pushes the main SDK repository.
+
 To pull the default upstream branch automatically for every initialized vendor:
 
 ```sh
@@ -120,5 +148,7 @@ For controlled updates to a particular release, use the explicit workflow below.
    that main-repository commit using your normal workflow. The private
    `.git/vendors/` databases are local maintenance state, not files to add.
 
-The helper never pushes to the registered upstream repositories. Other contributors
-and CI do not need to initialize these databases.
+Pull and update operations never push to registered repositories. The explicit
+`push` command is enabled only for approved maintainer-owned forks and still
+requires a clean, non-diverged vendor history. Other contributors and CI do
+not need to initialize these databases.

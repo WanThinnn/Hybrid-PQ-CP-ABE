@@ -90,7 +90,7 @@ MAIN_SRC = src/main.cpp
 SOURCE_NAMES = $(notdir $(SRCS:.cpp=))
 
 PROJECT_HEADERS = $(wildcard $(INC_DIR)/hybrid_pq_cp_abe/*.h) $(wildcard $(CRYPTO_DIR)/*.h $(SIGNATURES_DIR)/*.h) $(VERSION_HEADER) $(CORE_DIR)/abe-internal.h
-RABE_HEADER = $(DEPS_INC_DIR)/rabe/rabe.h
+RABE_HEADER = $(DEPS_INC_DIR)/rabe/rabe_ffi.h
 OQS_HEADER = $(OQS_INC_DIR)/oqs/oqs.h
 CIRCL_HEADER = $(CIRCL_INC_DIR)/circl_ffi.h
 COVERCRYPT_HEADER = $(DEPS_INC_DIR)/covercrypt/covercrypt_ffi.h

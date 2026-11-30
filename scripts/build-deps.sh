@@ -268,33 +268,33 @@ build_liboqs() {
 build_rabe() (
   linux_rust_hardening
   local upstream lock header rustc_info fingerprint work outlib
-  upstream="$(hash_file vendor/librabe-ffi/UPSTREAM.md)"
-  lock="$(hash_file vendor/librabe-ffi/Cargo.lock)"
-  header="$(hash_file vendor/librabe-ffi/rabe.h)"
+  upstream="$(hash_file vendor/rabe/UPSTREAM.md)"
+  lock="$(hash_file bindings/ffi/rabe/Cargo.lock)"
+  header="$(hash_file bindings/ffi/rabe/include/rabe_ffi.h)"
   rustc_info="$(rustc -vV)"
   fingerprint="$(native_fingerprint rabe "rabe|$BUILD_VERSION|$PLATFORM|$upstream|$lock|$header|$rustc_info|release|panic=unwind|lto=false")"
   outlib="$LIB_DIR/rabe/librabe_ffi.a"
 
   local shared_name="librabe_ffi.so"
   [[ "$PLATFORM" == "macos" ]] && shared_name="librabe_ffi.dylib"
-  if cache_matches rabe "$fingerprint" "$outlib" "$LIB_DIR/rabe/$shared_name" "$INCLUDE_DIR/rabe/rabe.h"; then
-    echo "==> librabe-ffi: cached"
+  if cache_matches rabe "$fingerprint" "$outlib" "$LIB_DIR/rabe/$shared_name" "$INCLUDE_DIR/rabe/rabe_ffi.h"; then
+    echo "==> SDK AC17 CP-ABE FFI: cached"
     return
   fi
 
-  echo "==> librabe-ffi ($INNER_JOBS jobs)"
+  echo "==> SDK AC17 CP-ABE FFI ($INNER_JOBS jobs)"
   work="$WORK_DIR/rabe-target"
   rm -rf "$work" "$INCLUDE_DIR/rabe" "$LIB_DIR/rabe"
   mkdir -p "$INCLUDE_DIR/rabe" "$LIB_DIR/rabe"
 
   if [[ -n "$sccache_prefix" ]]; then
-    CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_PANIC=unwind RUSTC_WRAPPER=sccache CARGO_TARGET_DIR="$work" cargo build --locked --jobs "$INNER_JOBS" --manifest-path vendor/librabe-ffi/Cargo.toml --release
+    CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_PANIC=unwind RUSTC_WRAPPER=sccache CARGO_TARGET_DIR="$work" cargo build --locked --jobs "$INNER_JOBS" --manifest-path bindings/ffi/rabe/Cargo.toml --release
   else
-    CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_PANIC=unwind CARGO_TARGET_DIR="$work" cargo build --locked --jobs "$INNER_JOBS" --manifest-path vendor/librabe-ffi/Cargo.toml --release
+    CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_PANIC=unwind CARGO_TARGET_DIR="$work" cargo build --locked --jobs "$INNER_JOBS" --manifest-path bindings/ffi/rabe/Cargo.toml --release
   fi
 
   cp "$work/release/librabe_ffi.a" "$outlib"
-  cp vendor/librabe-ffi/rabe.h "$INCLUDE_DIR/rabe/rabe.h"
+  cp bindings/ffi/rabe/include/rabe_ffi.h "$INCLUDE_DIR/rabe/rabe_ffi.h"
   if [[ "$PLATFORM" == "macos" ]]; then
     [[ -f "$work/release/librabe_ffi.dylib" ]] && cp "$work/release/librabe_ffi.dylib" "$LIB_DIR/rabe/"
   else
@@ -339,11 +339,11 @@ build_pqc_underskrift() (
   local rust_version fingerprint work outlib
   rust_version="$(rustc -vV)"
   fingerprint="$(native_fingerprint pqc-underskrift "pqc-underskrift|$BUILD_VERSION|$PLATFORM|$rust_version|release|ffi-static+shared|external-composite|panic=unwind")"
-  outlib="$LIB_DIR/pqc-underskrift/libpdf_signature_ffi.a"
-  local shared_name=libpdf_signature_ffi.so
-  [[ "$PLATFORM" == "macos" ]] && shared_name=libpdf_signature_ffi.dylib
+  outlib="$LIB_DIR/pqc-underskrift/libpqc_underskrift_ffi.a"
+  local shared_name=libpqc_underskrift_ffi.so
+  [[ "$PLATFORM" == "macos" ]] && shared_name=libpqc_underskrift_ffi.dylib
   local shared="$LIB_DIR/pqc-underskrift/$shared_name"
-  local header="$INCLUDE_DIR/pqc-underskrift/pdf_signature_ffi.h"
+  local header="$INCLUDE_DIR/pqc-underskrift/pqc_underskrift_ffi.h"
   if cache_matches pqc-underskrift "$fingerprint" "$outlib" "$shared" "$header"; then
     echo '==> pqc-underskrift: cached'
     return
@@ -353,12 +353,12 @@ build_pqc_underskrift() (
   rm -rf "$work" "$LIB_DIR/pqc-underskrift" "$INCLUDE_DIR/pqc-underskrift"
   mkdir -p "$LIB_DIR/pqc-underskrift" "$INCLUDE_DIR/pqc-underskrift"
   CARGO_TARGET_DIR="$work" CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_PANIC=unwind \
-    cargo build --locked --release --jobs "$INNER_JOBS" --manifest-path bindings/ffi/pdf-signature/Cargo.toml
-  test -f "$work/release/libpdf_signature_ffi.a" || { echo 'PDF C ABI archive not found' >&2; exit 1; }
+    cargo build --locked --release --jobs "$INNER_JOBS" --manifest-path bindings/ffi/pqc-underskrift/Cargo.toml
+  test -f "$work/release/libpqc_underskrift_ffi.a" || { echo 'PDF C ABI archive not found' >&2; exit 1; }
   test -f "$work/release/$shared_name" || { echo 'PDF C ABI shared library not found' >&2; exit 1; }
-  cp "$work/release/libpdf_signature_ffi.a" "$outlib"
+  cp "$work/release/libpqc_underskrift_ffi.a" "$outlib"
   cp "$work/release/$shared_name" "$shared"
-  cp bindings/ffi/pdf-signature/include/pdf_signature_ffi.h "$header"
+  cp bindings/ffi/pqc-underskrift/include/pqc_underskrift_ffi.h "$header"
   write_fingerprint pqc-underskrift "$fingerprint"
   rm -rf "$work"
 )

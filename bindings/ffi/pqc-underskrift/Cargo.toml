@@ -1,12 +1,12 @@
 [package]
-name = "pdf-signature-ffi"
+name = "pqc-underskrift-ffi"
 version = "0.1.0"
 edition = "2021"
 license = "Apache-2.0"
 publish = false
 
 [lib]
-name = "pdf_signature_ffi"
+name = "pqc_underskrift_ffi"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [dependencies]

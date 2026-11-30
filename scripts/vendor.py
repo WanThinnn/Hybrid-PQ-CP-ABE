@@ -130,8 +130,8 @@ class VendorGit:
     def push(self, name):
         """Publish a clean vendor history to an approved maintainer-owned fork."""
         self.ready(name)
-        if name not in ('pqc-underskrift', 'librabe-ffi'):
-            raise ValueError('Push is only enabled for pqc-underskrift and librabe-ffi')
+        if name not in ('pqc-underskrift', 'rabe'):
+            raise ValueError('Push is only enabled for pqc-underskrift and rabe')
         if self.git(name, 'status', '--porcelain').stdout.strip():
             raise RuntimeError(f'{name}: snapshot local changes before pushing')
         remote = self.git(name, 'remote', 'get-url', 'upstream').stdout.strip()

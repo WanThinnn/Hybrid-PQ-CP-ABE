@@ -1,442 +1,312 @@
 // SPDX-License-Identifier: Apache-2.0
-/**
- * @file ac17.cpp
- * @brief AC17 CP-ABE scheme implementation using rabe FFI (Rust)
- *
- * Provides CP-ABE operations for the AC17 scheme:
- * Setup, KeyGen, Encrypt, Decrypt, Load keys
- */
-
+// AC17 CP-ABE adapter for the SDK-owned buffer ABI.
 #include "hybrid_pq_cp_abe/cpabe-scheme.h"
 #include "hybrid_pq_cp_abe/hybrid-pq-cp-abe.h"
 #include "hybrid_pq_cp_abe/common-utils.h"
-#include "rabe/rabe.h"
-
-#include <iostream>
+#include "rabe/rabe_ffi.h"
+#include <cstdlib>
+#include <cstring>
+#include <new>
+#include <sstream>
 #include <string>
 #include <vector>
-#include <sstream>
-#include <algorithm>
-#include <cstring>
 
-// ============================================================================
-// Internal Helpers
-// ============================================================================
-
-// Split attribute string into a vector (separated by space)
-static std::vector<std::string> splitAttributes(const std::string &input)
+namespace
 {
-    std::vector<std::string> result;
-    std::istringstream ss(input);
-    std::string item;
-    while (std::getline(ss, item, ' '))
+    struct BridgeBuffer
     {
-        if (!item.empty())
-            result.push_back(item);
-    }
-    return result;
-}
-
-// Normalize policy to JSON format for rabe AC17
-static std::string ensureJsonString(const std::string &input)
-{
-    std::string lowerInput = toLowerCase(input);
-    std::istringstream iss(lowerInput);
-    std::string token;
-    std::vector<std::string> tokens;
-    std::string output;
-    while (iss >> token)
+        hcpabe_rabe_buffer value{};
+        ~BridgeBuffer() { hcpabe_rabe_buffer_free(&value); }
+    };
+    struct SdkBuffer
     {
-        size_t start = 0, end = 0;
-        while (end < token.size())
+        unsigned char *data = nullptr;
+        size_t size = 0;
+        ~SdkBuffer()
         {
-            if (token[end] == '(' || token[end] == ')')
+            if (data)
             {
-                if (start != end)
-                {
-                    tokens.push_back("\"" + token.substr(start, end - start) + "\"");
-                }
-                tokens.push_back(std::string(1, token[end]));
-                start = end + 1;
+                secureWipe(data, size);
+                freeBuffer(data);
             }
-            end++;
         }
-        if (start != end)
+    };
+    struct SecretText
+    {
+        std::string value;
+        ~SecretText()
         {
-            tokens.push_back("\"" + token.substr(start, end - start) + "\"");
+            if (!value.empty())
+                secureWipe(value.data(), value.size());
+        }
+    };
+    bool output(unsigned char **data, size_t *size)
+    {
+        if (data)
+            *data = nullptr;
+        if (size)
+            *size = 0;
+        return data && size;
+    }
+    int bridge_error(int status)
+    {
+        switch (status)
+        {
+        case HCPABE_RABE_OK:
+            return HCPABE_SUCCESS;
+        case HCPABE_RABE_INVALID_INPUT:
+            return HCPABE_ERR_INVALID_PARAM;
+        case HCPABE_RABE_INVALID_KEY:
+            return HCPABE_ERR_INVALID_KEY;
+        default:
+            return HCPABE_ERR_CRYPTO_FAILED;
         }
     }
-    for (const auto &t : tokens)
+    int copy_result(const hcpabe_rabe_buffer &value, unsigned char **data, size_t *size)
     {
-        output += t + " ";
+        auto result = static_cast<unsigned char *>(std::malloc(value.len ? value.len : 1));
+        if (!result)
+            return HCPABE_ERR_MEMORY;
+        if (value.len)
+            std::memcpy(result, value.data, value.len);
+        *data = result;
+        *size = value.len;
+        return HCPABE_SUCCESS;
     }
-    if (!output.empty() && output.back() == ' ')
+    // Normalize policy to JSON format for rabe AC17
+    static std::string ensureJsonString(const std::string &input)
     {
-        output.pop_back();
+        std::string lowerInput = toLowerCase(input);
+        std::istringstream iss(lowerInput);
+        std::string token;
+        std::vector<std::string> tokens;
+        std::string output;
+        while (iss >> token)
+        {
+            size_t start = 0, end = 0;
+            while (end < token.size())
+            {
+                if (token[end] == '(' || token[end] == ')')
+                {
+                    if (start != end)
+                    {
+                        tokens.push_back("\"" + token.substr(start, end - start) + "\"");
+                    }
+                    tokens.push_back(std::string(1, token[end]));
+                    start = end + 1;
+                }
+                end++;
+            }
+            if (start != end)
+            {
+                tokens.push_back("\"" + token.substr(start, end - start) + "\"");
+            }
+        }
+        for (const auto &t : tokens)
+        {
+            output += t + " ";
+        }
+        if (!output.empty() && output.back() == ' ')
+        {
+            output.pop_back();
+        }
+        return output;
     }
-    return output;
+
+    bool save_key(const std::string &path, const SdkBuffer &key)
+    {
+        SecretText text;
+        text.value.assign(reinterpret_cast<const char *>(key.data), key.size);
+        return SaveFile(path, text.value.c_str(), HybridCPABE::DEFAULT_KEY_FORMAT);
+    }
+    int load_key(const char *path, unsigned char **data, size_t *size)
+    {
+        if (!output(data, size) || !path)
+            return HCPABE_ERR_INVALID_PARAM;
+        try
+        {
+            SecretText text;
+            if (!LoadFile(path, text.value, HybridCPABE::DEFAULT_KEY_FORMAT))
+                return HCPABE_ERR_FILE_NOT_FOUND;
+            const hcpabe_rabe_buffer view{reinterpret_cast<unsigned char *>(text.value.data()), text.value.size()};
+            return copy_result(view, data, size);
+        }
+        catch (const std::bad_alloc &)
+        {
+            return HCPABE_ERR_MEMORY;
+        }
+        catch (...)
+        {
+            return HCPABE_ERR_FILE_NOT_FOUND;
+        }
+    }
 }
 
-// ============================================================================
-// AC17 Setup
-// ============================================================================
-
+int ac17_setupBuffer(unsigned char **pk, size_t *pk_len, unsigned char **msk, size_t *msk_len)
+{
+    const bool public_ok = output(pk, pk_len), master_ok = output(msk, msk_len);
+    if (!public_ok || !master_ok || pk == msk || pk_len == msk_len)
+        return HCPABE_ERR_INVALID_PARAM;
+    try
+    {
+        BridgeBuffer public_key, master_key;
+        const int status = hcpabe_rabe_ac17_setup(&public_key.value, &master_key.value);
+        if (status)
+            return bridge_error(status);
+        SdkBuffer public_copy, master_copy;
+        int result = copy_result(public_key.value, &public_copy.data, &public_copy.size);
+        if (result)
+            return result;
+        result = copy_result(master_key.value, &master_copy.data, &master_copy.size);
+        if (result)
+            return result;
+        *pk = public_copy.data;
+        *pk_len = public_copy.size;
+        public_copy.data = nullptr;
+        *msk = master_copy.data;
+        *msk_len = master_copy.size;
+        master_copy.data = nullptr;
+        return HCPABE_SUCCESS;
+    }
+    catch (const std::bad_alloc &)
+    {
+        return HCPABE_ERR_MEMORY;
+    }
+    catch (...)
+    {
+        return HCPABE_ERR_CRYPTO_FAILED;
+    }
+}
 int ac17_setup(const char *path)
 {
-    std::string strPath(path);
-    std::string strFileFormat = HybridCPABE::DEFAULT_KEY_FORMAT;
+    if (!path)
+        return HCPABE_ERR_INVALID_PARAM;
     try
     {
-        Ac17SetupResult setupResult = rabe_ac17_init();
-        char *masterKeyJson = rabe_ac17_master_key_to_json(setupResult.master_key);
-        char *publicKeyJson = rabe_ac17_public_key_to_json(setupResult.public_key);
-        if (!masterKeyJson || !publicKeyJson)
-        {
-            throw std::runtime_error("Failed to convert master key or public key to JSON.");
-        }
-
-        std::string mskPath, pkPath;
+        SdkBuffer public_key, master_key;
+        const int status = ac17_setupBuffer(&public_key.data, &public_key.size, &master_key.data, &master_key.size);
+        if (status)
+            return status;
+        const std::string prefix(path);
+        std::string pk_path, msk_path;
         struct stat info;
-        if (stat(strPath.c_str(), &info) == 0 && (info.st_mode & S_IFDIR))
+        if ((!prefix.empty() && stat(path, &info) == 0 && (info.st_mode & S_IFDIR)) ||
+            prefix.empty() || prefix.back() == '/' || prefix.back() == '\\')
         {
-            mskPath = strPath + "/cpabe_msk.key";
-            pkPath = strPath + "/cpabe_pk.key";
-        }
-        else if (strPath.empty() || strPath.back() == '/' || strPath.back() == '\\')
-        {
-            mskPath = strPath + "cpabe_msk.key";
-            pkPath = strPath + "cpabe_pk.key";
+            const std::string directory = !prefix.empty() && prefix.back() != '/' && prefix.back() != '\\' ? prefix + "/" : prefix;
+            pk_path = directory + "cpabe_pk.key";
+            msk_path = directory + "cpabe_msk.key";
         }
         else
         {
-            mskPath = strPath + "_msk.key";
-            pkPath = strPath + "_pk.key";
+            pk_path = prefix + "_pk.key";
+            msk_path = prefix + "_msk.key";
         }
-
-        if (strFileFormat == "JsonText" || strFileFormat == "HEX" || strFileFormat == "Base64")
-        {
-            bool masterKeySaved = SaveFile(mskPath, masterKeyJson, strFileFormat);
-            bool publicKeySaved = SaveFile(pkPath, publicKeyJson, strFileFormat);
-
-            rabe_free_json(masterKeyJson);
-            rabe_free_json(publicKeyJson);
-            rabe_ac17_free_master_key(setupResult.master_key);
-            rabe_ac17_free_public_key(setupResult.public_key);
-
-            if (!masterKeySaved || !publicKeySaved)
-            {
-                std::cerr << "AC17 Setup failed: Could not save key files." << std::endl;
-                return HCPABE_ERR_FILE_NOT_FOUND;
-            }
-
-            std::cout << "AC17 Setup completed successfully." << std::endl;
-            return HCPABE_SUCCESS;
-        }
-        else
-        {
-            throw std::invalid_argument("Unsupported key format.");
-        }
-    }
-    catch (const std::exception &ex)
-    {
-        std::cerr << "AC17 Setup failed: " << ex.what() << std::endl;
-        return HCPABE_ERR_CRYPTO_FAILED;
-    }
-}
-
-int ac17_setupBuffer(unsigned char **pkBuffer, size_t *pkLen, unsigned char **mskBuffer, size_t *mskLen)
-{
-    try
-    {
-        Ac17SetupResult setupResult = rabe_ac17_init();
-        char *masterKeyJson = rabe_ac17_master_key_to_json(setupResult.master_key);
-        char *publicKeyJson = rabe_ac17_public_key_to_json(setupResult.public_key);
-        if (!masterKeyJson || !publicKeyJson)
-        {
-            return HCPABE_ERR_CRYPTO_FAILED;
-        }
-
-        *pkLen = std::strlen(publicKeyJson);
-        *pkBuffer = (unsigned char *)malloc(*pkLen);
-        if (!*pkBuffer)
-            return HCPABE_ERR_MEMORY;
-        std::memcpy(*pkBuffer, publicKeyJson, *pkLen);
-
-        *mskLen = std::strlen(masterKeyJson);
-        *mskBuffer = (unsigned char *)malloc(*mskLen);
-        if (!*mskBuffer)
-            return HCPABE_ERR_MEMORY;
-        std::memcpy(*mskBuffer, masterKeyJson, *mskLen);
-
-        rabe_free_json(masterKeyJson);
-        rabe_free_json(publicKeyJson);
-        rabe_ac17_free_master_key(setupResult.master_key);
-        rabe_ac17_free_public_key(setupResult.public_key);
-
-        return HCPABE_SUCCESS;
-    }
-    catch (...)
-    {
-        return HCPABE_ERR_CRYPTO_FAILED;
-    }
-}
-
-// ============================================================================
-// AC17 KeyGen
-// ============================================================================
-
-int ac17_genkeyBuffer(const unsigned char *mskBuffer, size_t mskLen, const char *attrs, unsigned char **skBuffer, size_t *skLen)
-{
-    try
-    {
-        std::string mskDecoded(reinterpret_cast<const char *>(mskBuffer), mskLen);
-
-        const void *masterKey = rabe_ac17_master_key_from_json(mskDecoded.c_str());
-        if (!masterKey)
-            return HCPABE_ERR_INVALID_KEY;
-
-        std::string lowerAttributes = toLowerCase(attrs);
-        std::vector<std::string> attrVec = splitAttributes(lowerAttributes);
-        std::vector<const char *> attrList;
-        for (const auto &attr : attrVec)
-        {
-            attrList.push_back(attr.c_str());
-        }
-
-        const void *secretKey = rabe_cp_ac17_generate_secret_key(masterKey, attrList.data(), attrList.size());
-        rabe_ac17_free_master_key(masterKey);
-        if (!secretKey)
-            return HCPABE_ERR_CRYPTO_FAILED;
-
-        char *secretKeyJson = rabe_cp_ac17_secret_key_to_json(secretKey);
-        rabe_cp_ac17_free_secret_key(secretKey);
-        if (!secretKeyJson)
-            return HCPABE_ERR_CRYPTO_FAILED;
-
-        *skLen = std::strlen(secretKeyJson);
-        *skBuffer = (unsigned char *)malloc(*skLen);
-        if (!*skBuffer)
-            return HCPABE_ERR_MEMORY;
-        std::memcpy(*skBuffer, secretKeyJson, *skLen);
-
-        secureWipe(secretKeyJson, std::strlen(secretKeyJson));
-        rabe_free_json(secretKeyJson);
-
-        return HCPABE_SUCCESS;
-    }
-    catch (...)
-    {
-        return HCPABE_ERR_CRYPTO_FAILED;
-    }
-}
-int ac17_genkey(const char *mskFile, const char *attrs, const char *skFile)
-{
-    std::string strFileFormat = HybridCPABE::DEFAULT_KEY_FORMAT;
-    try
-    {
-        std::string masterKeyData;
-        if (!LoadFile(mskFile, masterKeyData, strFileFormat))
+        if (!save_key(msk_path, master_key) || !save_key(pk_path, public_key))
             return HCPABE_ERR_FILE_NOT_FOUND;
-
-        const void *masterKey = rabe_ac17_master_key_from_json(masterKeyData.c_str());
-        if (!masterKey)
-            return HCPABE_ERR_INVALID_KEY;
-
-        std::string lowerAttributes = toLowerCase(attrs);
-        std::vector<std::string> attrVec = splitAttributes(lowerAttributes);
-        std::vector<const char *> attrList;
-        for (const auto &attr : attrVec)
-        {
-            attrList.push_back(attr.c_str());
-        }
-
-        const void *secretKey = rabe_cp_ac17_generate_secret_key(masterKey, attrList.data(), attrList.size());
-        rabe_ac17_free_master_key(masterKey);
-        if (!secretKey)
-            return HCPABE_ERR_CRYPTO_FAILED;
-
-        char *secretKeyJson = rabe_cp_ac17_secret_key_to_json(secretKey);
-        rabe_cp_ac17_free_secret_key(secretKey);
-        if (!secretKeyJson)
-            return HCPABE_ERR_CRYPTO_FAILED;
-
-        if (strFileFormat == "JsonText" || strFileFormat == "HEX" || strFileFormat == "Base64")
-        {
-            bool saved = SaveFile(skFile, secretKeyJson, strFileFormat);
-            secureWipe(secretKeyJson, std::strlen(secretKeyJson));
-            rabe_free_json(secretKeyJson);
-
-            if (!saved)
-            {
-                std::cerr << "AC17: Failed to save private key file." << std::endl;
-                return HCPABE_ERR_FILE_NOT_FOUND;
-            }
-
-            std::cout << "AC17: Private key generated successfully." << std::endl;
-            return HCPABE_SUCCESS;
-        }
-        else
-        {
-            rabe_free_json(secretKeyJson);
-            return HCPABE_ERR_UNSUPPORTED_FORMAT;
-        }
-    }
-    catch (const std::exception &ex)
-    {
-        std::cerr << "AC17 KeyGen error: " << ex.what() << std::endl;
-        return HCPABE_ERR_CRYPTO_FAILED;
-    }
-}
-
-// ============================================================================
-// AC17 Encapsulate Key
-// ============================================================================
-
-int ac17_encapsulate_key(
-    const unsigned char *pkData, size_t pkLen,
-    const char *policy,
-    const unsigned char *plaintext, size_t ptLen,
-    unsigned char **ciphertext, size_t *ctLen)
-{
-    try
-    {
-        // pkData is a JSON string of bytes
-        std::string pkJson(reinterpret_cast<const char *>(pkData), pkLen);
-        const void *publicKey = rabe_ac17_public_key_from_json(pkJson.c_str());
-        if (!publicKey)
-            return HCPABE_ERR_INVALID_KEY;
-
-        std::string jsonPolicy = ensureJsonString(policy);
-        const void *encKey = rabe_cp_ac17_encrypt(publicKey, jsonPolicy.c_str(),
-                                                  reinterpret_cast<const char *>(plaintext), ptLen);
-        rabe_ac17_free_public_key(publicKey);
-        if (!encKey)
-            return HCPABE_ERR_CRYPTO_FAILED;
-
-        char *cipherJson = rabe_cp_ac17_cipher_to_json(encKey);
-        rabe_cp_ac17_free_cipher(encKey);
-        if (!cipherJson)
-            return HCPABE_ERR_CRYPTO_FAILED;
-
-        size_t jsonLen = std::strlen(cipherJson);
-        *ctLen = jsonLen;
-        *ciphertext = (unsigned char *)malloc(jsonLen);
-        if (!*ciphertext)
-        {
-            rabe_free_json(cipherJson);
-            return HCPABE_ERR_MEMORY;
-        }
-        std::memcpy(*ciphertext, cipherJson, jsonLen);
-        rabe_free_json(cipherJson);
-
         return HCPABE_SUCCESS;
     }
-    catch (const std::exception &ex)
+    catch (const std::bad_alloc &)
     {
-        std::cerr << "AC17 encrypt ABE key error: " << ex.what() << std::endl;
+        return HCPABE_ERR_MEMORY;
+    }
+    catch (...)
+    {
         return HCPABE_ERR_CRYPTO_FAILED;
     }
 }
-
-// ============================================================================
-// AC17 Decapsulate Key
-// ============================================================================
-
-int ac17_decapsulate_key(
-    const unsigned char *skData, size_t skLen,
-    const unsigned char *ciphertext, size_t ctLen,
-    unsigned char **plaintext, size_t *ptLen)
+int ac17_genkeyBuffer(const unsigned char *msk, size_t msk_len, const char *attributes,
+                      unsigned char **sk, size_t *sk_len)
 {
+    if (!output(sk, sk_len) || !msk || !attributes)
+        return HCPABE_ERR_INVALID_PARAM;
     try
     {
-        std::string skJson(reinterpret_cast<const char *>(skData), skLen);
-        std::string ctJson(reinterpret_cast<const char *>(ciphertext), ctLen);
-
-        const void *secretKey = rabe_cp_ac17_secret_key_from_json(skJson.c_str());
-        if (!secretKey)
-            return HCPABE_ERR_INVALID_KEY;
-
-        const void *cipherObj = rabe_cp_ac17_cipher_from_json(ctJson.c_str());
-        if (!cipherObj)
-        {
-            rabe_cp_ac17_free_secret_key(secretKey);
-            return HCPABE_ERR_CRYPTO_FAILED;
-        }
-
-        CBoxedBuffer result = rabe_cp_ac17_decrypt(cipherObj, secretKey);
-        rabe_cp_ac17_free_secret_key(secretKey);
-        rabe_cp_ac17_free_cipher(cipherObj);
-
-        if (!result.buffer)
-        {
-            const char *error = rabe_get_thread_last_error();
-            std::cerr << "AC17 Decryption failed: " << (error ? error : "Unknown error") << std::endl;
+        const std::string normalized = toLowerCase(attributes);
+        BridgeBuffer secret;
+        const int status = hcpabe_rabe_ac17_keygen(msk, msk_len,
+                                                   reinterpret_cast<const unsigned char *>(normalized.data()), normalized.size(), &secret.value);
+        return status ? bridge_error(status) : copy_result(secret.value, sk, sk_len);
+    }
+    catch (const std::bad_alloc &)
+    {
+        return HCPABE_ERR_MEMORY;
+    }
+    catch (...)
+    {
+        return HCPABE_ERR_CRYPTO_FAILED;
+    }
+}
+int ac17_genkey(const char *msk_path, const char *attributes, const char *sk_path)
+{
+    if (!msk_path || !attributes || !sk_path)
+        return HCPABE_ERR_INVALID_PARAM;
+    try
+    {
+        SdkBuffer master, secret;
+        int status = load_key(msk_path, &master.data, &master.size);
+        if (status)
+            return status;
+        status = ac17_genkeyBuffer(master.data, master.size, attributes, &secret.data, &secret.size);
+        if (status)
+            return status;
+        return save_key(sk_path, secret) ? HCPABE_SUCCESS : HCPABE_ERR_FILE_NOT_FOUND;
+    }
+    catch (const std::bad_alloc &)
+    {
+        return HCPABE_ERR_MEMORY;
+    }
+    catch (...)
+    {
+        return HCPABE_ERR_CRYPTO_FAILED;
+    }
+}
+int ac17_encapsulate_key(const unsigned char *pk, size_t pk_len, const char *policy,
+                         const unsigned char *message, size_t message_len,
+                         unsigned char **ciphertext, size_t *ciphertext_len)
+{
+    if (!output(ciphertext, ciphertext_len) || !pk || !policy || (!message && message_len))
+        return HCPABE_ERR_INVALID_PARAM;
+    try
+    {
+        const std::string normalized = ensureJsonString(policy);
+        BridgeBuffer encrypted;
+        const int status = hcpabe_rabe_ac17_encrypt(pk, pk_len,
+                                                    reinterpret_cast<const unsigned char *>(normalized.data()), normalized.size(),
+                                                    message, message_len, &encrypted.value);
+        return status ? bridge_error(status) : copy_result(encrypted.value, ciphertext, ciphertext_len);
+    }
+    catch (const std::bad_alloc &)
+    {
+        return HCPABE_ERR_MEMORY;
+    }
+    catch (...)
+    {
+        return HCPABE_ERR_CRYPTO_FAILED;
+    }
+}
+int ac17_decapsulate_key(const unsigned char *sk, size_t sk_len, const unsigned char *ct,
+                         size_t ct_len, unsigned char **message, size_t *message_len)
+{
+    if (!output(message, message_len) || !sk || !ct)
+        return HCPABE_ERR_INVALID_PARAM;
+    try
+    {
+        BridgeBuffer plaintext;
+        const int status = hcpabe_rabe_ac17_decrypt(sk, sk_len, ct, ct_len, &plaintext.value);
+        // Preserve the existing SDK policy/authentication failure behavior.
+        if (status == HCPABE_RABE_CRYPTO_ERROR)
             return HCPABE_ERR_POLICY_MISMATCH;
-        }
-
-        *ptLen = result.len;
-        *plaintext = (unsigned char *)malloc(result.len);
-        if (!*plaintext)
-        {
-            rabe_free_boxed_buffer(result);
-            return HCPABE_ERR_MEMORY;
-        }
-        std::memcpy(*plaintext, result.buffer, result.len);
-        rabe_free_boxed_buffer(result);
-
-        return HCPABE_SUCCESS;
+        return status ? bridge_error(status) : copy_result(plaintext.value, message, message_len);
     }
-    catch (const std::exception &ex)
+    catch (const std::bad_alloc &)
     {
-        std::cerr << "AC17 decrypt ABE key error: " << ex.what() << std::endl;
+        return HCPABE_ERR_MEMORY;
+    }
+    catch (...)
+    {
         return HCPABE_ERR_CRYPTO_FAILED;
     }
 }
-
-// ============================================================================
-// AC17 Load Keys
-// ============================================================================
-
-int ac17_load_pk(const char *file, unsigned char **pkData, size_t *pkLen)
-{
-    try
-    {
-        std::string data;
-        if (!LoadFile(file, data, HybridCPABE::DEFAULT_KEY_FORMAT))
-            return HCPABE_ERR_FILE_NOT_FOUND;
-
-        *pkLen = data.size();
-        *pkData = (unsigned char *)malloc(data.size());
-        if (!*pkData)
-            return HCPABE_ERR_MEMORY;
-        std::memcpy(*pkData, data.data(), data.size());
-        return HCPABE_SUCCESS;
-    }
-    catch (const std::exception &ex)
-    {
-        std::cerr << "AC17 load PK error: " << ex.what() << std::endl;
-        return HCPABE_ERR_FILE_NOT_FOUND;
-    }
-}
-
-int ac17_load_sk(const char *file, unsigned char **skData, size_t *skLen)
-{
-    try
-    {
-        std::string data;
-        if (!LoadFile(file, data, HybridCPABE::DEFAULT_KEY_FORMAT))
-            return HCPABE_ERR_FILE_NOT_FOUND;
-
-        *skLen = data.size();
-        *skData = (unsigned char *)malloc(data.size());
-        if (!*skData)
-            return HCPABE_ERR_MEMORY;
-        std::memcpy(*skData, data.data(), data.size());
-        return HCPABE_SUCCESS;
-    }
-    catch (const std::exception &ex)
-    {
-        std::cerr << "AC17 load SK error: " << ex.what() << std::endl;
-        return HCPABE_ERR_FILE_NOT_FOUND;
-    }
-}
+int ac17_load_pk(const char *path, unsigned char **data, size_t *size) { return load_key(path, data, size); }
+int ac17_load_sk(const char *path, unsigned char **data, size_t *size) { return load_key(path, data, size); }

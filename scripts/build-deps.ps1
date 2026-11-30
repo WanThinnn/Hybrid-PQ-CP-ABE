@@ -310,9 +310,9 @@ function Build-LibOqs {
 
 function Build-Rabe {
     $RustTarget = "x86_64-pc-windows-msvc"
-    $Upstream = Get-FileDigest "vendor\librabe-ffi\UPSTREAM.md"
-    $Lock = Get-FileDigest "vendor\librabe-ffi\Cargo.lock"
-    $Header = Get-FileDigest "vendor\librabe-ffi\rabe.h"
+    $Upstream = Get-FileDigest "vendor\rabe\UPSTREAM.md"
+    $Lock = Get-FileDigest "bindings\ffi\rabe\Cargo.lock"
+    $Header = Get-FileDigest "bindings\ffi\rabe\include\rabe_ffi.h"
     $Rustup = Get-Command rustup -ErrorAction SilentlyContinue
     $RustToolchain = $null
 
@@ -340,14 +340,14 @@ function Build-Rabe {
     $DepIncludeDir = Join-Path $IncludeDir "rabe"
     $Work = Join-Path $WorkDir "rabe-target"
     $OutLib = Join-Path $DepLibDir "librabe_ffi.lib"
-    $RabeHeader = Join-Path $DepIncludeDir "rabe.h"
+    $RabeHeader = Join-Path $DepIncludeDir "rabe_ffi.h"
 
     if (Test-DependencyCache "rabe" $Fingerprint @($OutLib, (Join-Path $DepLibDir 'rabe_ffi.dll'), $RabeHeader)) {
-        Write-Host "==> librabe-ffi: cached"
+        Write-Host "==> SDK AC17 CP-ABE FFI: cached"
         return
     }
 
-    Write-Host "==> librabe-ffi ($InnerJobs jobs, target=$RustTarget)"
+    Write-Host "==> SDK AC17 CP-ABE FFI ($InnerJobs jobs, target=$RustTarget)"
     Remove-Item $Work, $DepLibDir, $DepIncludeDir -Recurse -Force -ErrorAction SilentlyContinue
     New-Item -ItemType Directory -Force -Path $DepLibDir, $DepIncludeDir | Out-Null
 
@@ -370,15 +370,15 @@ function Build-Rabe {
         $env:CARGO_PROFILE_RELEASE_LTO = 'false'
         $env:CARGO_PROFILE_RELEASE_PANIC = 'unwind'
         if ($RustToolchain) {
-            & cargo "+$RustToolchain" build --locked --jobs $InnerJobs --target $RustTarget --manifest-path "vendor\librabe-ffi\Cargo.toml" --release
+            & cargo "+$RustToolchain" build --locked --jobs $InnerJobs --target $RustTarget --manifest-path "bindings\ffi\rabe\Cargo.toml" --release
         } else {
-            & cargo build --locked --jobs $InnerJobs --target $RustTarget --manifest-path "vendor\librabe-ffi\Cargo.toml" --release
+            & cargo build --locked --jobs $InnerJobs --target $RustTarget --manifest-path "bindings\ffi\rabe\Cargo.toml" --release
         }
     } finally {
         $env:CARGO_PROFILE_RELEASE_LTO = $OldLto
         $env:CARGO_PROFILE_RELEASE_PANIC = $OldPanic
     }
-    if ($LASTEXITCODE -ne 0) { throw "librabe-ffi build failed" }
+    if ($LASTEXITCODE -ne 0) { throw "SDK AC17 CP-ABE FFI build failed" }
 
     $Release = Join-Path $Work "$RustTarget\release"
     $BuiltLib = Join-Path $Release "rabe_ffi.lib"
@@ -388,7 +388,7 @@ function Build-Rabe {
     $BuiltDll = Join-Path $Release "rabe_ffi.dll"
     if (Test-Path $BuiltDll) { Copy-Item $BuiltDll $DepLibDir -Force }
 
-    Copy-Item "vendor\librabe-ffi\rabe.h" $RabeHeader -Force
+    Copy-Item "bindings\ffi\rabe\include\rabe_ffi.h" $RabeHeader -Force
     Write-DependencyFingerprint "rabe" $Fingerprint @("rust_target=$RustTarget", "rust_toolchain=$RustToolchain")
     Remove-Item $Work -Recurse -Force
 }
@@ -453,10 +453,10 @@ function Build-PqcUnderskrift {
     $Work = Join-Path $WorkDir "pqc-underskrift-target"
     $DepLibDir = Join-Path $LibDir "pqc-underskrift"
     $IncludeDirPdf = Join-Path $IncludeDir "pqc-underskrift"
-    $OutLib = Join-Path $DepLibDir "libpdf_signature_ffi.lib"
-    $OutDll = Join-Path $DepLibDir "pdf_signature_ffi.dll"
-    $OutImportLib = Join-Path $DepLibDir "pdf_signature_ffi.dll.lib"
-    $Header = Join-Path $IncludeDirPdf "pdf_signature_ffi.h"
+    $OutLib = Join-Path $DepLibDir "libpqc_underskrift_ffi.lib"
+    $OutDll = Join-Path $DepLibDir "pqc_underskrift_ffi.dll"
+    $OutImportLib = Join-Path $DepLibDir "pqc_underskrift_ffi.dll.lib"
+    $Header = Join-Path $IncludeDirPdf "pqc_underskrift_ffi.h"
     if (Test-DependencyCache "pqc-underskrift" $Fingerprint @($OutLib, $OutDll, $OutImportLib, $Header)) {
         Write-Host "==> pqc-underskrift: cached"
         return
@@ -481,7 +481,7 @@ function Build-PqcUnderskrift {
         $env:CARGO_PROFILE_RELEASE_PANIC = 'unwind'
         $Sccache = Get-Sccache
         if ($Sccache) { $env:RUSTC_WRAPPER = $Sccache }
-        & cargo "+$Toolchain" build --locked --release --jobs $InnerJobs --target $Target --manifest-path "bindings\ffi\pdf-signature\Cargo.toml"
+        & cargo "+$Toolchain" build --locked --release --jobs $InnerJobs --target $Target --manifest-path "bindings\ffi\pqc-underskrift\Cargo.toml"
         if ($LASTEXITCODE -ne 0) { throw "pqc-underskrift PDF C ABI build failed" }
     } finally {
         $env:CARGO_TARGET_DIR = $OldTargetDir
@@ -492,13 +492,13 @@ function Build-PqcUnderskrift {
         $env:TMP = $OldTmp
     }
     $Release = Join-Path $Work "$Target\release"
-    $Built = Join-Path $Release "pdf_signature_ffi.lib"
-    if (-not (Test-Path $Built)) { throw "pdf-signature FFI MSVC archive missing: $Built" }
+    $Built = Join-Path $Release "pqc_underskrift_ffi.lib"
+    if (-not (Test-Path $Built)) { throw "pqc-underskrift FFI MSVC archive missing: $Built" }
     & (Join-Path $PSScriptRoot "normalize-msvc-library.ps1") -InputLib $Built -OutputLib $OutLib
-    Copy-Item (Join-Path $Release "pdf_signature_ffi.dll") $OutDll -Force
-    Copy-Item (Join-Path $Release "pdf_signature_ffi.dll.lib") $OutImportLib -Force
-    Copy-Item "bindings\ffi\pdf-signature\include\pdf_signature_ffi.h" $Header -Force
-    Write-DependencyFingerprint "pqc-underskrift" $Fingerprint @("rust_target=$Target", "bridge=pdf-signature", "features=external-composite", "link=deferred-until-c++")
+    Copy-Item (Join-Path $Release "pqc_underskrift_ffi.dll") $OutDll -Force
+    Copy-Item (Join-Path $Release "pqc_underskrift_ffi.dll.lib") $OutImportLib -Force
+    Copy-Item "bindings\ffi\pqc-underskrift\include\pqc_underskrift_ffi.h" $Header -Force
+    Write-DependencyFingerprint "pqc-underskrift" $Fingerprint @("rust_target=$Target", "bridge=pqc-underskrift", "features=external-composite", "link=deferred-until-c++")
     Remove-Item $Work -Recurse -Force -ErrorAction SilentlyContinue
 }
 

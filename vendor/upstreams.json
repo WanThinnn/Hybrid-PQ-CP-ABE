@@ -1,7 +1,7 @@
 {
-  "librabe-ffi": {
-    "url": "https://github.com/WanThinnn/librabe-ffi.git",
-    "commit": "ff828d13a635042c9569cfb29117f299b553f946"
+  "rabe": {
+    "url": "https://github.com/WanThinnn/rabe.git",
+    "commit": "cc38780560125f344d74c92cc973d829d60dfd8f"
   },
   "circl": {
     "url": "https://github.com/cloudflare/circl.git",

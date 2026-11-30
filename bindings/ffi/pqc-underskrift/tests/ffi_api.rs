@@ -1,5 +1,5 @@
 use der::{asn1::BitString, DecodePem, Encode};
-use pdf_signature_ffi::*;
+use pqc_underskrift_ffi::*;
 use std::ptr;
 use x509_cert::Certificate;
 

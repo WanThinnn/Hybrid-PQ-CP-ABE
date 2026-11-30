@@ -13,7 +13,8 @@ import zipfile
 
 
 KNOWN_VENDOR_LICENSES = {
-    "librabe-ffi": None,
+    "rabe": "MIT",
+    "rabe": "MIT",
     "circl": "BSD-3-Clause",
     "liboqs": "MIT",
     "cover_crypt": "BUSL-1.1",

@@ -41,7 +41,8 @@ add_component "liboqs (Open Quantum Safe)" "MIT; submodules may carry additional
 add_component "Crypto++ (Wei Dai and contributors)" "BSL-1.0" "vendor/cryptopp/License.txt"
 add_component "CoverCrypt (Cosmian)" "BUSL-1.1; source-available; production use is restricted" "vendor/cover_crypt/LICENSE.md"
 add_component "underskrift / pqc-underskrift (Kushal Das; fork maintained by Elio/WanThinnn)" "BSD-2-Clause" "vendor/pqc-underskrift/LICENSE"
-add_component "rabe-ffi / librabe-ffi (Aya0wind upstream)" "UNRESOLVED: upstream license file is required before release" "vendor/librabe-ffi/LICENSE"
+add_component "rabe (Fraunhofer AISEC; fork maintained by Elio/WanThinnn)" "MIT" "vendor/rabe/LICENSE"
+add_component "SDK-owned AC17 CP-ABE FFI" "Apache-2.0" "LICENSE"
 
 if [ -d vendor/liboqs/src ]; then
   section "liboqs: license files from bundled submodules"
@@ -61,9 +62,9 @@ import sys
 
 out = Path(sys.argv[1])
 manifests = [
-    Path("vendor/librabe-ffi/Cargo.toml"),
+    Path("bindings/ffi/rabe/Cargo.toml"),
     Path("bindings/ffi/covercrypt/Cargo.toml"),
-    Path("bindings/ffi/pdf-signature/Cargo.toml"),
+    Path("bindings/ffi/pqc-underskrift/Cargo.toml"),
 ]
 packages = {}
 cargo = ["cargo"]

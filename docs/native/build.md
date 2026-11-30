@@ -9,7 +9,7 @@ icon: lucide/hammer
     This library integrates the following cryptographic primitives and dependencies:
 
     - [CryptoPP Library](https://github.com/weidai11/cryptopp)
-    - [CP-ABE AC17 Scheme](https://eprint.iacr.org/2017/807) (via [Rabe-ffi](https://github.com/WanThinnn/librabe-ffi.git))
+    - [CP-ABE AC17 Scheme](https://eprint.iacr.org/2017/807) (via the SDK bridge in `bindings/ffi/rabe` and [RABE](https://github.com/WanThinnn/rabe))
     - [CP-ABE TKN20 Scheme](https://eprint.iacr.org/2019/966) (via [Cloudflare CIRCL](https://github.com/cloudflare/circl/tree/main/abe))
     - [Open Quantum Safe Library](https://github.com/open-quantum-safe/liboqs) (Open Quantum Safe - used for optional ML-DSA-87 signatures)
     - [HashiCorp Vault Secrets Engine](../../plugins/vault/README.md) (optional Go plugin for Enterprise Cryptography-as-a-Service)
@@ -219,7 +219,7 @@ build directly. After install, activate the generated `activate-wasm.sh`
 ```sh
 make deps -j8
 ```
-This builds Crypto++, liboqs, librabe-ffi, CIRCL/TKN20, and CoverCrypt. liboqs is configured as a minimal ML-KEM + ML-DSA build only: ML-KEM-512/768/1024 and ML-DSA-44/65/87. The `-jN` budget is distributed across the five dependency builds without oversubscribing the requested total.
+This builds Crypto++, liboqs, the SDK-owned AC17 CP-ABE bridge, CIRCL, CoverCrypt and the PDF/CMS bridge. liboqs is configured as a minimal ML-KEM + ML-DSA build only: ML-KEM-512/768/1024 and ML-DSA-44/65/87. The `-jN` budget is distributed across the dependency builds without oversubscribing the requested total.
 
 **Dependency output**
 
@@ -254,7 +254,7 @@ make test -j8
 ```
 
 On Windows, run these commands in the **x64 Native Tools Command Prompt**
-prepared in step 2. Windows uses the MSVC x64 ABI; `librabe-ffi` is forced to `x86_64-pc-windows-msvc`, while TKN20 uses Go/MinGW only behind a C ABI DLL plus an MSVC import `.lib`.
+prepared in step 2. Windows uses the MSVC x64 ABI; the SDK RABE bridge targets `x86_64-pc-windows-msvc`, while CIRCL uses Go/MinGW only behind a C ABI DLL plus an MSVC import `.lib`.
 
 The native C++ library, Crypto++, and liboqs use the dynamic MSVC runtime (`/MD`). Crypto++ still links as a static `.lib`. The dependency builder removes byte-identical duplicate archive members from the Rust static library while preserving its symbols and COFF linker indexes.
 
@@ -408,10 +408,11 @@ plugins/vault/          Optional HashiCorp Vault plugin
 bindings/wasm/                WebAssembly SDK
 bindings/npm/                 npm package distribution
 bindings/ffi/covercrypt/      Native Rust/C bridge for CoverCrypt
-bindings/ffi/pdf-signature/   Native Rust/C bridge for PDF/CMS
+bindings/ffi/pqc-underskrift/   Native Rust/C bridge for PDF/CMS
 vendor/cryptopp/        Vendored Crypto++ source
 vendor/liboqs/          Vendored Open Quantum Safe source
-vendor/librabe-ffi/     Vendored AC17 Rust FFI source
+vendor/rabe/            MIT-licensed RABE backend
+bindings/ffi/rabe/      SDK-owned AC17 CP-ABE-only bridge
 vendor/circl/           Vendored Cloudflare CIRCL v1.6.4 source
 vendor/cover_crypt/     Vendored Cosmian CoverCrypt source
 lib/                    Generated/prebuilt native libraries

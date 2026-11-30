@@ -1,5 +1,6 @@
-Hybrid PQ-CP-ABE SDK
-Copyright 2026 Elio aka WanThinnn
+# Hybrid PQ-CP-ABE SDK
+
+## Copyright 2026 Elio aka WanThinnn
 
 Original project code for which the project has licensing authority is
 licensed under the Apache License, Version 2.0. The license text is provided
@@ -15,10 +16,9 @@ Third-party components retain their own copyright notices and license terms.
 | rabe (Fraunhofer AISEC) | MIT |
 | pqc-underskrift / underskrift | BSD-2-Clause |
 | CoverCrypt (Cosmian) | BUSL-1.1 |
-| librabe-ffi / rabe-ffi | License unresolved; release checks require an upstream license file |
+| SDK-owned AC17 CP-ABE FFI | Apache-2.0; implemented under bindings/ffi/rabe |
 
-CoverCrypt production-use notice
---------------------------------
+## CoverCrypt production-use notice
 
 The BUSL-1.1 text vendored at vendor/cover_crypt/LICENSE.md contains an
 Additional Use Grant stating that production use may not exceed a total of
@@ -31,8 +31,8 @@ Every release package is expected to contain THIRD_PARTY_LICENSES.txt with
 the collected third-party license texts and dependency inventory. Release CI
 fails when a required vendor license file is missing.
 
-NO WARRANTY / SECURITY STATUS
------------------------------
+## NO WARRANTY / SECURITY STATUS
+
 
 The software is provided without warranties as stated in the applicable
 licenses. This project has not been independently security-audited unless a

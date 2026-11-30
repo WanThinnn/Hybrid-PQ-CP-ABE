@@ -21,10 +21,10 @@ SOURCES = {
     'cryptopp': ['vendor/cryptopp'],
     'cryptopp-dll': ['vendor/cryptopp'],
     'liboqs': ['vendor/liboqs'],
-    'rabe': ['vendor/librabe-ffi'],
+    'rabe': ['vendor/rabe', 'bindings/ffi/rabe'],
     'covercrypt': ['vendor/cover_crypt', 'bindings/ffi/covercrypt'],
     'circl': ['vendor/circl', 'bindings/ffi/circl'],
-    'pqc-underskrift': ['vendor/pqc-underskrift', 'bindings/ffi/pdf-signature'],
+    'pqc-underskrift': ['vendor/pqc-underskrift', 'bindings/ffi/pqc-underskrift'],
 }
 EXCLUDED = {'.git', 'target', 'build', 'build-cmake', 'CMakeFiles',
             '__pycache__', '.cache', '.work', 'obj', 'out'}
@@ -177,8 +177,8 @@ def snapshot(base, name):
         'cryptopp-dll': ['lib/cryptopp/cryptopp.dll', 'lib/cryptopp/cryptopp.lib'],
         'liboqs': ['lib/liboqs/liboqs.lib', 'lib/liboqs/liboqs.dll', 'lib/liboqs/liboqs_import.lib', 'include/liboqs/oqs/oqs.h'] if windows else
                   ['lib/liboqs/liboqs.a', f'lib/liboqs/liboqs.{extension}', 'include/liboqs/oqs/oqs.h'],
-        'rabe': ['lib/rabe/librabe_ffi.lib', 'lib/rabe/rabe_ffi.dll', 'include/rabe/rabe.h'] if windows else
-                ['lib/rabe/librabe_ffi.a', f'lib/rabe/librabe_ffi.{extension}', 'include/rabe/rabe.h'],
+        'rabe': ['lib/rabe/librabe_ffi.lib', 'lib/rabe/rabe_ffi.dll', 'include/rabe/rabe_ffi.h'] if windows else
+                ['lib/rabe/librabe_ffi.a', f'lib/rabe/librabe_ffi.{extension}', 'include/rabe/rabe_ffi.h'],
         'covercrypt': ['lib/covercrypt/libcovercrypt_ffi.lib', 'lib/covercrypt/covercrypt_ffi.dll', 'lib/covercrypt/covercrypt_ffi.dll.lib', 'include/covercrypt/covercrypt_ffi.h'] if windows else
                      ['lib/covercrypt/libcovercrypt_ffi.a', f'lib/covercrypt/libcovercrypt_ffi.{extension}', 'include/covercrypt/covercrypt_ffi.h'],
         'circl': ['lib/circl/libcircl_ffi.dll', 'lib/circl/libcircl_ffi.lib',
@@ -191,13 +191,13 @@ def snapshot(base, name):
                   'include/circl/circl_ffi.h', 'include/circl/cpabe_tkn20.h',
                   'lib/tkn20/libcpabe_tkn20.a', f'lib/tkn20/libcpabe_tkn20.{extension}',
                   'include/tkn20/cpabe_tkn20.h', 'include/tkn20/circl_ffi.h'],
-        'pqc-underskrift': ['lib/pqc-underskrift/libpdf_signature_ffi.lib',
-                           'lib/pqc-underskrift/pdf_signature_ffi.dll',
-                           'lib/pqc-underskrift/pdf_signature_ffi.dll.lib',
-                           'include/pqc-underskrift/pdf_signature_ffi.h'] if windows else
-                           ['lib/pqc-underskrift/libpdf_signature_ffi.a',
-                            f'lib/pqc-underskrift/libpdf_signature_ffi.{extension}',
-                            'include/pqc-underskrift/pdf_signature_ffi.h'],
+        'pqc-underskrift': ['lib/pqc-underskrift/libpqc_underskrift_ffi.lib',
+                           'lib/pqc-underskrift/pqc_underskrift_ffi.dll',
+                           'lib/pqc-underskrift/pqc_underskrift_ffi.dll.lib',
+                           'include/pqc-underskrift/pqc_underskrift_ffi.h'] if windows else
+                           ['lib/pqc-underskrift/libpqc_underskrift_ffi.a',
+                            f'lib/pqc-underskrift/libpqc_underskrift_ffi.{extension}',
+                            'include/pqc-underskrift/pqc_underskrift_ffi.h'],
     }
     for name_required in required[name]:
         if not (base / name_required).is_file():

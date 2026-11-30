@@ -8,7 +8,8 @@ language-facing SDKs or separately versioned Python/JavaScript packages.
 | --- | --- | --- | --- |
 | `covercrypt/` | Rust | C ABI (`covercrypt_ffi.h`) | Vendored Cosmian CoverCrypt |
 | `circl/` | Go | C ABI (`circl_ffi.h`; `cpabe_tkn20.h` compatibility shim) | Vendored Cloudflare CIRCL: TKN20 + Ed448 |
-| `pdf-signature/` | Rust | C ABI (`pdf_signature_ffi.h`) | Vendored pqc-underskrift (PDF/CMS only) |
+| `pqc-underskrift/` | Rust | C ABI (`pqc_underskrift_ffi.h`) | Vendored pqc-underskrift (PDF/CMS only) |
+| `rabe/` | Rust | C ABI (`rabe_ffi.h`) | Vendored RABE, AC17 CP-ABE only |
 
 **Public-facing integrations** remain alongside this directory:
 `bindings/python/` (native extension SDK), `bindings/wasm/`
@@ -20,8 +21,9 @@ using `../../../vendor/...`; the Go module also resolves CIRCL through
 
 Build dependencies through `make deps`, or build the PDF C ABI bridge alone
 with `make pdf-deps`. Optional WASM PDF staging is `make wasm-pdf-deps`.
-Only the PDF/CMS transport is implemented for the PDF bridge so far; the
-Composite ML-DSA signer/verifier remains in the planned C++ crypto layer.
+The PDF/CMS transport remains separate from the native Composite signer in
+`src/signatures/`. The RABE module exports buffer operations only and compiles
+with the backend's `serde` + `ac17-cp` features.
 
 Moving one of these modules requires updating its Cargo/Go relative path
 dependencies, CI Go module paths, scripts, vendor fingerprint inputs, release

@@ -38,7 +38,7 @@ class NativeDependencyCacheTests(unittest.TestCase):
 
     def stage_rabe(self):
         for name in ['lib/rabe/librabe_ffi.a', 'lib/rabe/librabe_ffi.so',
-                     'include/rabe/rabe.h']:
+                     'include/rabe/rabe_ffi.h']:
             self.write('build/deps/linux/' + name)
 
     def test_cache_hit_preserves_record_timestamp(self):
@@ -83,9 +83,9 @@ class NativeDependencyCacheTests(unittest.TestCase):
         self.assertFalse(ready.exists())
 
     def test_pqc_underskrift_ffi_static_shared_header_and_tampering(self):
-        archive = self.write('build/deps/linux/lib/pqc-underskrift/libpdf_signature_ffi.a')
-        self.write('build/deps/linux/lib/pqc-underskrift/libpdf_signature_ffi.so')
-        self.write('build/deps/linux/include/pqc-underskrift/pdf_signature_ffi.h')
+        archive = self.write('build/deps/linux/lib/pqc-underskrift/libpqc_underskrift_ffi.a')
+        self.write('build/deps/linux/lib/pqc-underskrift/libpqc_underskrift_ffi.so')
+        self.write('build/deps/linux/include/pqc-underskrift/pqc_underskrift_ffi.h')
         self.invoke('record', name='pqc-underskrift')
         self.invoke('check', name='pqc-underskrift')
         archive.write_bytes(b'modified archive')
@@ -96,7 +96,7 @@ class NativeDependencyCacheTests(unittest.TestCase):
         libraries = {'cryptopp': 'libcryptopp', 'liboqs': 'liboqs',
                      'rabe': 'librabe_ffi', 'circl': 'libcircl_ffi',
                      'covercrypt': 'libcovercrypt_ffi'}
-        headers = {'cryptopp': 'aes.h', 'liboqs': 'oqs/oqs.h', 'rabe': 'rabe.h',
+        headers = {'cryptopp': 'aes.h', 'liboqs': 'oqs/oqs.h', 'rabe': 'rabe_ffi.h',
                    'circl': 'circl_ffi.h', 'covercrypt': 'covercrypt_ffi.h'}
         for name, library in libraries.items():
             for extension in ('a', 'so'):
@@ -110,9 +110,9 @@ class NativeDependencyCacheTests(unittest.TestCase):
                 self.write('build/deps/linux/include/tkn20/cpabe_tkn20.h')
                 self.write('build/deps/linux/include/tkn20/circl_ffi.h')
             self.invoke('record', name=name)
-        self.write('build/deps/linux/lib/pqc-underskrift/libpdf_signature_ffi.a')
-        self.write('build/deps/linux/lib/pqc-underskrift/libpdf_signature_ffi.so')
-        self.write('build/deps/linux/include/pqc-underskrift/pdf_signature_ffi.h')
+        self.write('build/deps/linux/lib/pqc-underskrift/libpqc_underskrift_ffi.a')
+        self.write('build/deps/linux/lib/pqc-underskrift/libpqc_underskrift_ffi.so')
+        self.write('build/deps/linux/include/pqc-underskrift/pqc_underskrift_ffi.h')
         self.invoke('record', name='pqc-underskrift')
         self.invoke('ready', name='all')
         ready = self.base / 'lib/.ready'
@@ -126,7 +126,8 @@ class NativeDependencyCacheTests(unittest.TestCase):
         self.assertFalse(ready.exists())
 
     def test_content_flags_toolchain_and_rename_invalidate_fingerprint(self):
-        source = self.write('vendor/librabe-ffi/src/lib.rs')
+        source = self.write('bindings/ffi/rabe/src/lib.rs')
+        self.write('vendor/rabe/src/lib.rs')
         self.write('vendor/upstreams.json')
         for name in ['build-deps.sh', 'build-deps.ps1', 'native-dependency-cache.py',
                      'linux-hardening.py',
@@ -146,7 +147,7 @@ class NativeDependencyCacheTests(unittest.TestCase):
                 patch.dict(os.environ, {'CARGO_HOME': str(self.root / '.cargo')}, clear=True):
             original = fingerprint()
             self.assertEqual(original, fingerprint())
-            self.write('vendor/librabe-ffi/adhoc.cpp.copied', b'generated marker')
+            self.write('vendor/rabe/adhoc.cpp.copied', b'generated marker')
             self.assertEqual(original, fingerprint())
             old_stat = source.stat()
             source.write_bytes(b'xyz')

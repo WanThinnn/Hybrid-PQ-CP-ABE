@@ -601,7 +601,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "pdf-signature-ffi"
+name = "pqc-underskrift-ffi"
 version = "0.1.0"
 dependencies = [
  "der",

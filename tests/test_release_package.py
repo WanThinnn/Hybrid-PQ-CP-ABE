@@ -23,7 +23,7 @@ class ReleasePackageTests(unittest.TestCase):
         names = [f"build/artifacts/{target}/{name}" for name in core]
         names += [f"build/deps/{target}/lib/{name}" for name in dependencies]
         names += [f"build/deps/{target}/include/{name}" for name in (
-            "cryptopp/aes.h", "rabe/rabe.h", "liboqs/oqs/oqs.h",
+            "cryptopp/aes.h", "rabe/rabe_ffi.h", "liboqs/oqs/oqs.h",
             "circl/circl_ffi.h", "circl/cpabe_tkn20.h",
             "tkn20/cpabe_tkn20.h", "tkn20/circl_ffi.h",
             "covercrypt/covercrypt_ffi.h")]

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-#ifndef HYBRID_PDF_SIGNATURE_FFI_H
-#define HYBRID_PDF_SIGNATURE_FFI_H
+#ifndef HYBRID_PQC_UNDERSKRIFT_FFI_H
+#define HYBRID_PQC_UNDERSKRIFT_FFI_H
 
 #include <stddef.h>
 #include <stdint.h>

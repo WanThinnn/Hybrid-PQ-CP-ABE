@@ -54,24 +54,24 @@ if [[ "$MODE" == pdf ]]; then
   # wasm-source-digest.py accepts directories only. Hash individual Cargo
   # manifests/lockfiles and the C ABI header separately below.
   pdf_digest="$(python3 scripts/wasm-source-digest.py "$WORK/pqc-underskrift-digests.json" \
-    vendor/pqc-underskrift/src bindings/ffi/pdf-signature/src)"
+    vendor/pqc-underskrift/src bindings/ffi/pqc-underskrift/src)"
   pdf_fingerprint="$({
     printf '%s\n' "$pdf_digest"
     "${hash[@]}" vendor/pqc-underskrift/Cargo.toml vendor/pqc-underskrift/Cargo.lock \
-      bindings/ffi/pdf-signature/Cargo.toml bindings/ffi/pdf-signature/Cargo.lock \
-      bindings/ffi/pdf-signature/include/pdf_signature_ffi.h
+      bindings/ffi/pqc-underskrift/Cargo.toml bindings/ffi/pqc-underskrift/Cargo.lock \
+      bindings/ffi/pqc-underskrift/include/pqc_underskrift_ffi.h
     emcc --version
     cargo +"$rust_toolchain" --version
     rustc +"$rust_toolchain" -vV
     "${hash[@]}" scripts/build-wasm-deps.sh
   } | "${hash[@]}" | cut -d' ' -f1)"
-  pdf_lib="$DEPS/lib/pqc-underskrift/libpdf_signature_ffi.a"
+  pdf_lib="$DEPS/lib/pqc-underskrift/libpqc_underskrift_ffi.a"
   pdf_ready="$DEPS/lib/pqc-underskrift/.ready"
   if [[ -f "$pdf_lib" && -f "$pdf_ready" ]] && [[ "$(cat "$pdf_ready")" == "$pdf_fingerprint" ]]; then
-    echo 'WASM pdf-signature-ffi: cached'
+    echo 'WASM pqc-underskrift-ffi: cached'
     exit 0
   fi
-  echo '==> pdf-signature-ffi (WASM/Emscripten static C ABI archive, external-composite)'
+  echo '==> pqc-underskrift-ffi (WASM/Emscripten static C ABI archive, external-composite)'
   mkdir -p "$DEPS/lib/pqc-underskrift"
   target_dir="$WORK/pqc-underskrift-target"
   if (( windows )); then target_dir="$(cygpath -am "$target_dir")"; fi
@@ -79,12 +79,12 @@ if [[ "$MODE" == pdf ]]; then
   export RUSTFLAGS='-C panic=abort'
   CARGO_TARGET_DIR="$target_dir" cargo +"$rust_toolchain" rustc -Zbuild-std=std,panic_abort \
     --locked --release --jobs "$JOBS" --target wasm32-unknown-emscripten \
-    --manifest-path bindings/ffi/pdf-signature/Cargo.toml \
+    --manifest-path bindings/ffi/pqc-underskrift/Cargo.toml \
     --lib --crate-type staticlib --no-default-features
-  test -f "$WORK/pqc-underskrift-target/wasm32-unknown-emscripten/release/libpdf_signature_ffi.a"
-  cp "$WORK/pqc-underskrift-target/wasm32-unknown-emscripten/release/libpdf_signature_ffi.a" "$pdf_lib"
+  test -f "$WORK/pqc-underskrift-target/wasm32-unknown-emscripten/release/libpqc_underskrift_ffi.a"
+  cp "$WORK/pqc-underskrift-target/wasm32-unknown-emscripten/release/libpqc_underskrift_ffi.a" "$pdf_lib"
   mkdir -p "$DEPS/include/pqc-underskrift"
-  cp bindings/ffi/pdf-signature/include/pdf_signature_ffi.h "$DEPS/include/pqc-underskrift/"
+  cp bindings/ffi/pqc-underskrift/include/pqc_underskrift_ffi.h "$DEPS/include/pqc-underskrift/"
   printf '%s\n' "$pdf_fingerprint" > "$pdf_ready"
   echo "WASM pqc-underskrift staged: $pdf_lib (not linked into SDK)"
   exit 0
@@ -92,15 +92,15 @@ fi
 
 echo '==> Checking WASM dependency cache (toolchains and sources)'
 source_digest="$(python3 scripts/wasm-source-digest.py "$WORK/source-digests.json" \
-  vendor/cryptopp vendor/liboqs vendor/circl vendor/librabe-ffi/src \
+  vendor/cryptopp vendor/liboqs vendor/circl vendor/rabe/src bindings/ffi/rabe/src \
   vendor/cover_crypt/src bindings/ffi/covercrypt/src bindings/ffi/circl)"
 digest="$({
   printf '%s\n' "$source_digest"
   emcc --version && cargo +"$rust_toolchain" --version && rustc +"$rust_toolchain" -vV &&
     (cd bindings/ffi/circl && go version) &&
-    "${hash[@]}" scripts/{build-wasm-deps.sh,wasm-source-digest.py} vendor/librabe-ffi/rabe.h bindings/ffi/covercrypt/include/covercrypt_ffi.h vendor/librabe-ffi/Cargo.{toml,lock} vendor/cover_crypt/Cargo.{toml,lock} bindings/ffi/covercrypt/Cargo.{toml,lock}
+    "${hash[@]}" scripts/{build-wasm-deps.sh,wasm-source-digest.py} bindings/ffi/rabe/include/rabe_ffi.h bindings/ffi/covercrypt/include/covercrypt_ffi.h bindings/ffi/rabe/Cargo.{toml,lock} vendor/rabe/Cargo.toml vendor/cover_crypt/Cargo.{toml,lock} bindings/ffi/covercrypt/Cargo.{toml,lock}
 } | "${hash[@]}" | cut -d' ' -f1)"
-outputs=(lib/cryptopp/libcryptopp.a lib/liboqs/liboqs.a lib/rabe/librabe_ffi.a lib/covercrypt/libcovercrypt_ffi.a lib/circl/circl_ffi.wasm lib/circl/tkn20.wasm lib/circl/wasm_exec.js include/cryptopp/aes.h include/liboqs/oqs/oqs.h include/rabe/rabe.h include/covercrypt/covercrypt_ffi.h)
+outputs=(lib/cryptopp/libcryptopp.a lib/liboqs/liboqs.a lib/rabe/librabe_ffi.a lib/covercrypt/libcovercrypt_ffi.a lib/circl/circl_ffi.wasm lib/circl/tkn20.wasm lib/circl/wasm_exec.js include/cryptopp/aes.h include/liboqs/oqs/oqs.h include/rabe/rabe_ffi.h include/covercrypt/covercrypt_ffi.h)
 cached=true
 for output in "${outputs[@]}"; do [[ -f "$DEPS/$output" ]] || cached=false; done
 if $cached && [[ -f "$DEPS/lib/.ready" ]] && [[ "$(cat "$DEPS/lib/.ready")" == "$digest" ]]; then
@@ -140,8 +140,8 @@ export CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_PANIC=abort
 export RUSTFLAGS='-C panic=abort'
 for dep in rabe covercrypt; do
   if [[ "$dep" == rabe ]]; then
-    manifest=vendor/librabe-ffi/Cargo.toml; name=rabe_ffi
-    header=vendor/librabe-ffi/rabe.h
+    manifest=bindings/ffi/rabe/Cargo.toml; name=rabe_ffi
+    header=bindings/ffi/rabe/include/rabe_ffi.h
   else
     manifest=bindings/ffi/covercrypt/Cargo.toml; name=covercrypt_ffi
     header=bindings/ffi/covercrypt/include/covercrypt_ffi.h

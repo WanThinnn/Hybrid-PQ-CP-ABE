@@ -1,4 +1,4 @@
-# PDF Composite ML-DSA FFI bridge
+# pqc-underskrift FFI bridge
 
 A small Rust-to-C ABI bridge around the vendored `pqc-underskrift` PDF/CMS
 engine. The package depends on the local fork with `external-composite` only.
@@ -9,7 +9,7 @@ CMS (RFC 10082) and PDF embedding.
 
 ## Public C ABI
 
-See [include/pdf_signature_ffi.h](include/pdf_signature_ffi.h):
+See [include/pqc_underskrift_ffi.h](include/pqc_underskrift_ffi.h):
 
 1. `pqpdf_prepare`: PDF and Composite X.509 DER to opaque state and 64-byte
    SignedAttrs pre-hash. Optional DER certificate chain supported.
@@ -29,14 +29,17 @@ The raw Composite signature is encoded in CMS `SignerInfo.signature` by
 ## Build
 
 ```bash
-cargo build --manifest-path bindings/ffi/pdf-signature/Cargo.toml --release --locked
-cargo test --manifest-path bindings/ffi/pdf-signature/Cargo.toml --locked
+cargo build --manifest-path bindings/ffi/pqc-underskrift/Cargo.toml --release --locked
+cargo test --manifest-path bindings/ffi/pqc-underskrift/Cargo.toml --locked
 make pdf-deps
 ```
 
 Native dependency staging provides both static and shared C ABI libraries
 under `build/deps/<platform>/lib/pqc-underskrift/` and a public C header
 under `build/deps/<platform>/include/pqc-underskrift/`.
+The Cargo package is `pqc-underskrift-ffi`; the library basename and header are
+`pqc_underskrift_ffi` and `pqc_underskrift_ffi.h`. C entry points retain the
+`pqpdf_` prefix for the PDF/CMS operations.
 The old standalone `underskrift.lib` is superseded by the bridge archive to
 avoid duplicate Rust runtime linkage. The **opt-in WASM static archive** has
 been built with Emscripten 7.0.0 and Rust nightly on Ubuntu WSL via

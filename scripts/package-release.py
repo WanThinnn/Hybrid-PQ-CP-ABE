@@ -120,9 +120,9 @@ def collect_notices(root, package, include_vault=False):
             cargo.append("+" + recorded[1].strip())
     packages = {}
     for manifest in (
-        "vendor/librabe-ffi/Cargo.toml",
+        "bindings/ffi/rabe/Cargo.toml",
         "bindings/ffi/covercrypt/Cargo.toml",
-        "bindings/ffi/pdf-signature/Cargo.toml",
+        "bindings/ffi/pqc-underskrift/Cargo.toml",
     ):
         metadata = json.loads(subprocess.check_output(cargo + [
             "metadata", "--format-version", "1", "--locked", "--manifest-path",
@@ -181,7 +181,7 @@ def stage_package(root, package, target):
         require_file(build / name)
     for name in dependencies:
         require_file(deps / "lib" / name)
-    for name in ("cryptopp/aes.h", "rabe/rabe.h", "liboqs/oqs/oqs.h",
+    for name in ("cryptopp/aes.h", "rabe/rabe_ffi.h", "liboqs/oqs/oqs.h",
                  "circl/circl_ffi.h", "circl/cpabe_tkn20.h",
                  "tkn20/cpabe_tkn20.h", "tkn20/circl_ffi.h",
                  "covercrypt/covercrypt_ffi.h"):

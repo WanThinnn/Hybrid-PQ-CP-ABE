@@ -1,0 +1,21 @@
+[package]
+name = "hcpabe-rabe-ffi"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+name = "rabe_ffi"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[dependencies]
+rabe = { path = "../../../vendor/rabe", default-features = false, features = ["serde", "ac17-cp"] }
+serde = "1.0"
+serde_json = "1.0"
+zeroize = "1.8"
+
+[profile.release]
+opt-level = 3
+lto = false
+panic = "unwind"
