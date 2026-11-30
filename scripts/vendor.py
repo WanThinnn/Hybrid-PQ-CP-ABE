@@ -127,6 +127,36 @@ class VendorGit:
         self.git(name, 'add', '--all', '--', '.')
         self.git(name, 'commit', '-m', message)
 
+    def push(self, name):
+        """Publish a clean vendor history to an approved maintainer-owned fork."""
+        self.ready(name)
+        if name not in ('pqc-underskrift', 'librabe-ffi'):
+            raise ValueError('Push is only enabled for pqc-underskrift and librabe-ffi')
+        if self.git(name, 'status', '--porcelain').stdout.strip():
+            raise RuntimeError(f'{name}: snapshot local changes before pushing')
+        remote = self.git(name, 'remote', 'get-url', 'upstream').stdout.strip()
+        if remote != self.sources[name]['url']:
+            raise RuntimeError(f'{name}: upstream URL differs from manifest')
+        response = self.git(name, 'ls-remote', '--symref', 'upstream', 'HEAD').stdout
+        match = re.search(r'(?m)^ref:\s+(refs/heads/[A-Za-z0-9_./-]+)\s+HEAD$', response)
+        if not match:
+            raise RuntimeError(f'{name}: cannot discover remote default branch')
+        branch = match[1]
+        fetch = ['fetch']
+        if self.git(name, 'rev-parse', '--is-shallow-repository').stdout.strip() == 'true':
+            fetch.append('--unshallow')
+        self.git(name, *fetch, 'upstream', branch)
+        remote_head = self.git(name, 'rev-parse', 'FETCH_HEAD').stdout.strip()
+        local_head = self.git(name, 'rev-parse', 'HEAD').stdout.strip()
+        if remote_head == local_head:
+            print(f'{name}: already up to date with {branch}')
+            return
+        ancestor = self.git(name, 'merge-base', '--is-ancestor', remote_head, local_head, check=False)
+        if ancestor.returncode != 0:
+            raise RuntimeError(f'{name}: remote {branch} diverged; pull and resolve before pushing')
+        self.git(name, 'push', 'upstream', f'HEAD:{branch}')
+        print(f'{name}: pushed to {remote} ({branch}); SDK commit remains separate')
+
     def pull(self, name):
         self.ready(name)
         if self.git(name, 'status', '--porcelain').stdout.strip():
@@ -179,6 +209,8 @@ def main():
     snapshot = commands.add_parser('snapshot')
     snapshot.add_argument('name')
     snapshot.add_argument('-m', '--message', required=True)
+    push = commands.add_parser('push', help='Safely publish an approved maintainer-owned vendor repository')
+    push.add_argument('name')
     update = commands.add_parser('update')
     update.add_argument('name')
     update.add_argument('--ref', required=True)
@@ -201,6 +233,8 @@ def main():
             vendors.snapshot(name, args.message)
         elif args.command == 'pull':
             vendors.pull(name)
+        elif args.command == 'push':
+            vendors.push(name)
         elif args.command == 'update':
             vendors.update(name, args.ref)
         else:
