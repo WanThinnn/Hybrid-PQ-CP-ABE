@@ -30,6 +30,8 @@ RUNTIME = {
 }
 REQUIRED_NOTICES = {
     "LICENSE", "NOTICE", "THIRD_PARTY_LICENSES.txt", "licenses/go-runtime/LICENSE",
+    "licenses/emscripten/LICENSE", "licenses/emscripten/musl/COPYRIGHT",
+    "licenses/emscripten/libcxx/LICENSE.TXT", "licenses/emscripten/libcxxabi/LICENSE.TXT",
     "vendor/cover_crypt/LICENSE.md",
 }
 

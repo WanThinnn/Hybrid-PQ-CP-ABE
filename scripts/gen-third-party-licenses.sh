@@ -154,7 +154,7 @@ with out.open("a", encoding="utf-8") as stream:
             env = os.environ.copy()
             env.update(overrides)
             raw = subprocess.check_output(
-                ["go", "list", "-deps", "-json", "."],
+                ["go", "list", "-buildvcs=false", "-deps", "-json", "."],
                 cwd=module_dir,
                 env=env,
                 text=True,

@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -6,6 +7,7 @@ import sys
 import tempfile
 import unittest
 import zipfile
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -15,6 +17,9 @@ TAG = f"v{VERSION}"
 SPEC = importlib.util.spec_from_file_location("package_release", SCRIPT)
 PACKAGE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(PACKAGE)
+NPM_SPEC = importlib.util.spec_from_file_location("npm_pack_release", ROOT / "bindings/npm/pack_release.py")
+NPM = importlib.util.module_from_spec(NPM_SPEC)
+NPM_SPEC.loader.exec_module(NPM)
 
 
 class ReleasePackageTests(unittest.TestCase):
@@ -95,6 +100,42 @@ class ReleasePackageTests(unittest.TestCase):
             relative = {path.relative_to(destination).as_posix() for path in copied}
             self.assertEqual(relative, {"LICENSE", "nested/NOTICE"})
             self.assertFalse((destination / "target/LICENSE").exists())
+
+    def test_npm_package_requires_each_emscripten_notice(self):
+        notices = {"licenses/emscripten/LICENSE", "licenses/emscripten/musl/COPYRIGHT",
+                   "licenses/emscripten/libcxx/LICENSE.TXT", "licenses/emscripten/libcxxabi/LICENSE.TXT"}
+        names = NPM.RUNTIME | NPM.REQUIRED_NOTICES | notices | {"VERSION"}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            archive = root / "wasm.zip"
+            for missing in sorted(notices):
+                with self.subTest(missing=missing):
+                    with zipfile.ZipFile(archive, "w") as zipped:
+                        for name in names - {missing}:
+                            zipped.writestr("wasm/" + name, VERSION if name == "VERSION" else "fixture")
+                    with self.assertRaises(ValueError) as error:
+                        NPM.stage_package(archive, root / "unused", VERSION)
+                    self.assertIn(missing, str(error.exception))
+            with zipfile.ZipFile(archive, "w") as zipped:
+                for name in names:
+                    zipped.writestr("wasm/" + name, VERSION if name == "VERSION" else "fixture")
+            stage = root / "package"
+            stage.mkdir()
+            NPM.stage_package(archive, stage, VERSION)
+            for name in notices:
+                self.assertEqual((stage / name).read_text(), "fixture")
+
+    def test_go_graph_collects_native_and_wasm_without_vcs_scans(self):
+        native = {"Module": {"Path": "example/native", "Version": "v1.0.0", "Dir": "/native"}}
+        wasm = {"Module": {"Path": "example/wasm", "Version": "v2.0.0", "Dir": "/wasm"}}
+        with patch.object(PACKAGE.subprocess, "check_output", side_effect=[json.dumps(native), json.dumps(wasm)]) as command:
+            modules = PACKAGE.go_dependency_modules(ROOT, include_wasm=True)
+        self.assertEqual({module["Path"] for module, _ in modules}, {"example/native", "example/wasm"})
+        self.assertEqual(command.call_count, 2)
+        for call in command.call_args_list:
+            self.assertIn("-buildvcs=false", call.args[0])
+        wasm_env = command.call_args_list[1].kwargs["env"]
+        self.assertEqual((wasm_env["GOOS"], wasm_env["GOARCH"], wasm_env["CGO_ENABLED"]), ("js", "wasm", "0"))
 
     def test_unsafe_versions_are_rejected(self):
         for version in ("", "../escape", "a/b", "v", "a;command", "a\ncommand"):
