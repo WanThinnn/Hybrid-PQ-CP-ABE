@@ -22,6 +22,11 @@ class SignatureAlgorithm(IntEnum):
     ML_DSA_87 = 87
 
 
+class DocumentFormat(IntEnum):
+    """Implemented embedded-signature adapters; more formats can be added."""
+    PDF = 1
+
+
 class UserProfile:
     """Load a profile once; close it explicitly or use a with statement.
 
@@ -88,6 +93,49 @@ class UserProfile:
             self._require_open()
             return _outputs("user_profile_decrypt_and_verify", self._handle, *_buffer(server_public_key),
                             *_buffer(ciphertext))
+
+    def certificate(self, subject, *, not_before, not_after, is_ca=False):
+        from .signatures import verification_time
+        with self._lock:
+            self._require_open()
+            return _outputs("user_profile_certificate", self._handle, text(subject), verification_time(not_before),
+                            verification_time(not_after), int(bool(is_ca)))
+
+    def csr(self, subject):
+        with self._lock:
+            self._require_open()
+            return _outputs("user_profile_csr", self._handle, text(subject))
+
+    def sign_pdf(self, pdf, certificate, *, chain=()):
+        return self.sign_document(pdf, certificate, format=DocumentFormat.PDF, chain=chain)
+
+    def sign_document(self, document, certificate, *, format=DocumentFormat.PDF, chain=()):
+        from .signatures import certificate_chain
+        with self._lock, certificate_chain(chain) as certs:
+            self._require_open()
+            return _outputs("user_profile_sign_document", int(DocumentFormat(format)), self._handle,
+                            *_buffer(certificate), *certs, *_buffer(document))
+
+    def encrypt_and_sign_document(self, document, certificate, abe_public_key, policy, *, format=DocumentFormat.PDF, chain=(), scheme=0, aes_key_bits=256):
+        from .signatures import certificate_chain
+        from .models import Scheme
+        with self._lock, certificate_chain(chain) as certs:
+            self._require_open()
+            return _outputs("user_profile_encryptBuffer_and_sign_document_with_params", int(DocumentFormat(format)), self._handle, *_buffer(certificate), *certs,
+                            *_buffer(abe_public_key), int(Scheme(scheme)), aes_key_bits, *_buffer(document), text(policy))
+
+    def decrypt_pdf(self, ciphertext, expected_certificate, *, index=0, at=None, require_current_revision=True):
+        return self.decrypt_and_verify_document(ciphertext,expected_certificate,format=DocumentFormat.PDF,index=index,at=at,
+                                     require_current_revision=require_current_revision)
+
+    def decrypt_and_verify_document(self, ciphertext, expected_certificate, *, format=DocumentFormat.PDF,index=0,at=None,require_current_revision=True):
+        from .signatures import verification_time
+        if not isinstance(index, int) or index < 0:
+            raise ValueError("signature index must be nonnegative")
+        with self._lock:
+            self._require_open()
+            return _outputs("user_profile_decryptBuffer_and_verify_document", int(DocumentFormat(format)), self._handle, *_buffer(ciphertext), *_buffer(expected_certificate),
+                            index, verification_time(at), int(bool(require_current_revision)))
 
     def close(self):
         with self._lock:

@@ -63,4 +63,8 @@ typedef enum
     HCPABE_SIGNATURE_MLDSA87 = 87
 } HCPABESignatureAlgorithm;
 
+/* Embedded-signature adapters. Only PDF is implemented in this version.
+ * Future formats (e.g. DOCX/OOXML) get independent adapters and wire IDs. */
+typedef enum { HCPABE_DOCUMENT_PDF = 1 } HCPABEDocumentFormat;
+
 #endif

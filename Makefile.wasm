@@ -18,7 +18,10 @@ CXXFLAGS := -O2 -std=c++17 -fwasm-exceptions -MMD -MP
 SRCS := src/hybrid-pq-cp-abe.cpp $(wildcard src/core/*.cpp src/schemes/*.cpp src/crypto/*.cpp src/signatures/*.cpp) bindings/wasm/circl.cpp
 OBJS := $(patsubst %.cpp,$(BUILD_DIR)/obj/%.o,$(SRCS))
 DEPS := $(DEPS_DIR)/lib/cryptopp/libcryptopp.a $(DEPS_DIR)/lib/rabe/librabe_ffi.a $(DEPS_DIR)/lib/covercrypt/libcovercrypt_ffi.a $(DEPS_DIR)/lib/liboqs/liboqs.a
+PDF_LIB := $(DEPS_DIR)/lib/pqc-underskrift/libpqc_underskrift_ffi.a
+DEPS += $(PDF_LIB)
 HEADERS := $(wildcard include/hybrid_pq_cp_abe/*.h src/crypto/*.h src/signatures/*.h) src/core/abe-internal.h bindings/ffi/circl/include/circl_ffi.h
+HEADERS += bindings/ffi/pqc-underskrift/include/pqc_underskrift_ffi.h
 MODULE := $(BUILD_DIR)/hybrid-pq-cp-abe.mjs
 SDK_FILES := bindings/wasm/loader.mjs bindings/wasm/api.mjs bindings/wasm/pq_cp_abe.mjs bindings/wasm/loader.d.mts $(wildcard bindings/wasm/api/*.mjs bindings/wasm/abe/*.mjs bindings/wasm/primitives/*.mjs bindings/wasm/runtime/*.mjs bindings/wasm/models/*.mjs bindings/wasm/utils/*.mjs)
 STATIC := $(BUILD_DIR)/libhybrid-pq-cp-abe.a
@@ -34,9 +37,12 @@ all: static shared
 	@echo 'Published archive and JS/WASM runtime: $(LIB_DIR)'
 deps:
 	@bash scripts/build-wasm-deps.sh $(JOBS)
-# Stage the PDF Composite C ABI static archive for Emscripten (opt-in).
-# No JS/WASM API exports or core linker changes until the integration phase.
+# PDF/CMS is linked into the runtime; keep a separate source-aware cache check.
 pdf-deps:
+	@bash scripts/build-wasm-deps.sh $(JOBS) pdf
+.PHONY: FORCE_PDF
+FORCE_PDF:
+$(PDF_LIB): FORCE_PDF
 	@bash scripts/build-wasm-deps.sh $(JOBS) pdf
 $(READY):
 	@bash scripts/build-wasm-deps.sh $(JOBS)
@@ -50,7 +56,10 @@ $(BUILD_DIR)/obj/%.o: %.cpp Makefile.wasm $(HEADERS) include/hybrid_pq_cp_abe/ve
 	@mkdir -p $(dir $@)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -c $< -o $@
 
-$(DEPS): | $(READY)
+# The bridge stages its generated C header; do not race C++ against that stage.
+$(OBJS): | $(PDF_LIB)
+
+$(filter-out $(PDF_LIB),$(DEPS)): | $(READY)
 	@test -f $@
 
 static: $(STATIC)
@@ -80,6 +89,7 @@ test: all
 	node tests/wasm/modern-api.mjs
 	node tests/wasm/oop.mjs
 	node tests/wasm/cli.mjs
+	node tests/wasm/signatures.mjs
 
 clean:
 	rm -rf $(BUILD_DIR) $(LIB_DIR)
@@ -89,6 +99,6 @@ help:
 	@echo 'make -f Makefile.wasm -j8 [all|deps|pdf-deps|static|shared|executable|test|clean|clean-deps]'
 	@echo 'Run configure --wasm on Linux/WSL, macOS, or Windows MSYS2 to check the toolchain.'
 	@echo 'JOBS=8 controls dependency compiler jobs. Artifacts: $(BUILD_DIR). SDK: $(LIB_DIR).'
-	@echo 'pdf-deps stages libunderskrift.a separately; no PDF C ABI or WASM exports yet.'
+	@echo 'pdf-deps builds the PDF/CMS C ABI archive linked into the SDK runtime.'
 
 -include $(OBJS:.o=.d) $(BUILD_DIR)/obj/src/main.d

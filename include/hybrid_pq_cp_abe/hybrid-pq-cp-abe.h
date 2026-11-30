@@ -14,6 +14,7 @@
 #endif
 #include "cpabe-scheme.h"
 #include "api.h"
+#include "composite-signature.h"
 
 // ============================================================================
 // Constants
@@ -200,6 +201,75 @@ extern "C"
     LIB_API int hybrid_cpabe_covercrypt_ml_kem_parameter_set(void);
 
     // ========================================================================
+    // Embedded document signatures: explicit format adapter, PDF first.
+    // Buffer names and _with_params follow the established ABE API convention.
+    // Old encrypt-and-sign APIs retain payload signatures and V1/V2/V3 reading.
+    // New document outputs are authenticated; file outputs must not exist.
+    // Ciphertext-only server signatures attest to the package, not its contents.
+    // See document-signature.h for standalone embedding and profile conveniences.
+    // Certificate verification is explicit; revocation is not checked implicitly.
+    // ========================================================================
+    LIB_API int hybrid_cpabe_encryptBuffer_and_sign_document_with_params(HCPABEDocumentFormat format, const HCPABESignatureKey *user_key,
+        const unsigned char *certificate, size_t certificate_len,
+        const unsigned char *const *chain, const size_t *chain_lens, size_t chain_count,
+        const unsigned char *abe_pk, size_t abe_pk_len, CPABEScheme scheme, int aes_bits,
+        const unsigned char *document, size_t document_len, const char *policy,
+        unsigned char **ciphertext, size_t *ciphertext_len);
+
+    LIB_API int hybrid_cpabe_decryptBuffer_and_verify_document(HCPABEDocumentFormat format, const unsigned char *abe_user_key, size_t abe_user_key_len,
+        const unsigned char *ciphertext, size_t ciphertext_len,
+        const unsigned char *expected_certificate, size_t expected_certificate_len,
+        size_t signature_index, uint64_t verification_time, int require_current_revision,
+        unsigned char **document, size_t *document_len);
+
+    LIB_API int hybrid_cpabe_countersignBuffer_document_with_params(HCPABEDocumentFormat format, const HCPABESignatureKey *server_key,
+        const unsigned char *server_certificate, size_t server_certificate_len,
+        const unsigned char *const *chain, const size_t *chain_lens, size_t chain_count,
+        const unsigned char *abe_user_key, size_t abe_user_key_len,
+        const unsigned char *ciphertext, size_t ciphertext_len,
+        const unsigned char *user_certificate, size_t user_certificate_len, uint64_t verification_time,
+        const unsigned char *abe_pk, size_t abe_pk_len, CPABEScheme scheme, int aes_bits, const char *policy,
+        unsigned char **updated_ciphertext, size_t *updated_ciphertext_len);
+
+    LIB_API int hybrid_cpabe_updateBuffer_signature_document_from_detached(HCPABEDocumentFormat format, const HCPABESignatureKey *new_key,
+        const unsigned char *new_certificate, size_t new_certificate_len,
+        const unsigned char *document, size_t document_len, int old_algorithm,
+        const unsigned char *old_pk, size_t old_pk_len, const unsigned char *old_signature, size_t old_signature_len,
+        const unsigned char *old_context, size_t old_context_len,
+        unsigned char **signed_pdf, size_t *signed_pdf_len);
+
+    LIB_API int hybrid_cpabe_updateBuffer_signature_document_from_ciphertext(HCPABEDocumentFormat format, const HCPABESignatureKey *new_key,
+        const unsigned char *new_certificate, size_t new_certificate_len,
+        const unsigned char *abe_user_key, size_t abe_user_key_len,
+        const unsigned char *old_verify_key, size_t old_verify_key_len,
+        const unsigned char *ciphertext, size_t ciphertext_len,
+        unsigned char **signed_pdf, size_t *signed_pdf_len);
+
+    LIB_API int hybrid_cpabe_encrypt_and_sign_document_with_params(const char *public_key_file,
+        const HCPABESignatureKey *signing_key, const char *certificate_file,
+        const char *document_file, const char *policy, const char *ciphertext_file,
+        HCPABEDocumentFormat format, CPABEScheme scheme, int aes_bits);
+
+    LIB_API int hybrid_cpabe_decrypt_and_verify_document(const char *private_key_file,
+        const char *expected_certificate_file, const char *ciphertext_file, const char *document_file,
+        HCPABEDocumentFormat format, size_t signature_index, uint64_t verification_time, int require_current_revision);
+
+    LIB_API int hybrid_cpabe_update_signature_document_from_ciphertext(const HCPABESignatureKey *new_signing_key,
+        const char *new_certificate_file, const char *abe_private_key_file, const char *old_verify_key_file,
+        const char *ciphertext_file, const char *document_file, HCPABEDocumentFormat format);
+
+    LIB_API int hybrid_cpabe_signBuffer_ciphertext(const HCPABESignatureKey *server_key,
+        const unsigned char *ciphertext, size_t ciphertext_len,
+        const unsigned char *metadata, size_t metadata_len,
+        unsigned char **signed_envelope, size_t *signed_envelope_len);
+
+    LIB_API int hybrid_cpabe_verifyBuffer_ciphertext(int server_algorithm,
+        const unsigned char *server_pk, size_t server_pk_len,
+        const unsigned char *envelope, size_t envelope_len,
+        const unsigned char *expected_metadata, size_t expected_metadata_len,
+        unsigned char **ciphertext, size_t *ciphertext_len);
+
+    // ========================================================================
     // CoverCrypt JSON Configuration and Authority Growth
     // ========================================================================
     // Explicit configuration APIs never read or modify process environment.
@@ -238,6 +308,8 @@ extern "C"
 #include "crypto-params.h"
 #include "ml-dsa.h"
 #include "user-profile.h"
+#include "pdf-signature.h"
+#include "document-signature.h"
 #include "ml-kem.h"
 #include "aes-gcm.h"
 #include "composite-signature.h"

@@ -13,6 +13,9 @@ pub enum CompositeAlgorithm {
     MlDsa65Ed25519,
     MlDsa87Ed448,
     MlDsa87EcdsaP384,
+    MlDsa44,
+    MlDsa65,
+    MlDsa87,
 }
 impl CompositeAlgorithm {
     /// The same OID identifies the signature and the public-key algorithm.
@@ -22,6 +25,9 @@ impl CompositeAlgorithm {
             Self::MlDsa65Ed25519 => ObjectIdentifier::new_unwrap("1.3.6.1.5.5.7.6.48"),
             Self::MlDsa87Ed448 => ObjectIdentifier::new_unwrap("1.3.6.1.5.5.7.6.51"),
             Self::MlDsa87EcdsaP384 => ObjectIdentifier::new_unwrap("1.3.6.1.5.5.7.6.49"),
+            Self::MlDsa44 => ObjectIdentifier::new_unwrap("2.16.840.1.101.3.4.3.17"),
+            Self::MlDsa65 => ObjectIdentifier::new_unwrap("2.16.840.1.101.3.4.3.18"),
+            Self::MlDsa87 => ObjectIdentifier::new_unwrap("2.16.840.1.101.3.4.3.19"),
         }
     }
     pub const fn digest_oid(self) -> ObjectIdentifier {
@@ -37,20 +43,21 @@ impl CompositeAlgorithm {
             Self::MlDsa65Ed25519 => "COMPSIG-MLDSA65-Ed25519-SHA512",
             Self::MlDsa87Ed448 => "COMPSIG-MLDSA87-Ed448-SHAKE256",
             Self::MlDsa87EcdsaP384 => "COMPSIG-MLDSA87-ECDSA-P384-SHA512",
+            Self::MlDsa44 | Self::MlDsa65 | Self::MlDsa87 => "",
         }
     }
     pub const fn mldsa_signature_len(self) -> usize {
         match self {
-            Self::MlDsa44Ed25519 => 2420,
-            Self::MlDsa65Ed25519 => 3309,
-            Self::MlDsa87Ed448 | Self::MlDsa87EcdsaP384 => 4627,
+            Self::MlDsa44Ed25519 | Self::MlDsa44 => 2420,
+            Self::MlDsa65Ed25519 | Self::MlDsa65 => 3309,
+            Self::MlDsa87Ed448 | Self::MlDsa87EcdsaP384 | Self::MlDsa87 => 4627,
         }
     }
     pub const fn mldsa_public_key_len(self) -> usize {
         match self {
-            Self::MlDsa44Ed25519 => 1312,
-            Self::MlDsa65Ed25519 => 1952,
-            Self::MlDsa87Ed448 | Self::MlDsa87EcdsaP384 => 2592,
+            Self::MlDsa44Ed25519 | Self::MlDsa44 => 1312,
+            Self::MlDsa65Ed25519 | Self::MlDsa65 => 1952,
+            Self::MlDsa87Ed448 | Self::MlDsa87EcdsaP384 | Self::MlDsa87 => 2592,
         }
     }
     /// SHA-512 or SHAKE256 with exactly 64 output bytes, as prescribed by RFC 10082.
@@ -76,6 +83,13 @@ impl CompositeAlgorithm {
     pub fn digest(self, data: &[u8]) -> Vec<u8> {
         self.digest_parts(&[data])
     }
+    pub fn is_pure(self) -> bool {
+        matches!(self, Self::MlDsa44 | Self::MlDsa65 | Self::MlDsa87)
+    }
+    /// RFC 9882 pure ML-DSA signs DER SignedAttrs; RFC 10082 composites prehash.
+    pub fn signing_input(self, attrs_der: &[u8]) -> Vec<u8> {
+        if self.is_pure() { attrs_der.to_vec() } else { self.digest(attrs_der) }
+    }
     /// Structural check only. The C++ SDK must perform both component verifications.
     pub fn validate_signature(self, signature: &[u8]) -> Result<(), PdfSignError> {
         let prefix_len = self.mldsa_signature_len();
@@ -86,6 +100,7 @@ impl CompositeAlgorithm {
         }
         let trad = &signature[prefix_len..];
         let correct = match self {
+            Self::MlDsa44 | Self::MlDsa65 | Self::MlDsa87 => trad.is_empty(),
             Self::MlDsa44Ed25519 | Self::MlDsa65Ed25519 => trad.len() == 64,
             Self::MlDsa87Ed448 => trad.len() == 114,
             Self::MlDsa87EcdsaP384 => {
@@ -118,14 +133,10 @@ impl CompositeAlgorithm {
             + match self {
                 Self::MlDsa44Ed25519 | Self::MlDsa65Ed25519 => 32,
                 Self::MlDsa87Ed448 => 57,
-                Self::MlDsa87EcdsaP384 => 1,
+                Self::MlDsa87EcdsaP384 => 97,
+                Self::MlDsa44 | Self::MlDsa65 | Self::MlDsa87 => 0,
             };
-        if raw.len() < minimum
-            || (matches!(
-                self,
-                Self::MlDsa44Ed25519 | Self::MlDsa65Ed25519 | Self::MlDsa87Ed448
-            ) && raw.len() != minimum)
-        {
+        if raw.len() != minimum {
             return Err(PdfSignError::Configuration(
                 "invalid Composite SPKI public-key length".into(),
             ));
@@ -154,6 +165,9 @@ impl CompositeAlgorithm {
             Self::MlDsa65Ed25519,
             Self::MlDsa87Ed448,
             Self::MlDsa87EcdsaP384,
+            Self::MlDsa44,
+            Self::MlDsa65,
+            Self::MlDsa87,
         ]
         .into_iter()
         .find(|algorithm| algorithm.oid() == oid)
@@ -189,6 +203,15 @@ pub fn extract_composite_verification_inputs(
                 "invalid PDF signature ByteRange".into(),
             ));
         }
+        let gap = &pdf[end1.unwrap()..offset2];
+        if gap.len() < 2 || gap[0] != b'<' || gap[gap.len()-1] != b'>' {
+            return Err(PdfSignError::Configuration("ByteRange gap must contain only Contents".into()));
+        }
+        let hex_bytes: Vec<u8> = gap[1..gap.len()-1].iter().copied().filter(|b| !b.is_ascii_whitespace()).collect();
+        let decoded = hex::decode(hex_bytes).map_err(|_| PdfSignError::Configuration("invalid Contents hex".into()))?;
+        if !decoded.starts_with(&sig.contents) || !decoded[sig.contents.len()..].iter().all(|&b| b == 0) {
+            return Err(PdfSignError::Configuration("ByteRange gap differs from signature Contents".into()));
+        }
         let ci = ContentInfo::from_der(&sig.contents)
             .map_err(|e| PdfSignError::Configuration(format!("invalid CMS ContentInfo: {e}")))?;
         if ci.content_type != const_oid::db::rfc5911::ID_SIGNED_DATA {
@@ -211,7 +234,7 @@ pub fn extract_composite_verification_inputs(
         }
         let algorithm = match CompositeAlgorithm::from_oid(signer.signature_algorithm.oid) {
             Some(algorithm) => algorithm,
-            None => continue, // Ordinary signatures are outside this external Composite verifier.
+            None => return Err(PdfSignError::Configuration("unsupported PDF signature algorithm".into())),
         };
         if signer.signature_algorithm.parameters.is_some()
             || signer.digest_alg.oid != algorithm.digest_oid()
@@ -256,6 +279,19 @@ pub fn extract_composite_verification_inputs(
             .signed_attrs
             .as_ref()
             .ok_or_else(|| PdfSignError::Configuration("CMS signedAttrs required".into()))?;
+        if sd.encap_content_info.econtent_type != const_oid::db::rfc5911::ID_DATA
+            || sd.encap_content_info.econtent.is_some()
+            || !sd.digest_algorithms.iter().any(|a| a == &signer.digest_alg)
+            || signed_attrs.iter().filter(|a| a.oid == const_oid::db::rfc5911::ID_MESSAGE_DIGEST).count() != 1
+            || signed_attrs.iter().filter(|a| a.oid == const_oid::db::rfc5911::ID_CONTENT_TYPE).count() != 1 {
+            return Err(PdfSignError::Configuration("invalid CMS detached content/attributes".into()));
+        }
+        let ct = signed_attrs.iter().find(|a| a.oid == const_oid::db::rfc5911::ID_CONTENT_TYPE).unwrap();
+        if ct.values.len() != 1 || const_oid::ObjectIdentifier::from_der(&ct.values.iter().next().unwrap().to_der()
+            .map_err(|e| PdfSignError::Configuration(e.to_string()))?)
+            .map_err(|e| PdfSignError::Configuration(e.to_string()))? != const_oid::db::rfc5911::ID_DATA {
+            return Err(PdfSignError::Configuration("invalid CMS content-type".into()));
+        }
         let pdf_digest =
             algorithm.digest_parts(&[&pdf[offset1..end1.unwrap()], &pdf[offset2..end2.unwrap()]]);
         let md_attr = signed_attrs
@@ -286,7 +322,7 @@ pub fn extract_composite_verification_inputs(
         })?;
         results.push(CompositeVerificationInput {
             algorithm,
-            attrs_hash: algorithm.digest(&attrs_der),
+            attrs_hash: algorithm.signing_input(&attrs_der),
             signature,
             certificate_der,
             covers_current_document: end2.unwrap() == pdf.len(),

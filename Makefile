@@ -84,6 +84,10 @@ SRCS = $(SCHEMES_DIR)/ac17.cpp \
        $(CRYPTO_DIR)/ml-dsa.cpp \
        $(SIGNATURES_DIR)/composite-sign.cpp \
        $(SIGNATURES_DIR)/user-profile.cpp \
+       $(SIGNATURES_DIR)/pdf-signature.cpp \
+       $(SIGNATURES_DIR)/signature-workflow.cpp \
+       $(SIGNATURES_DIR)/document-adapter.cpp \
+       $(SIGNATURES_DIR)/document-files.cpp \
        $(CRYPTO_DIR)/ml-kem.cpp \
        $(CRYPTO_DIR)/aes-gcm.cpp
 
@@ -145,7 +149,8 @@ ifeq ($(COMPILER),msvc)
     PARAMS_TEST = $(BUILD_DIR)/params-test.exe
     BENCHMARK_BRIDGE = $(BENCHMARK_BRIDGE_DIR)/native_primitive_bridge.dll
 
-    WIN_STATIC_DEPS = $(DEPS_LIB_DIR)/cryptopp/libcryptopp.lib $(DEPS_LIB_DIR)/liboqs/liboqs.lib $(DEPS_LIB_DIR)/rabe/librabe_ffi.lib $(COVERCRYPT_LIB)
+    PDF_LIB = $(DEPS_LIB_DIR)/pqc-underskrift/libpqc_underskrift_ffi.lib
+    WIN_STATIC_DEPS = $(DEPS_LIB_DIR)/cryptopp/libcryptopp.lib $(DEPS_LIB_DIR)/liboqs/liboqs.lib $(DEPS_LIB_DIR)/rabe/librabe_ffi.lib $(COVERCRYPT_LIB) $(PDF_LIB)
     CIRCL_IMPORT_LIB = $(DEPS_LIB_DIR)/circl/libcircl_ffi.lib
     CIRCL_DLL = $(DEPS_LIB_DIR)/circl/libcircl_ffi.dll
     CIRCL_COMPAT_IMPORT_LIB = $(DEPS_LIB_DIR)/circl/libcpabe_tkn20.lib
@@ -208,7 +213,8 @@ else
     RABE_LIB = $(DEPS_LIB_DIR)/rabe/librabe_ffi.a
     CIRCL_LIB = $(DEPS_LIB_DIR)/circl/libcircl_ffi.a
     OQS_LIB = $(DEPS_LIB_DIR)/liboqs/liboqs.a
-    STATIC_LIBS_GCC = $(CRYPTOPP_LIB) $(RABE_LIB) $(CIRCL_LIB) $(OQS_LIB) $(COVERCRYPT_LIB)
+    PDF_LIB = $(DEPS_LIB_DIR)/pqc-underskrift/libpqc_underskrift_ffi.a
+    STATIC_LIBS_GCC = $(CRYPTOPP_LIB) $(RABE_LIB) $(CIRCL_LIB) $(OQS_LIB) $(COVERCRYPT_LIB) $(PDF_LIB)
 endif
 
 .DEFAULT_GOAL := all
@@ -491,6 +497,7 @@ else
 	  "addlib $(CIRCL_LIB)" \
 	  "addlib $(RABE_LIB)" \
 	  "addlib $(COVERCRYPT_LIB)" \
+	  "addlib $(PDF_LIB)" \
 	  "addlib $(OQS_LIB)" \
 	  "addlib $(CRYPTOPP_LIB)" \
 	  "save" "end" > $(BUILD_DIR)/merge.mri

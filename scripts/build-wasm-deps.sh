@@ -50,7 +50,7 @@ rustup component list --installed --toolchain "$rust_toolchain" | grep -q '^rust
 WORK="$DEPS/.work"
 mkdir -p "$WORK" "$DEPS/include" "$DEPS/lib"
 if [[ "$MODE" == pdf ]]; then
-  # Build the C ABI bridge separately; not yet linked/exported in the JS/WASM SDK.
+  # Build/stage the C ABI bridge; Makefile.wasm links it into the JS/WASM SDK.
   # wasm-source-digest.py accepts directories only. Hash individual Cargo
   # manifests/lockfiles and the C ABI header separately below.
   pdf_digest="$(python3 scripts/wasm-source-digest.py "$WORK/pqc-underskrift-digests.json" \
@@ -86,7 +86,7 @@ if [[ "$MODE" == pdf ]]; then
   mkdir -p "$DEPS/include/pqc-underskrift"
   cp bindings/ffi/pqc-underskrift/include/pqc_underskrift_ffi.h "$DEPS/include/pqc-underskrift/"
   printf '%s\n' "$pdf_fingerprint" > "$pdf_ready"
-  echo "WASM pqc-underskrift staged: $pdf_lib (not linked into SDK)"
+  echo "WASM pqc-underskrift staged: $pdf_lib"
   exit 0
 fi
 

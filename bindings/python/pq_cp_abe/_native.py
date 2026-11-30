@@ -18,10 +18,16 @@ if _SYSTEM not in _LIBRARY_NAMES:
 
 _lib_name = _LIBRARY_NAMES[_SYSTEM]
 _candidates = [_PACKAGE_DIR / "_libs" / _lib_name]
+if os.environ.get("HCPABE_NATIVE_LIBRARY"):
+    # Explicit development override: never silently fall back to another binary.
+    _override = Path(os.environ["HCPABE_NATIVE_LIBRARY"]).expanduser().resolve()
+    if not _override.is_file():
+        raise OSError(f"HCPABE_NATIVE_LIBRARY does not exist: {_override}")
+    _candidates = [_override]
 
 # Keep source-tree development working until platform wheels are produced.
 _repo_root = _PACKAGE_DIR.parents[2]
-if (_repo_root / "Makefile").is_file() and (_repo_root / "bindings" / "python").is_dir():
+if not os.environ.get("HCPABE_NATIVE_LIBRARY") and (_repo_root / "Makefile").is_file() and (_repo_root / "bindings" / "python").is_dir():
     _candidates.append(_repo_root / "lib" / _lib_name)
 
 _lib_path = next((path for path in _candidates if path.is_file()), None)
@@ -207,7 +213,49 @@ def get_function(name):
         raise NotImplementedError(f"Native library does not support {name}; rebuild or install a matching release")
     return function
 
+_workflow_shapes = {
+    "profile_encrypt": [ctypes.c_void_p, c_ubyte_p, c_size_t, ctypes.c_void_p, ctypes.c_void_p, c_size_t,
+        c_ubyte_p, c_size_t, ctypes.c_int, ctypes.c_int, c_ubyte_p, c_size_t, c_char_p, _out_buf, _out_len],
+    "profile_decrypt": [ctypes.c_void_p, c_ubyte_p, c_size_t, c_ubyte_p, c_size_t,
+        c_size_t, ctypes.c_uint64, ctypes.c_int, _out_buf, _out_len],
+    "encrypt": [ctypes.c_void_p, c_ubyte_p, c_size_t, ctypes.c_void_p, ctypes.c_void_p, c_size_t,
+        c_ubyte_p, c_size_t, ctypes.c_int, ctypes.c_int, c_ubyte_p, c_size_t, c_char_p, _out_buf, _out_len],
+    "decrypt": [c_ubyte_p, c_size_t, c_ubyte_p, c_size_t, c_ubyte_p, c_size_t,
+        c_size_t, ctypes.c_uint64, ctypes.c_int, _out_buf, _out_len],
+    "countersign": [ctypes.c_void_p, c_ubyte_p, c_size_t, ctypes.c_void_p, ctypes.c_void_p, c_size_t,
+        c_ubyte_p, c_size_t, c_ubyte_p, c_size_t, c_ubyte_p, c_size_t, ctypes.c_uint64,
+        c_ubyte_p, c_size_t, ctypes.c_int, ctypes.c_int, c_char_p, _out_buf, _out_len],
+    "detached": [ctypes.c_void_p, c_ubyte_p, c_size_t, c_ubyte_p, c_size_t, ctypes.c_int,
+        c_ubyte_p, c_size_t, c_ubyte_p, c_size_t, c_ubyte_p, c_size_t, _out_buf, _out_len],
+    "legacy": [ctypes.c_void_p, c_ubyte_p, c_size_t, c_ubyte_p, c_size_t,
+        c_ubyte_p, c_size_t, c_ubyte_p, c_size_t, _out_buf, _out_len],
+}
+
 _parameterized_exports = {
+    "digital_signature_export_key": [ctypes.c_void_p, _out_buf, _out_len],
+    "digital_signature_import_key": [c_ubyte_p, c_size_t, POINTER(ctypes.c_void_p)],
+    "digital_signature_key_public": [ctypes.c_void_p, POINTER(ctypes.c_int), _out_buf, _out_len],
+    "digital_signature_generate_keypair": [ctypes.c_int, _out_buf, _out_len, POINTER(ctypes.c_void_p)],
+    "digital_signature_sign": [ctypes.c_void_p, c_ubyte_p, c_size_t, c_ubyte_p, c_size_t, _out_buf, _out_len],
+    "digital_signature_verify": [ctypes.c_int, c_ubyte_p, c_size_t, c_ubyte_p, c_size_t, c_ubyte_p, c_size_t, c_ubyte_p, c_size_t],
+    "digital_signature_import_ml_dsa": [ctypes.c_int, c_ubyte_p, c_size_t, c_ubyte_p, c_size_t, POINTER(ctypes.c_void_p)],
+    "signature_csr_create": [ctypes.c_void_p, c_char_p, _out_buf, _out_len],
+    "signature_csr_verify": [c_ubyte_p,c_size_t,ctypes.c_int,c_ubyte_p,c_size_t],
+    "user_profile_csr": [ctypes.c_void_p, c_char_p, _out_buf, _out_len],
+    "user_profile_certificate": [ctypes.c_void_p, c_char_p, ctypes.c_uint64, ctypes.c_uint64, ctypes.c_int, _out_buf, _out_len],
+    "signature_certificate_issue": [ctypes.c_void_p, ctypes.c_int, c_ubyte_p, c_size_t, c_char_p,
+        ctypes.c_uint64, ctypes.c_uint64, ctypes.c_int, c_ubyte_p, c_size_t, _out_buf, _out_len],
+    "signature_certificate_verify_chain": [c_ubyte_p, c_size_t, ctypes.c_void_p, ctypes.c_void_p, c_size_t,
+        c_ubyte_p, c_size_t, ctypes.c_uint64],
+    "pdf_signature_sign": [ctypes.c_void_p, c_ubyte_p, c_size_t, ctypes.c_void_p, ctypes.c_void_p, c_size_t,
+        c_ubyte_p, c_size_t, _out_buf, _out_len],
+    "user_profile_sign_pdf": [ctypes.c_void_p, c_ubyte_p, c_size_t, ctypes.c_void_p, ctypes.c_void_p, c_size_t,
+        c_ubyte_p, c_size_t, _out_buf, _out_len],
+    "pdf_signature_verify": [c_ubyte_p, c_size_t, c_size_t, c_ubyte_p, c_size_t, ctypes.c_uint64,
+        ctypes.c_int, POINTER(ctypes.c_int)],
+    "pdf_signature_certificate": [c_ubyte_p, c_size_t, c_size_t, _out_buf, _out_len],
+    "hybrid_cpabe_signBuffer_ciphertext": [ctypes.c_void_p, c_ubyte_p, c_size_t, c_ubyte_p, c_size_t, _out_buf, _out_len],
+    "hybrid_cpabe_verifyBuffer_ciphertext": [ctypes.c_int, c_ubyte_p, c_size_t, c_ubyte_p, c_size_t, c_ubyte_p, c_size_t, _out_buf, _out_len],
     "user_profile_create": [c_char_p, c_ubyte_p, c_size_t, ctypes.c_int],
     "user_profile_load": [c_char_p, POINTER(ctypes.c_void_p)],
     "user_profile_public_key": [ctypes.c_void_p, POINTER(ctypes.c_int), _out_buf, _out_len],
@@ -238,6 +286,21 @@ _parameterized_exports = {
     "ml_kem_encapsulate": [ctypes.c_int, c_ubyte_p, c_size_t, _out_buf, _out_len, _out_buf, _out_len],
     "ml_kem_decapsulate": [ctypes.c_int, c_ubyte_p, c_size_t, c_ubyte_p, c_size_t, _out_buf, _out_len],
 }
+for _document_name, _pdf_name in {
+    "document_signature_sign": "pdf_signature_sign", "user_profile_sign_document": "user_profile_sign_pdf",
+    "document_signature_verify": "pdf_signature_verify", "document_signature_certificate": "pdf_signature_certificate",
+    "hybrid_cpabe_encryptBuffer_and_sign_document_with_params": "encrypt", "hybrid_cpabe_decryptBuffer_and_verify_document": "decrypt",
+    "user_profile_encryptBuffer_and_sign_document_with_params": "profile_encrypt", "user_profile_decryptBuffer_and_verify_document": "profile_decrypt",
+    "hybrid_cpabe_countersignBuffer_document_with_params": "countersign", "hybrid_cpabe_updateBuffer_signature_document_from_detached": "detached",
+    "hybrid_cpabe_updateBuffer_signature_document_from_ciphertext": "legacy",
+}.items():
+    _shape = _workflow_shapes[_pdf_name] if _pdf_name in _workflow_shapes else _parameterized_exports[_pdf_name]
+    _parameterized_exports[_document_name] = [ctypes.c_int, *_shape]
+_parameterized_exports.update({
+    "hybrid_cpabe_encrypt_and_sign_document_with_params": [c_char_p,ctypes.c_void_p,c_char_p,c_char_p,c_char_p,c_char_p,ctypes.c_int,ctypes.c_int,ctypes.c_int],
+    "hybrid_cpabe_decrypt_and_verify_document": [c_char_p,c_char_p,c_char_p,c_char_p,ctypes.c_int,c_size_t,ctypes.c_uint64,ctypes.c_int],
+    "hybrid_cpabe_update_signature_document_from_ciphertext": [ctypes.c_void_p,c_char_p,c_char_p,c_char_p,c_char_p,c_char_p,ctypes.c_int],
+})
 for _name, _arguments in _parameterized_exports.items():
     if hasattr(abe_lib, _name):
         _declare(_name, _arguments)
@@ -245,3 +308,6 @@ for _name, _arguments in _parameterized_exports.items():
 if hasattr(abe_lib, "user_profile_free"):
     abe_lib.user_profile_free.argtypes = [ctypes.c_void_p]
     abe_lib.user_profile_free.restype = None
+if hasattr(abe_lib, "digital_signature_key_free"):
+    abe_lib.digital_signature_key_free.argtypes = [ctypes.c_void_p]
+    abe_lib.digital_signature_key_free.restype = None

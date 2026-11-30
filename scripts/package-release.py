@@ -27,7 +27,7 @@ TARGETS = (("linux", "x86_64"), ("windows", "x86_64"),
 VAULT_TARGETS = (("linux", "x86_64"),)
 WASM_FILES = ("loader.mjs", "api.mjs", "loader.d.mts", "hybrid-pq-cp-abe.mjs", "hybrid-pq-cp-abe.wasm",
               "circl_ffi.wasm", "tkn20.wasm", "wasm_exec.js", f"{LIBRARY}.a",
-              "api/legacy.mjs", "api/functional.mjs", "runtime/native.mjs", "runtime/buffers.mjs",
+              "api/legacy.mjs", "api/functional.mjs", "api/signatures.mjs", "runtime/native.mjs", "runtime/buffers.mjs",
               "models/enums.mjs", "utils/errors.mjs", "utils/validation.mjs", "utils/encoding.mjs",
               "pq_cp_abe.mjs", "abe/index.mjs", "abe/base.mjs", "abe/ac17.mjs", "abe/tkn20.mjs", "abe/covercrypt.mjs",
               "primitives/index.mjs", "primitives/aes_gcm.mjs", "primitives/ml_dsa.mjs", "primitives/ml_kem.mjs",
@@ -206,6 +206,8 @@ def collect_notices(root, package, include_vault=False):
 def copy_project_files(root, package, names):
     for name in names:
         source = root / name
+        if name == "VERSION":
+            source = root / os.environ.get("VERSION_FILE", "VERSION")
         if name == "NOTICE" and not source.is_file():
             source = root / "NOTICE.md"
         shutil.copy2(require_file(source), package / name)
@@ -323,6 +325,8 @@ def verify_wasm_runtime(root, archive, version):
                        cwd=package, check=True)
         subprocess.run(["node", str(root / "tests/wasm/oop.mjs"), str(loader)],
                        cwd=package, check=True)
+        subprocess.run(["node", str(root / "tests/wasm/signatures.mjs"), str(loader)],
+                       cwd=package, check=True)
 
 
 def verify_vault_runtime(root, archive):
@@ -431,7 +435,7 @@ def main():
     if args.wasm:
         if args.platform or args.arch:
             parser.error("--wasm does not take --platform or --arch")
-        library_version = version_string((root / "VERSION").read_text(encoding="utf-8").strip())
+        library_version = version_string((root / os.environ.get("VERSION_FILE", "VERSION")).read_text(encoding="utf-8").strip())
         if os.environ.get("GITHUB_REF_TYPE") == "tag" and version != library_version:
             raise ValueError(f"Release version {version} does not match VERSION ({library_version})")
         output = root / "build/release"

@@ -22,6 +22,16 @@ struct HCPABEUserProfile
     signature_keys::Key signing{nullptr, digital_signature_key_free};
 };
 
+namespace signature_keys {
+    const CryptoPP::SecByteBlock &profile_abe(const HCPABEUserProfile *profile) {
+        if (!profile) throw std::invalid_argument("NULL profile");
+        return profile->abe;
+    }
+    const HCPABESignatureKey *profile_key(const HCPABEUserProfile *profile) {
+        return profile ? profile->signing.get() : nullptr;
+    }
+}
+
 namespace
 {
     namespace fs = std::filesystem;

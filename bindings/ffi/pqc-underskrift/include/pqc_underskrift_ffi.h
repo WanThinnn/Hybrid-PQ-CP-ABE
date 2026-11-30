@@ -43,6 +43,25 @@ extern "C"
         pqpdf_buffer certificate_der;
     } pqpdf_verification;
 
+    typedef struct {
+        int32_t algorithm, signature_algorithm, is_ca, path_limit;
+        uint64_t not_before, not_after;
+        pqpdf_buffer public_key, tbs, signature, subject, issuer;
+    } pqcert_information;
+    int32_t pqcert_prepare(const uint8_t *pk, size_t pk_len, int32_t algorithm,
+        const uint8_t *subject, size_t subject_len, const uint8_t *serial, size_t serial_len,
+        uint64_t not_before, uint64_t not_after, int32_t is_ca,
+        const uint8_t *issuer, size_t issuer_len, int32_t issuer_algorithm, pqpdf_buffer *tbs);
+    int32_t pqcert_finalize(const uint8_t *tbs, size_t tbs_len,
+        const uint8_t *signature, size_t signature_len, pqpdf_buffer *certificate);
+    int32_t pqcert_inspect(const uint8_t *der, size_t len, pqcert_information *information);
+    void pqcert_information_free(pqcert_information *information);
+    int32_t pqcsr_prepare(const uint8_t *pk, size_t pk_len, int32_t algorithm,
+        const uint8_t *subject, size_t subject_len, pqpdf_buffer *info);
+    int32_t pqcsr_finalize(const uint8_t *info, size_t info_len, int32_t algorithm,
+        const uint8_t *signature, size_t signature_len, pqpdf_buffer *csr);
+    int32_t pqcsr_inspect(const uint8_t *der, size_t len, pqcert_information *information);
+
     /*
      * C ABI for the keyless PDF/CMS engine. No private key ever enters this bridge.
      *

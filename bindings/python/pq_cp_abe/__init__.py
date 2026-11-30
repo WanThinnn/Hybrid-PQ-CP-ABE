@@ -128,5 +128,9 @@ from .primitives import AesGcm, MlDsa, MlKem
 
 __all__ += ["BaseCPABE", "AC17CPABE", "TKN20CPABE", "CoverCryptABE", "PqCpAbe", "AesGcm", "MlDsa", "MlKem"]
 
-from .user_profile import UserProfile, SignatureAlgorithm
-__all__ += ["UserProfile", "SignatureAlgorithm"]
+from .user_profile import UserProfile, SignatureAlgorithm, DocumentFormat
+__all__ += ["UserProfile", "SignatureAlgorithm", "DocumentFormat"]
+from .signatures import SignatureKey, verify_signature, verify_pdf, pdf_certificate, verify_certificate_chain, verify_ciphertext, decrypt_pdf, verify_csr
+__all__ += ["SignatureKey", "verify_signature", "verify_pdf", "pdf_certificate", "verify_certificate_chain", "verify_ciphertext", "decrypt_pdf", "verify_csr"]
+from .signatures import verify_document, document_certificate, decrypt_and_verify_document, decrypt_and_verify_document_file
+__all__ += ["verify_document", "document_certificate", "decrypt_and_verify_document", "decrypt_and_verify_document_file"]

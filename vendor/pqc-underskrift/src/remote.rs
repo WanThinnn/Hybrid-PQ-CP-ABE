@@ -186,6 +186,9 @@ pub struct PreparedSignature {
     /// **Send this to the remote signer.**
     pub attrs_hash: Vec<u8>,
 
+    /// DER SignedAttrs for pure ML-DSA; Composite prehash otherwise.
+    pub signing_input: Vec<u8>,
+
     // Internal state — opaque to callers
     pub(crate) output: Vec<u8>,
     pub(crate) byte_range: ByteRange,
@@ -274,6 +277,16 @@ fn prepare_signature_impl(
 
     // Step 1: Parse the PDF
     let mut doc = Document::load_mem(pdf_data).map_err(CoreError::Lopdf)?;
+    if composite_algorithm.is_some() {
+        // Approval signatures are supported. Do not silently bypass certification
+        // or field-lock policies whose semantic validation is not implemented.
+        let catalog = doc.catalog().map_err(CoreError::Lopdf)?;
+        if catalog.has(b"Perms") || doc.objects.values().any(|obj| {
+            obj.as_dict().map(|d| d.has(b"TransformMethod") || d.has(b"Lock")).unwrap_or(false)
+        }) {
+            return Err(PdfSignError::Configuration("certification/field-lock policy requires an external policy validator".into()));
+        }
+    }
 
     // Step 2: Extract metadata
     let meta = parser::extract_metadata(&doc)?;
@@ -313,8 +326,15 @@ fn prepare_signature_impl(
     let sig_dict_id = doc.add_object(Object::Dictionary(sig_dict));
 
     // Step 5: Build the signature field
+    let existing = parser::extract_signatures(&doc)?;
+    let mut field_name = options.field_name.clone();
+    let mut suffix = 1;
+    while existing.iter().any(|s| s.field_name == field_name) {
+        field_name = format!("{}_{suffix}", options.field_name);
+        suffix += 1;
+    }
     let field_opts = SignatureFieldOptions {
-        name: options.field_name.clone(),
+        name: field_name,
         page: options.page,
         rect: [0.0, 0.0, 0.0, 0.0], // invisible signature
     };
@@ -398,9 +418,16 @@ fn prepare_signature_impl(
     let cms_pre_sign = cms_builder.pre_sign(&data_hash)?;
 
     let attrs_hash = cms_pre_sign.attrs_hash.clone();
+    let attrs_der = der::Encode::to_der(&cms_pre_sign.signed_attrs)
+        .map_err(|e| PdfSignError::Configuration(format!("signedAttrs DER: {e}")))?;
+    let signing_input = match composite_algorithm {
+        Some(algorithm) => algorithm.signing_input(&attrs_der),
+        None => attrs_hash.clone(),
+    };
 
     Ok(PreparedSignature {
         attrs_hash,
+        signing_input,
         output,
         byte_range,
         cms_pre_sign,

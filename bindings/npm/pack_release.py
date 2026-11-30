@@ -21,6 +21,7 @@ RUNTIME = {
     "lib/wasm/hybrid-pq-cp-abe.wasm", "lib/wasm/circl_ffi.wasm", "lib/wasm/tkn20.wasm",
     "lib/wasm/wasm_exec.js",
     "lib/wasm/api/legacy.mjs", "lib/wasm/api/functional.mjs",
+    "lib/wasm/api/signatures.mjs",
     "lib/wasm/runtime/native.mjs", "lib/wasm/runtime/buffers.mjs",
     "lib/wasm/models/enums.mjs", "lib/wasm/utils/errors.mjs", "lib/wasm/utils/validation.mjs",
     "lib/wasm/utils/encoding.mjs", "lib/wasm/pq_cp_abe.mjs", "lib/wasm/abe/index.mjs", "lib/wasm/abe/base.mjs",
@@ -93,7 +94,7 @@ def main():
     parser.add_argument("--archive", type=Path, help="WASM release ZIP (default: build/release/<versioned ZIP>)")
     parser.add_argument("--checksums", type=Path, help="Verify the ZIP against this SHA256SUMS.txt")
     args = parser.parse_args()
-    version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+    version = (ROOT / os.environ.get("VERSION_FILE", "VERSION")).read_text(encoding="utf-8").strip()
     if not re.fullmatch(r"\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?", version):
         parser.error(f"VERSION must be an npm version without a leading v: {version!r}")
     archive_name = f"libhybrid-pq-cp-abe_wasm_v{version}.zip"
@@ -141,6 +142,8 @@ def main():
             encoding="utf-8",
         )
         subprocess.run(["node", str(entry), version], cwd=consumer, check=True)
+        subprocess.run(["node", str(ROOT / "tests/wasm/signatures.mjs"),
+                        str(consumer / "node_modules" / name / "lib/wasm/loader.mjs")], cwd=consumer, check=True)
         command = "pq-cp-abe.cmd" if os.name == "nt" else "pq-cp-abe"
         executable = consumer / "node_modules" / ".bin" / command
         subprocess.run([str(executable), "--test"], cwd=consumer, check=True)

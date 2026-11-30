@@ -11,8 +11,6 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 
 [dependencies]
 underskrift = { path = "../../../vendor/pqc-underskrift", default-features = false, features = ["external-composite"] }
-
-[dev-dependencies]
 der = { version = "0.7", features = ["pem"] }
 x509-cert = { version = "0.2", features = ["pem"] }
 

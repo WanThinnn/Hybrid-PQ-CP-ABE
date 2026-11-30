@@ -14,6 +14,7 @@ use underskrift::{
     finalize_signature, prepare_composite_signature, CompositeSignerInfo, PreparedSignature,
     RemoteSigningOptions,
 };
+mod certificates;
 
 pub const PQPDF_OK: i32 = 0;
 pub const PQPDF_INVALID_INPUT: i32 = -1;
@@ -66,6 +67,9 @@ fn algorithm(id: i32) -> Result<CompositeAlgorithm> {
         1 => Ok(CompositeAlgorithm::MlDsa65Ed25519),
         2 => Ok(CompositeAlgorithm::MlDsa87Ed448),
         3 => Ok(CompositeAlgorithm::MlDsa87EcdsaP384),
+        44 => Ok(CompositeAlgorithm::MlDsa44),
+        65 => Ok(CompositeAlgorithm::MlDsa65),
+        87 => Ok(CompositeAlgorithm::MlDsa87),
         _ => Err(invalid("unknown Composite ML-DSA algorithm identifier")),
     }
 }
@@ -75,6 +79,9 @@ fn algorithm_id(id: CompositeAlgorithm) -> i32 {
         CompositeAlgorithm::MlDsa65Ed25519 => 1,
         CompositeAlgorithm::MlDsa87Ed448 => 2,
         CompositeAlgorithm::MlDsa87EcdsaP384 => 3,
+        CompositeAlgorithm::MlDsa44 => 44,
+        CompositeAlgorithm::MlDsa65 => 65,
+        CompositeAlgorithm::MlDsa87 => 87,
     }
 }
 
@@ -177,7 +184,7 @@ pub unsafe extern "C" fn pqpdf_prepare(
             &RemoteSigningOptions::default(),
         )
         .map_err(failure)?;
-        let hash = prepared.attrs_hash.clone();
+        let hash = prepared.signing_input.clone();
         let handle = Box::new(pqpdf_prepared {
             inner: prepared,
             algorithm: alg,

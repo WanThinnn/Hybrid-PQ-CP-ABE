@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
 #include "hybrid_pq_cp_abe/composite-signature.h"
+#include "hybrid_pq_cp_abe/user-profile.h"
 #include <cryptopp/secblock.h>
 #include <memory>
 #include <vector>
@@ -13,4 +14,6 @@ namespace signature_keys
     Key decode(const unsigned char *data, size_t size);
     const std::vector<unsigned char> &public_key(const HCPABESignatureKey &key);
     int algorithm(const HCPABESignatureKey &key);
+    const HCPABESignatureKey *profile_key(const HCPABEUserProfile *profile);
+    const CryptoPP::SecByteBlock &profile_abe(const HCPABEUserProfile *profile);
 }

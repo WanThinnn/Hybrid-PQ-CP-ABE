@@ -3,6 +3,7 @@ import { Scheme, KemMode, MlDsaParameterSet, MlKemParameterSet } from '../models
 import { text, parameterValue } from '../utils/validation.mjs';
 import { SignatureInvalidError } from '../utils/errors.mjs';
 import { createInvoker } from '../runtime/buffers.mjs';
+import { createSignatureApi } from './signatures.mjs';
 
 /** Modern functions bound to a runtime, without storing keys. */
 export function wrapModule(native) {
@@ -24,6 +25,7 @@ export function wrapModule(native) {
   };
   return Object.freeze({
     native,
+    signatures: createSignatureApi(native),
     aesGcmGenerateKey({ keySizeBits = 256 } = {}) {
       aesBits(keySizeBits);
       if (typeof native._aes_gcm_generate_key !== 'function') {

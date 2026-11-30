@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "hybrid_pq_cp_abe/hybrid-pq-cp-abe.h"
 #include "core/abe-internal.h"
+#include "signatures/signature-workflow-internal.h"
 
 #ifdef _MSC_VER
 #include <malloc.h>
@@ -213,6 +214,8 @@ int hybrid_cpabe_encrypt_and_sign_with_scheme(const char *publicKeyFile, const c
 int hybrid_cpabe_encrypt_and_sign(const char *publicKeyFile, const char *pqcPrivateKeyFile, const char *plaintextFile,
                                   const char *policy, const char *ciphertextFile)
 {
+    // Legacy payload signature. For embedded signatures use the explicit
+    // hybrid_cpabe_encrypt_and_sign_document_with_params API below with a document adapter.
     return hybrid_cpabe_encrypt_and_sign_impl(publicKeyFile, pqcPrivateKeyFile, plaintextFile, policy, ciphertextFile);
 }
 
@@ -238,5 +241,140 @@ int hybrid_cpabe_decryptBuffer_and_verify(const unsigned char *privateKey, size_
 int hybrid_cpabe_decrypt_and_verify(const char *privateKeyFile, const char *pqcPublicKeyFile,
                                     const char *ciphertextFile, const char *recovertextFile)
 {
+    // Legacy payload verification; document adapters preserve embedded signatures
+    // through hybrid_cpabe_decrypt_and_verify_document instead.
     return hybrid_cpabe_decrypt_and_verify_impl(privateKeyFile, pqcPublicKeyFile, ciphertextFile, recovertextFile);
+}
+
+// PDF/signature workflow facade. Existing encrypt-and-sign APIs above retain
+// their legacy payload semantics. The explicit PDF APIs preserve embedded CMS.
+// Untrusted servers sign opaque ciphertext; trusted countersigning requires ABE access.
+
+// Untrusted server: attest to ciphertext and request metadata, without plaintext.
+int hybrid_cpabe_signBuffer_ciphertext(const HCPABESignatureKey *server_key,
+        const unsigned char *ciphertext, size_t ciphertext_len,
+        const unsigned char *metadata, size_t metadata_len,
+        unsigned char **signed_envelope, size_t *signed_envelope_len)
+{
+    return signature_workflows::hybrid_cpabe_signBuffer_ciphertext(server_key, ciphertext, ciphertext_len, metadata, metadata_len, signed_envelope, signed_envelope_len);
+}
+
+// Recipient: verify pinned server key and expected request metadata BEFORE decrypting.
+int hybrid_cpabe_verifyBuffer_ciphertext(int server_algorithm,
+        const unsigned char *server_pk, size_t server_pk_len,
+        const unsigned char *envelope, size_t envelope_len,
+        const unsigned char *expected_metadata, size_t expected_metadata_len,
+        unsigned char **ciphertext, size_t *ciphertext_len)
+{
+    return signature_workflows::hybrid_cpabe_verifyBuffer_ciphertext(server_algorithm, server_pk, server_pk_len, envelope, envelope_len, expected_metadata, expected_metadata_len, ciphertext, ciphertext_len);
+}
+
+// User: embed a PDF signature, bind policy/parameters, then encrypt through ABE.
+
+// Recipient: authenticate the package and pinned PDF signature before returning PDF bytes.
+
+// Profile entry point; user signing key stays independent of server keys.
+
+// Profile entry point using its ABE user key, without signing again.
+
+// Trusted agency: decrypt, verify user, append agency signature, then re-encrypt.
+
+// Migration: verify a signature over the original PDF bytes before applying new CMS.
+
+// Migration: verify the original V1/V2/V3 signed payload before applying new PDF CMS.
+
+// Format-neutral document entry points. PDF is the first adapter; later
+// OOXML and other adapters do not change the ABE or ciphertext-signing layer.
+
+int hybrid_cpabe_encrypt_and_sign_document_with_params(const char *public_file,const HCPABESignatureKey *key,
+    const char *certificate_file,const char *document_file,const char *policy,const char *ciphertext_file,
+    HCPABEDocumentFormat format,CPABEScheme scheme,int aes_bits)
+{
+    return signature_workflows::hybrid_cpabe_encrypt_and_sign_document_with_params(public_file,key,certificate_file,
+        document_file,policy,ciphertext_file,format,scheme,aes_bits);
+}
+
+int hybrid_cpabe_decrypt_and_verify_document(const char *private_file,const char *certificate_file,
+    const char *ciphertext_file,const char *document_file,HCPABEDocumentFormat format,
+    size_t signature_index,uint64_t verification_time,int require_current_revision)
+{
+    return signature_workflows::hybrid_cpabe_decrypt_and_verify_document(private_file,certificate_file,
+        ciphertext_file,document_file,format,signature_index,verification_time,require_current_revision);
+}
+
+int hybrid_cpabe_update_signature_document_from_ciphertext(const HCPABESignatureKey *key,const char *certificate_file,
+    const char *abe_file,const char *verify_file,const char *ciphertext_file,const char *document_file,HCPABEDocumentFormat format)
+{
+    return signature_workflows::hybrid_cpabe_update_signature_document_from_ciphertext(key,certificate_file,abe_file,
+        verify_file,ciphertext_file,document_file,format);
+}
+
+int hybrid_cpabe_encryptBuffer_and_sign_document_with_params(HCPABEDocumentFormat format, const HCPABESignatureKey *user_key,
+        const unsigned char *certificate, size_t certificate_len,
+        const unsigned char *const *chain, const size_t *chain_lens, size_t chain_count,
+        const unsigned char *abe_pk, size_t abe_pk_len, CPABEScheme scheme, int aes_bits,
+        const unsigned char *pdf, size_t pdf_len, const char *policy,
+        unsigned char **ciphertext, size_t *ciphertext_len)
+{
+    return signature_workflows::hybrid_cpabe_encryptBuffer_and_sign_document_with_params(format, user_key, certificate, certificate_len, chain, chain_lens, chain_count, abe_pk, abe_pk_len, scheme, aes_bits, pdf, pdf_len, policy, ciphertext, ciphertext_len);
+}
+
+int hybrid_cpabe_decryptBuffer_and_verify_document(HCPABEDocumentFormat format, const unsigned char *abe_user_key, size_t abe_user_key_len,
+        const unsigned char *ciphertext, size_t ciphertext_len,
+        const unsigned char *expected_certificate, size_t expected_certificate_len,
+        size_t signature_index, uint64_t verification_time, int require_current_revision,
+        unsigned char **pdf, size_t *pdf_len)
+{
+    return signature_workflows::hybrid_cpabe_decryptBuffer_and_verify_document(format, abe_user_key, abe_user_key_len, ciphertext, ciphertext_len, expected_certificate, expected_certificate_len, signature_index, verification_time, require_current_revision, pdf, pdf_len);
+}
+
+int user_profile_encryptBuffer_and_sign_document_with_params(HCPABEDocumentFormat format, const HCPABEUserProfile *profile,
+        const unsigned char *certificate, size_t certificate_len,
+        const unsigned char *const *chain, const size_t *chain_lens, size_t chain_count,
+        const unsigned char *abe_pk, size_t abe_pk_len, CPABEScheme scheme, int aes_bits,
+        const unsigned char *pdf, size_t pdf_len, const char *policy,
+        unsigned char **ciphertext, size_t *ciphertext_len)
+{
+    return signature_workflows::user_profile_encryptBuffer_and_sign_document_with_params(format, profile, certificate, certificate_len, chain, chain_lens, chain_count, abe_pk, abe_pk_len, scheme, aes_bits, pdf, pdf_len, policy, ciphertext, ciphertext_len);
+}
+
+int user_profile_decryptBuffer_and_verify_document(HCPABEDocumentFormat format, const HCPABEUserProfile *profile,
+        const unsigned char *ciphertext, size_t ciphertext_len,
+        const unsigned char *expected_certificate, size_t expected_certificate_len,
+        size_t signature_index, uint64_t verification_time, int require_current_revision,
+        unsigned char **pdf, size_t *pdf_len)
+{
+    return signature_workflows::user_profile_decryptBuffer_and_verify_document(format, profile, ciphertext, ciphertext_len, expected_certificate, expected_certificate_len, signature_index, verification_time, require_current_revision, pdf, pdf_len);
+}
+
+int hybrid_cpabe_countersignBuffer_document_with_params(HCPABEDocumentFormat format, const HCPABESignatureKey *server_key,
+        const unsigned char *server_certificate, size_t server_certificate_len,
+        const unsigned char *const *chain, const size_t *chain_lens, size_t chain_count,
+        const unsigned char *abe_user_key, size_t abe_user_key_len,
+        const unsigned char *ciphertext, size_t ciphertext_len,
+        const unsigned char *user_certificate, size_t user_certificate_len, uint64_t verification_time,
+        const unsigned char *abe_pk, size_t abe_pk_len, CPABEScheme scheme, int aes_bits, const char *policy,
+        unsigned char **updated_ciphertext, size_t *updated_ciphertext_len)
+{
+    return signature_workflows::hybrid_cpabe_countersignBuffer_document_with_params(format, server_key, server_certificate, server_certificate_len, chain, chain_lens, chain_count, abe_user_key, abe_user_key_len, ciphertext, ciphertext_len, user_certificate, user_certificate_len, verification_time, abe_pk, abe_pk_len, scheme, aes_bits, policy, updated_ciphertext, updated_ciphertext_len);
+}
+
+int hybrid_cpabe_updateBuffer_signature_document_from_detached(HCPABEDocumentFormat format, const HCPABESignatureKey *new_key,
+        const unsigned char *new_certificate, size_t new_certificate_len,
+        const unsigned char *pdf, size_t pdf_len, int old_algorithm,
+        const unsigned char *old_pk, size_t old_pk_len, const unsigned char *old_signature, size_t old_signature_len,
+        const unsigned char *old_context, size_t old_context_len,
+        unsigned char **signed_pdf, size_t *signed_pdf_len)
+{
+    return signature_workflows::hybrid_cpabe_updateBuffer_signature_document_from_detached(format, new_key, new_certificate, new_certificate_len, pdf, pdf_len, old_algorithm, old_pk, old_pk_len, old_signature, old_signature_len, old_context, old_context_len, signed_pdf, signed_pdf_len);
+}
+
+int hybrid_cpabe_updateBuffer_signature_document_from_ciphertext(HCPABEDocumentFormat format, const HCPABESignatureKey *new_key,
+        const unsigned char *new_certificate, size_t new_certificate_len,
+        const unsigned char *abe_user_key, size_t abe_user_key_len,
+        const unsigned char *old_verify_key, size_t old_verify_key_len,
+        const unsigned char *ciphertext, size_t ciphertext_len,
+        unsigned char **signed_pdf, size_t *signed_pdf_len)
+{
+    return signature_workflows::hybrid_cpabe_updateBuffer_signature_document_from_ciphertext(format, new_key, new_certificate, new_certificate_len, abe_user_key, abe_user_key_len, old_verify_key, old_verify_key_len, ciphertext, ciphertext_len, signed_pdf, signed_pdf_len);
 }

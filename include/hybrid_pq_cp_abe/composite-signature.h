@@ -53,6 +53,15 @@ extern "C"
     LIB_API int digital_signature_generate_keypair(int algorithm,
                                                    unsigned char **pk, size_t *pk_len, HCPABESignatureKey **key);
     LIB_API void digital_signature_key_free(HCPABESignatureKey *key);
+    /* Unencrypted SDK expanded-key format, same as profile signing.key.
+     * No wrapping key is generated. Protect exported secret bytes yourself.
+     * NOT RFC seed/PKCS#8. Free outputs with freeBuffer after wiping secrets. */
+    LIB_API int digital_signature_export_key(const HCPABESignatureKey *key,
+        unsigned char **encoded, size_t *encoded_len);
+    LIB_API int digital_signature_import_key(const unsigned char *encoded, size_t encoded_len,
+        HCPABESignatureKey **key);
+    LIB_API int digital_signature_key_public(const HCPABESignatureKey *key, int *algorithm,
+        unsigned char **pk, size_t *pk_len);
     LIB_API int digital_signature_sign(const HCPABESignatureKey *key,
                                        const unsigned char *message, size_t message_len,
                                        const unsigned char *context, size_t context_len,
