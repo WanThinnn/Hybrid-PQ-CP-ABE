@@ -405,6 +405,7 @@ test_api
 # Generated PDF/CMS FFI artifacts: source header lives under bindings/.
 /bindings/ffi/pqc-underskrift/target/
 /bindings/ffi/rabe/target/
+/bindings/ffi/covercrypt/target/
 /build/deps/*/include/pqc-underskrift/
 demo*
 docs/plan

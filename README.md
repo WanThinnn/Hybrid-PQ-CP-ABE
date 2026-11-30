@@ -257,6 +257,8 @@ controlling third-party notices and license texts.
 | pqc-underskrift / underskrift | BSD-2-Clause | Fork of `kushaldas/underskrift`; the fork ships a BSD-2-Clause `LICENSE` file. |
 | CoverCrypt (Cosmian) | BUSL-1.1 | The vendored license's Additional Use Grant limits production use to a total of 4 vCPUs on virtual machines or 2 physical cores on bare metal, and does not include offering the Licensed Work to third parties. See the vendored license for the controlling text. |
 | SDK AC17 CP-ABE FFI | Apache-2.0 | Project-owned bridge in `bindings/ffi/rabe`, using the MIT-licensed backend in `vendor/rabe`. |
+| Go dependencies | Respective upstream licenses | Release packaging resolves the actual Go module graph and requires discoverable license/notice files. |
+| Emscripten WASM runtime | Emscripten MIT/NCSA; musl MIT; libc++/libc++abi Apache-2.0 WITH LLVM-exception | WASM release packages retain notices from the exact Emscripten toolchain used to build them. |
 
 CoverCrypt is therefore **not** covered by the project's Apache-2.0 grant.
 Read [the vendored CoverCrypt license](vendor/cover_crypt/LICENSE.md) before

@@ -82,6 +82,20 @@ class ReleasePackageTests(unittest.TestCase):
                 self.assertEqual(zipped.read("package/LICENSE"), b"original license text")
                 self.assertEqual(zipped.getinfo("package/LICENSE").date_time[0], 1980)
 
+    def test_license_collection_skips_build_caches(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "source"
+            destination = root / "licenses"
+            for name in ("LICENSE", "nested/NOTICE", "target/LICENSE", ".git/NOTICE", "node_modules/LICENSE"):
+                path = source / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(name, encoding="utf-8")
+            copied = PACKAGE.license_files(source, destination)
+            relative = {path.relative_to(destination).as_posix() for path in copied}
+            self.assertEqual(relative, {"LICENSE", "nested/NOTICE"})
+            self.assertFalse((destination / "target/LICENSE").exists())
+
     def test_unsafe_versions_are_rejected(self):
         for version in ("", "../escape", "a/b", "v", "a;command", "a\ncommand"):
             with self.subTest(version=version), self.assertRaises(ValueError):

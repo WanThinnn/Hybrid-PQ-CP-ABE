@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 #
-# Generate THIRD_PARTY_LICENSES.txt from vendored and Rust dependencies.
+# Generate THIRD_PARTY_LICENSES.txt from vendored, Rust, and Go dependencies.
 # Run from the repository root:
 #   bash scripts/gen-third-party-licenses.sh [output_file]
 #
-# Exit code 1 means at least one required vendor license is missing. Release CI
-# intentionally treats that as a hard failure.
+# Exit code 1 means a required vendor or resolved dependency license is missing.
+# Release CI intentionally treats that as a hard failure.
 set -u
 
 OUT="${1:-THIRD_PARTY_LICENSES.txt}"
@@ -36,6 +36,20 @@ add_component() {
   fi
 }
 
+extra_licenses() {
+  local title="$1" root="$2" top="${3:-}"
+  [ -d "$root" ] || return 0
+  section "$title"
+  while IFS= read -r file; do
+    [ -n "$top" ] && [ "$file" = "$top" ] && continue
+    echo "--- $file ---" >> "$OUT"
+    cat "$file" >> "$OUT"
+    echo >> "$OUT"
+  done < <(find "$root" \( -path '*/target' -o -path '*/node_modules' -o -path '*/.git' \) -prune -o \
+            \( -iname 'LICENSE*' -o -iname 'LICENCE*' -o -iname 'COPYING*' -o -iname 'NOTICE*' -o -iname 'UNLICENSE*' \) \
+            -type f -print | sort)
+}
+
 add_component "circl (Cloudflare)" "BSD-3-Clause" "vendor/circl/LICENSE"
 add_component "liboqs (Open Quantum Safe)" "MIT; submodules may carry additional terms below" "vendor/liboqs/LICENSE.txt"
 add_component "Crypto++ (Wei Dai and contributors)" "BSL-1.0" "vendor/cryptopp/License.txt"
@@ -44,19 +58,14 @@ add_component "underskrift / pqc-underskrift (Kushal Das; fork maintained by Eli
 add_component "rabe (Fraunhofer AISEC; fork maintained by Elio/WanThinnn)" "MIT" "vendor/rabe/LICENSE"
 add_component "SDK-owned AC17 CP-ABE FFI" "Apache-2.0" "LICENSE"
 
-if [ -d vendor/liboqs/src ]; then
-  section "liboqs: license files from bundled submodules"
-  while IFS= read -r file; do
-    echo "--- $file ---" >> "$OUT"
-    cat "$file" >> "$OUT"
-    echo >> "$OUT"
-  done < <(find vendor/liboqs/src \( -iname 'LICENSE*' -o -iname 'COPYING*' \) -type f | sort)
-fi
+extra_licenses "liboqs: license files from bundled submodules" vendor/liboqs/src
+extra_licenses "circl: license files from bundled submodules" vendor/circl vendor/circl/LICENSE
 
 section "Rust dependency inventory and license texts"
 python3 - "$OUT" <<'PY'
 from pathlib import Path
 import json
+import os
 import subprocess
 import sys
 
@@ -88,21 +97,28 @@ for manifest in manifests:
     for package in json.loads(raw)["packages"]:
         packages[package["id"]] = package
 
+SKIP_DIRS = {"target", ".git", "node_modules"}
+PREFIXES = ("LICENSE", "LICENCE", "COPYING", "NOTICE", "UNLICENSE")
+
 def license_files(root: Path):
-    names = []
-    for path in root.rglob("*"):
-        if not path.is_file():
-            continue
-        upper = path.name.upper()
-        if upper.startswith(("LICENSE", "LICENCE", "COPYING", "NOTICE", "UNLICENSE")):
-            names.append(path)
-    return sorted(names)
+    found = []
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [name for name in dirnames if name not in SKIP_DIRS]
+        for name in filenames:
+            if name.upper().startswith(PREFIXES):
+                found.append(Path(dirpath) / name)
+    return sorted(found)
+
+RISKY = ("GPL", "MPL", "BUSL", "SSPL", "BUSINESS SOURCE")
 
 rabe_seen = False
 with out.open("a", encoding="utf-8") as stream:
     for package in sorted(packages.values(), key=lambda item: (item["name"].lower(), item["version"])):
         source = Path(package["manifest_path"]).parent
         expression = package.get("license") or "NO SPDX EXPRESSION DECLARED"
+        upper_expression = expression.upper()
+        if "NO SPDX" in upper_expression or any(token in upper_expression for token in RISKY):
+            print(f"REVIEW: {package['name']} {package['version']} [{expression}]", file=sys.stderr)
         stream.write(f"\n--- {package['name']} {package['version']} [{expression}] ---\n")
         files = license_files(source)
         explicit = package.get("license_file")
@@ -123,6 +139,59 @@ with out.open("a", encoding="utf-8") as stream:
 
 if not rabe_seen:
     raise SystemExit("The rabe crate was not present in the resolved Rust dependency graph.")
+
+with out.open("a", encoding="utf-8") as stream:
+    stream.write("\n================================================================\n")
+    stream.write("Go dependency inventory and license texts\n")
+    stream.write("================================================================\n")
+    go_modules = {}
+    environments = (
+        {},
+        {"GOOS": "js", "GOARCH": "wasm", "CGO_ENABLED": "0"},
+    )
+    for module_dir in (Path("bindings/ffi/circl"),):
+        for overrides in environments:
+            env = os.environ.copy()
+            env.update(overrides)
+            raw = subprocess.check_output(
+                ["go", "list", "-deps", "-json", "."],
+                cwd=module_dir,
+                env=env,
+                text=True,
+                encoding="utf-8",
+            )
+            decoder = json.JSONDecoder()
+            remaining = raw
+            while remaining.strip():
+                package, offset = decoder.raw_decode(remaining.lstrip())
+                remaining = remaining.lstrip()[offset:]
+                module = package.get("Module")
+                if not module or module.get("Main"):
+                    continue
+                resolved = module.get("Replace", module)
+                source_text = resolved.get("Dir")
+                key = (module["Path"], module.get("Version") or "local", source_text or "")
+                go_modules[key] = (module, resolved)
+
+    for key in sorted(go_modules):
+        module, resolved = go_modules[key]
+        source_text = resolved.get("Dir")
+        version = module.get("Version") or "local"
+        if not source_text:
+            raise SystemExit(f"Go dependency has no resolved source directory: {module['Path']} {version}")
+        source = Path(source_text)
+        files = license_files(source)
+        if not files:
+            raise SystemExit(f"No license or notice file found for Go dependency {module['Path']} {version}")
+        stream.write(f"\n--- {module['Path']} {version} ---\n")
+        for file in files:
+            try:
+                display = file.relative_to(source)
+            except ValueError:
+                display = Path(file.name)
+            stream.write(f"\n(file: {display.as_posix()})\n\n")
+            stream.write(file.read_text(encoding="utf-8", errors="replace"))
+            stream.write("\n")
 PY
 PY_STATUS=$?
 if [ "$PY_STATUS" -ne 0 ]; then

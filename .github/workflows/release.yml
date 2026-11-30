@@ -28,6 +28,11 @@ jobs:
         with:
           python-version: '3.12'
 
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: bindings/ffi/circl/go.mod
+          cache-dependency-path: bindings/ffi/circl/go.sum
+
       - name: Configure Rust
         run: |
           rustup toolchain install stable --profile minimal

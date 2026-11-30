@@ -87,6 +87,7 @@ def required_outputs(target):
 
 def license_files(source, destination):
     """Retain original license/notices without assigning new third-party terms."""
+    copied = []
     for directory, folders, names in os.walk(source):
         folders[:] = [name for name in folders if name not in {".git", "target", "node_modules"}]
         for name in names:
@@ -95,6 +96,8 @@ def license_files(source, destination):
                 output = destination / item.relative_to(source)
                 output.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(item, output)
+                copied.append(output)
+    return copied
 
 
 def generate_third_party_licenses(root, package):
@@ -108,6 +111,31 @@ def generate_third_party_licenses(root, package):
         check=True,
     )
     return output
+
+
+def go_dependency_modules(directory, include_wasm=False):
+    modules = {}
+    environments = [{}]
+    if include_wasm:
+        environments.append({"GOOS": "js", "GOARCH": "wasm", "CGO_ENABLED": "0"})
+    for overrides in environments:
+        env = os.environ.copy()
+        env.update(overrides)
+        raw = subprocess.check_output(
+            ["go", "list", "-deps", "-json", "."], cwd=directory, env=env,
+            text=True, encoding="utf-8")
+        decoder = json.JSONDecoder()
+        remaining = raw
+        while remaining.strip():
+            dependency, offset = decoder.raw_decode(remaining.lstrip())
+            remaining = remaining.lstrip()[offset:]
+            module = dependency.get("Module")
+            if not module or module.get("Main"):
+                continue
+            resolved = module.get("Replace", module)
+            key = (module["Path"], module.get("Version") or "local", resolved.get("Dir") or "")
+            modules[key] = (module, resolved)
+    return [modules[key] for key in sorted(modules)]
 
 
 def collect_notices(root, package, include_vault=False):
@@ -142,22 +170,23 @@ def collect_notices(root, package, include_vault=False):
                 shutil.copy2(license, destination / license.name)
         inventory.append({"ecosystem": "rust", "name": dependency["name"],
                           "version": dependency["version"], "license": dependency.get("license")})
-    module_dirs = [root / "bindings/ffi/circl"]
+    go_sources = [(root / "bindings/ffi/circl", True)]
     if include_vault:
-        module_dirs.append(root / "plugins/vault/vault-plugin-abe")
-    modules = "\n".join(subprocess.check_output(["go", "list", "-m", "-json", "all"],
-                       cwd=directory, text=True, encoding="utf-8") for directory in module_dirs)
-    decoder = json.JSONDecoder()
-    while modules.strip():
-        module, offset = decoder.raw_decode(modules.lstrip())
-        modules = modules.lstrip()[offset:]
-        if module.get("Main"):
-            continue
-        resolved = module.get("Replace", module)
-        if resolved.get("Dir"):
+        go_sources.append((root / "plugins/vault/vault-plugin-abe", False))
+    seen_go = set()
+    for directory, include_wasm_graph in go_sources:
+        for module, resolved in go_dependency_modules(directory, include_wasm=include_wasm_graph):
+            source = resolved.get("Dir")
             version = resolved.get("Version") or module.get("Version") or "local"
-            license_files(Path(resolved["Dir"]), package / "licenses/go" / module["Path"] / version)
-        inventory.append({"ecosystem": "go", "name": module["Path"], "version": module.get("Version")})
+            if not source:
+                raise RuntimeError(f"Go dependency has no resolved source directory: {module['Path']} {version}")
+            copied = license_files(Path(source), package / "licenses/go" / module["Path"] / version)
+            if not copied:
+                raise RuntimeError(f"No license or notice file found for Go dependency {module['Path']} {version}")
+            key = (module["Path"], module.get("Version"))
+            if key not in seen_go:
+                inventory.append({"ecosystem": "go", "name": module["Path"], "version": module.get("Version")})
+                seen_go.add(key)
     (package / "licenses").mkdir(exist_ok=True)
     (package / "licenses/dependencies.json").write_text(
         json.dumps(inventory, indent=2) + "\n", encoding="utf-8")
@@ -233,6 +262,25 @@ def stage_vault_package(root, package):
         "Third-party notices are included under vendor/ and licenses/, with THIRD_PARTY_LICENSES.txt at the package root.\n", encoding="utf-8")
 
 
+def stage_emscripten_notices(package):
+    emxx = shutil.which("em++")
+    if emxx is None:
+        raise RuntimeError("em++ is required to package Emscripten runtime notices")
+    emscripten = Path(emxx).resolve().parent
+    notices = {
+        "LICENSE": "LICENSE",
+        "system/lib/libc/musl/COPYRIGHT": "musl/COPYRIGHT",
+        "system/lib/libcxx/LICENSE.TXT": "libcxx/LICENSE.TXT",
+        "system/lib/libcxxabi/LICENSE.TXT": "libcxxabi/LICENSE.TXT",
+    }
+    destination = package / "licenses/emscripten"
+    for source_name, output_name in notices.items():
+        source = require_file(emscripten / source_name)
+        output = destination / output_name
+        output.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, output)
+
+
 def stage_wasm_package(root, package):
     runtime = package / "lib/wasm"
     runtime.mkdir(parents=True)
@@ -250,6 +298,7 @@ def stage_wasm_package(root, package):
     go_notices.mkdir(parents=True)
     for name in ("LICENSE", "PATENTS"):
         shutil.copy2(require_file(Path(goroot) / name), go_notices / name)
+    stage_emscripten_notices(package)
 
 
 def verify_wasm_runtime(root, archive, version):

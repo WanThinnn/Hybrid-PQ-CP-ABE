@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 use der::{asn1::BitString, DecodePem, Encode};
 use pqc_underskrift_ffi::*;
 use std::ptr;

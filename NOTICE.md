@@ -17,6 +17,8 @@ Third-party components retain their own copyright notices and license terms.
 | pqc-underskrift / underskrift | BSD-2-Clause |
 | CoverCrypt (Cosmian) | BUSL-1.1 |
 | SDK-owned AC17 CP-ABE FFI | Apache-2.0; implemented under bindings/ffi/rabe |
+| Go runtime and Go module dependencies | Their respective upstream licenses; collected during release packaging |
+| Emscripten WASM runtime components | Emscripten MIT/NCSA; musl MIT; libc++/libc++abi Apache-2.0 WITH LLVM-exception |
 
 ## CoverCrypt production-use notice
 
@@ -29,7 +31,7 @@ only a summary and does not modify those terms.
 
 Every release package is expected to contain THIRD_PARTY_LICENSES.txt with
 the collected third-party license texts and dependency inventory. Release CI
-fails when a required vendor license file is missing.
+fails when a required vendor or resolved dependency license file is missing.
 
 ## NO WARRANTY / SECURITY STATUS
 
