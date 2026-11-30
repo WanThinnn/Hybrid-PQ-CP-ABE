@@ -65,6 +65,7 @@ TKN20_INC_DIR = $(DEPS_INC_DIR)/tkn20
 SCHEMES_DIR = src/schemes
 CORE_DIR = src/core
 CRYPTO_DIR = src/crypto
+SIGNATURES_DIR = src/signatures
 LIB_DIR = lib
 TEST_DIR = tests/cpp
 TEST_CASE_DIR = $(TEST_DIR)/cases
@@ -81,13 +82,14 @@ SRCS = $(SCHEMES_DIR)/ac17.cpp \
        $(CORE_DIR)/abe-decrypt.cpp \
        $(CORE_DIR)/abe-params.cpp \
        $(CRYPTO_DIR)/ml-dsa.cpp \
+       $(SIGNATURES_DIR)/composite-sign.cpp \
        $(CRYPTO_DIR)/ml-kem.cpp \
        $(CRYPTO_DIR)/aes-gcm.cpp
 
 MAIN_SRC = src/main.cpp
 SOURCE_NAMES = $(notdir $(SRCS:.cpp=))
 
-PROJECT_HEADERS = $(wildcard $(INC_DIR)/hybrid_pq_cp_abe/*.h) $(wildcard $(CRYPTO_DIR)/*.h) $(VERSION_HEADER) $(CORE_DIR)/abe-internal.h
+PROJECT_HEADERS = $(wildcard $(INC_DIR)/hybrid_pq_cp_abe/*.h) $(wildcard $(CRYPTO_DIR)/*.h $(SIGNATURES_DIR)/*.h) $(VERSION_HEADER) $(CORE_DIR)/abe-internal.h
 RABE_HEADER = $(DEPS_INC_DIR)/rabe/rabe.h
 OQS_HEADER = $(OQS_INC_DIR)/oqs/oqs.h
 TKN20_HEADER = $(TKN20_INC_DIR)/cpabe_tkn20.h
@@ -102,7 +104,7 @@ CRYPTOPP_HEADERS = $(DEPS_INC_DIR)/cryptopp/aes.h $(DEPS_INC_DIR)/cryptopp/gcm.h
 GENERATED_HEADERS = $(RABE_HEADER) $(OQS_HEADER) $(TKN20_HEADER) $(CRYPTOPP_HEADERS) $(COVERCRYPT_HEADER)
 COMMON_HEADERS = $(PROJECT_HEADERS) $(GENERATED_HEADERS)
 
-vpath %.cpp src $(SCHEMES_DIR) $(CORE_DIR) $(CRYPTO_DIR)
+vpath %.cpp src $(SCHEMES_DIR) $(CORE_DIR) $(CRYPTO_DIR) $(SIGNATURES_DIR)
 
 # Optional compiler cache.
 # Avoid $(shell ...) discovery on Windows: GNU Make for Windows captures shell
@@ -221,7 +223,7 @@ FORCE_VERSION:
 $(VERSION_HEADER): $(VERSION_FILE) scripts/generate-version-header.py FORCE_VERSION
 	@$(VERSION_PYTHON) scripts/generate-version-header.py "$(VERSION_FILE)" "$@"
 
-.PHONY: all clean deps clean-deps pdf-deps executable install shared static benchmark-bridge help test tests abi-info vault test-vault clean-vault
+.PHONY: all clean deps clean-deps pdf-deps executable install shared static benchmark-bridge help test test-composite tests abi-info vault test-vault clean-vault
 
 all: static shared executable
 	@echo "================================================================"
@@ -248,6 +250,9 @@ endif
 
 tests: test
 
+test-composite: shared
+	$(VERSION_PYTHON) tests/test_composite_signature.py "$(SHARED_LIB)"
+
 help:
 	@echo "================================================================"
 	@echo "             Hybrid CP-ABE Library Makefile"
@@ -262,6 +267,7 @@ help:
 	@echo "  make install         Install the CLI, public headers, and native libraries (PREFIX=...)"
 	@echo "  make benchmark-bridge Build the benchmark-only primitive bridge"
 	@echo "  make test -j8        Build incrementally and run tests"
+	@echo "  make test-composite  Check native Composite signing and RFC 10073 vectors"
 	@echo "  make tests -j8       Alias for make test -j8"
 	@echo "  make vault -j8       Build Vault on Linux against the current shared core"
 	@echo "  make test-vault -j8  Test Linux build and Vault HTTP service in Docker"
@@ -493,7 +499,7 @@ endif
 shared: $(SHARED_LIB)
 
 ifeq ($(PLATFORM),linux)
-$(LINUX_EXPORT_MAP): $(INC_DIR)/hybrid_pq_cp_abe/hybrid-pq-cp-abe.h $(INC_DIR)/hybrid_pq_cp_abe/cpabe-scheme.h $(INC_DIR)/hybrid_pq_cp_abe/common-utils.h scripts/native-exports.py
+$(LINUX_EXPORT_MAP): $(INC_DIR)/hybrid_pq_cp_abe/hybrid-pq-cp-abe.h $(PROJECT_HEADERS) scripts/native-exports.py scripts/public_api.py
 	@python3 scripts/native-exports.py "$<" "$@"
 endif
 

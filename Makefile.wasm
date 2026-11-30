@@ -15,10 +15,10 @@ AR := emar
 JOBS ?= 8
 CPPFLAGS := -Iinclude -I$(DEPS_DIR)/include -I$(DEPS_DIR)/include/liboqs -Ibindings/wasm
 CXXFLAGS := -O2 -std=c++17 -fexceptions -MMD -MP
-SRCS := src/hybrid-pq-cp-abe.cpp $(wildcard src/core/*.cpp src/schemes/*.cpp src/crypto/*.cpp) bindings/wasm/tkn20.cpp
+SRCS := src/hybrid-pq-cp-abe.cpp $(wildcard src/core/*.cpp src/schemes/*.cpp src/crypto/*.cpp src/signatures/*.cpp) bindings/wasm/tkn20.cpp
 OBJS := $(patsubst %.cpp,$(BUILD_DIR)/obj/%.o,$(SRCS))
 DEPS := $(DEPS_DIR)/lib/cryptopp/libcryptopp.a $(DEPS_DIR)/lib/rabe/librabe_ffi.a $(DEPS_DIR)/lib/covercrypt/libcovercrypt_ffi.a $(DEPS_DIR)/lib/liboqs/liboqs.a
-HEADERS := $(wildcard include/hybrid_pq_cp_abe/*.h src/crypto/*.h) src/core/abe-internal.h
+HEADERS := $(wildcard include/hybrid_pq_cp_abe/*.h src/crypto/*.h src/signatures/*.h) src/core/abe-internal.h
 MODULE := $(BUILD_DIR)/hybrid-pq-cp-abe.mjs
 SDK_FILES := bindings/wasm/loader.mjs bindings/wasm/api.mjs bindings/wasm/pq_cp_abe.mjs bindings/wasm/loader.d.mts $(wildcard bindings/wasm/api/*.mjs bindings/wasm/abe/*.mjs bindings/wasm/primitives/*.mjs bindings/wasm/runtime/*.mjs bindings/wasm/models/*.mjs bindings/wasm/utils/*.mjs)
 STATIC := $(BUILD_DIR)/libhybrid-pq-cp-abe.a
@@ -60,7 +60,7 @@ $(STATIC): $(OBJS) $(DEPS) Makefile.wasm
 	@mkdir -p $(BUILD_DIR)
 	@printf '%s\n' 'create $@' $(foreach a,$(DEPS),'addlib $(a)') $(foreach o,$(OBJS),'addmod $(o)') 'save' 'end' | $(AR) -M
 
-$(BUILD_DIR)/exports.json: include/hybrid_pq_cp_abe/hybrid-pq-cp-abe.h scripts/wasm-exports.py Makefile.wasm
+$(BUILD_DIR)/exports.json: include/hybrid_pq_cp_abe/hybrid-pq-cp-abe.h $(wildcard include/hybrid_pq_cp_abe/*.h) scripts/wasm-exports.py scripts/public_api.py Makefile.wasm
 	@mkdir -p $(BUILD_DIR)
 	python3 scripts/wasm-exports.py $< $@
 

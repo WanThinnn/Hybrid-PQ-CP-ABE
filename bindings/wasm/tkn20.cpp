@@ -1,6 +1,9 @@
 #include "cpabe_tkn20.h"
 #include <cstdlib>
 #include <emscripten.h>
+#include <cstring>
+#include <vector>
+#include "../../src/signatures/circl-ed448.h"
 
 // Go and Emscripten have independent memories. Copy at each ABI boundary.
 EM_JS(int, tkn20_call, (int op, const uint8_t *a, size_t alen, const char *text,
@@ -8,8 +11,9 @@ EM_JS(int, tkn20_call, (int op, const uint8_t *a, size_t alen, const char *text,
     const allocated = [];
     HEAPU32[out >> 2] = 0; HEAPU32[(out + 4) >> 2] = 0;
     if (out2) { HEAPU32[out2 >> 2] = 0; HEAPU32[(out2 + 4) >> 2] = 0; }
+    const inputA = HEAPU8.slice(a, a + alen);
     try {
-        const result = Module['tkn20'](op, HEAPU8.slice(a, a + alen),
+        const result = Module['tkn20'](op, inputA,
             text ? UTF8ToString(text) : "", HEAPU8.slice(b, b + blen));
         if (!result) return -1;
         const outputs = [out, out2];
@@ -28,9 +32,37 @@ EM_JS(int, tkn20_call, (int op, const uint8_t *a, size_t alen, const char *text,
         HEAPU32[out >> 2] = 0; HEAPU32[(out + 4) >> 2] = 0;
         if (out2) { HEAPU32[out2 >> 2] = 0; HEAPU32[(out2 + 4) >> 2] = 0; }
         return -1;
+    } finally {
+        if (op === 4 || op === 5) inputA.fill(0);
     }
 });
 extern "C" {
+int CIRCL_Ed448_PublicKey(const uint8_t *seed, uint8_t *pk) {
+    if (!seed || !pk) return -1;
+    CByteArray out{};
+    int status = tkn20_call(4, seed, 57, nullptr, nullptr, 0, &out, nullptr);
+    if (status == 0 && out.len == 57) std::memcpy(pk, out.data, 57); else status = -1;
+    free(out.data);
+    return status;
+}
+int CIRCL_Ed448_Sign(const uint8_t *seed, const uint8_t *message, size_t length, uint8_t *signature) {
+    if (!seed || !signature || length > 1024 || (!message && length)) return -1;
+    CByteArray out{};
+    int status = tkn20_call(5, seed, 57, nullptr, message, length, &out, nullptr);
+    if (status == 0 && out.len == 114) std::memcpy(signature, out.data, 114); else status = -1;
+    free(out.data);
+    return status;
+}
+int CIRCL_Ed448_Verify(const uint8_t *pk, const uint8_t *message, size_t length, const uint8_t *signature) {
+    if (!pk || !signature || length > 1024 || (!message && length)) return -1;
+    std::vector<uint8_t> encoded(signature, signature + 114);
+    if (length) encoded.insert(encoded.end(), message, message + length);
+    CByteArray out{};
+    int status = tkn20_call(6, pk, 57, nullptr, encoded.data(), encoded.size(), &out, nullptr);
+    if (status != 0 || out.len != 1 || out.data[0] != 1) status = -1;
+    free(out.data);
+    return status;
+}
 void TKN20_FreeByteArray(CByteArray a) { free(a.data); }
 int TKN20_Setup(CByteArray *pk, CByteArray *msk) {
     return tkn20_call(0, nullptr, 0, nullptr, nullptr, 0, pk, msk);

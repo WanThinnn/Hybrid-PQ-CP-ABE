@@ -1,5 +1,8 @@
 LIBRARY libcpabe_tkn20
 EXPORTS
+    CIRCL_Ed448_PublicKey
+    CIRCL_Ed448_Sign
+    CIRCL_Ed448_Verify
     TKN20_FreeByteArray
     TKN20_Setup
     TKN20_KeyGen

@@ -8,6 +8,7 @@ import (
 	"syscall/js"
 
 	"github.com/cloudflare/circl/abe/cpabe/tkn20"
+	"github.com/cloudflare/circl/sign/ed448"
 )
 
 func jsBytes(v js.Value) []byte {
@@ -34,6 +35,33 @@ func callTKN20(_ js.Value, args []js.Value) (result interface{}) {
 		}
 	}()
 	switch args[0].Int() {
+	case 4: // CIRCL Ed448 public key from a 57-byte seed
+		seed := jsBytes(args[1])
+		defer clear(seed)
+		if len(seed) != ed448.SeedSize {
+			return nil
+		}
+		private := ed448.NewKeyFromSeed(seed)
+		defer clear(private)
+		return jsResult(private[ed448.SeedSize:])
+	case 5: // Pure Ed448, empty context; Composite representatives only
+		seed, message := jsBytes(args[1]), jsBytes(args[3])
+		defer clear(seed)
+		if len(seed) != ed448.SeedSize || len(message) > 1024 {
+			return nil
+		}
+		private := ed448.NewKeyFromSeed(seed)
+		defer clear(private)
+		return jsResult(ed448.Sign(private, message, ""))
+	case 6:
+		public, encoded := jsBytes(args[1]), jsBytes(args[3])
+		if len(public) != ed448.PublicKeySize || len(encoded) < ed448.SignatureSize || len(encoded) > 1024+ed448.SignatureSize {
+			return nil
+		}
+		if !ed448.Verify(public, encoded[ed448.SignatureSize:], encoded[:ed448.SignatureSize], "") {
+			return nil
+		}
+		return jsResult([]byte{1})
 	case 0:
 		pk, msk, err := tkn20.Setup(nil)
 		if err != nil {

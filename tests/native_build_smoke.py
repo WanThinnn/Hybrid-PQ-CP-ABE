@@ -5,8 +5,11 @@ import ctypes as c
 import json
 import os
 from pathlib import Path
-import re
 import subprocess
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+from public_api import public_functions
 
 
 def main():
@@ -21,8 +24,7 @@ def main():
         lib = c.CDLL(str(path))
         root = Path(__file__).resolve().parents[1]
         header = root / 'include/hybrid_pq_cp_abe/hybrid-pq-cp-abe.h'
-        names = re.findall(r'^\s*LIB_API[ \t]+[^;{}]*?\b(\w+)\s*\(',
-                           header.read_text(encoding='utf-8'), re.MULTILINE)
+        names = public_functions(header)
         for name in names:
             getattr(lib, name)
         lib.getVersion.restype = c.c_char_p

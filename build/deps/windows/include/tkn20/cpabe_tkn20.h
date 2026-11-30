@@ -35,6 +35,13 @@ typedef struct {
 
 #line 1 "cgo-generated-wrapper"
 
+#line 3 "ed448.go"
+
+#include <stdint.h>
+#include <stddef.h>
+
+#line 1 "cgo-generated-wrapper"
+
 
 /* End of preamble from import "C" comments.  */
 
@@ -100,6 +107,9 @@ extern int TKN20_Setup(CByteArray* pubKeyOut, CByteArray* mskOut);
 extern int TKN20_KeyGen(uint8_t* mskBytes, size_t mskLen, char* attrsStr, CByteArray* attrKeyOut);
 extern int TKN20_Encrypt(uint8_t* pkBytes, size_t pkLen, char* policyStr, uint8_t* msgBytes, size_t msgLen, CByteArray* ctOut);
 extern int TKN20_Decrypt(uint8_t* akBytes, size_t akLen, uint8_t* ctBytes, size_t ctLen, CByteArray* msgOut);
+extern int CIRCL_Ed448_PublicKey(uint8_t* seed, uint8_t* publicKey);
+extern int CIRCL_Ed448_Sign(uint8_t* seed, uint8_t* message, size_t length, uint8_t* signature);
+extern int CIRCL_Ed448_Verify(uint8_t* publicKey, uint8_t* message, size_t length, uint8_t* signature);
 
 #ifdef __cplusplus
 }

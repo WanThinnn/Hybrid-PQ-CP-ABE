@@ -1,4 +1,5 @@
 #include "hybrid_pq_cp_abe/crypto-params.h"
+#include "hybrid_pq_cp_abe/hybrid-pq-cp-abe.h"
 #include <cstdlib>
 #include <cstring>
 #include <fstream>

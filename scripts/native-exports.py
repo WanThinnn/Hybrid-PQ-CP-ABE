@@ -4,10 +4,10 @@
 from pathlib import Path
 import re
 import sys
+from public_api import public_functions
 
 header, output = map(Path, sys.argv[1:])
-names = sorted(set(re.findall(r'^\s*LIB_API[ \t]+[^;{}]*?\b(\w+)\s*\(',
-                              header.read_text(encoding='utf-8'), re.MULTILINE)))
+names = sorted(public_functions(header))
 if not names:
     raise SystemExit('No public LIB_API functions found')
 scheme = header.with_name('cpabe-scheme.h').read_text(encoding='utf-8')
