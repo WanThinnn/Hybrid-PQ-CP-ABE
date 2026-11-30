@@ -74,9 +74,12 @@ with UserProfile("alice-profile") as user:
     plaintext = user.decrypt_and_verify(signed_ciphertext, server_public_key)
 ```
 
-`sign` returns a detached signature. It does not yet build CMS or embed a PDF
-signature. A signing certificate matching this public key must be obtained
-separately. The Python wrapper serializes its own calls and `close`; native C
+`sign` returns a detached signature by design. For embedded PDF/CMS workflows,
+use the document-signature orchestration APIs (`document_sign`,
+`user_profile_encryptBuffer_and_sign_document_with_params`, and their Python/WASM
+wrappers) together with a certificate matching the profile signing key. The
+profile object itself stores the ABE key and signing keypair, not the X.509
+certificate. The Python wrapper serializes its own calls and `close`; native C
 callers are responsible for the lifetime contract.
 
 ## Private signing format v1
@@ -95,20 +98,44 @@ between the ABE key and signing key. Filesystem access controls protect that
 association. Public direct import/export of standalone signature handles and
 standard seed/PKCS#8 interchange remain separate future work.
 
-## Server trust modes and integration still pending
+## Server trust modes and recipient workflow
 
-- Trusted server: with explicit ABE access, decrypt, verify the user's PDF
-  signature, then append the agency PDF signature as a permitted incremental
-  update and optionally re-encrypt. Validate existing signatures/revisions.
-- Untrusted server: receive and sign ciphertext only; never receive the user's
-  private keys or plaintext. The recipient verifies the outer server signature
-  before decrypting, then verifies the inner user's PDF signature.
+Both server trust modes are implemented and covered by the native/WASM signature
+workflow tests.
 
-Signing ciphertext attests to the envelope, not to the PDF content or the user's
-inner signature. These two workflows require distinct APIs and outcomes. The
-current `user_profile_decrypt_and_verify` delegates to the existing
-decrypt-then-verify payload API; it is not the future outer ciphertext-signature
-protocol. Native PDF orchestration, certificates/PKIX, incremental second
-signatures, old-file migration and a versioned signed-ciphertext envelope remain
-in the implementation plan. JS/WASM high-level profile support has not been
-implemented or accepted yet.
+### Trusted server
+
+A trusted server must hold an ABE user key that satisfies the ciphertext policy.
+It decrypts the user's ciphertext, verifies the user's embedded PDF signature,
+adds the server/agency PDF signature as a later PDF revision, and re-encrypts the
+updated document under the requested ABE public key and policy.
+
+The native orchestration API is
+`hybrid_cpabe_countersignBuffer_document_with_params`. The resulting PDF keeps
+the original user signature and adds the server signature as a separate revision;
+the server does not overwrite the user's signature.
+
+### Untrusted server
+
+An untrusted server never receives an ABE decryption key or plaintext. It signs
+the opaque ciphertext using `hybrid_cpabe_signBuffer_ciphertext`, producing the
+versioned `HCPACT01` envelope. Recipients first verify that outer server signature
+with `hybrid_cpabe_verifyBuffer_ciphertext`, recover the original ciphertext, and
+only then perform ABE decryption and verify the user's embedded PDF signature.
+
+Signing ciphertext authenticates the ciphertext envelope and its bound metadata;
+it does not claim that the server saw or approved the plaintext PDF.
+
+### Recipient with matching ABE policy
+
+A second user whose ABE key satisfies the policy can decrypt the resulting
+ciphertext and recover the signed PDF. For a trusted-server countersign flow, the
+recipient can verify both PDF revisions independently: the original user's
+signature and the later server signature. For an untrusted-server flow, the
+recipient verifies the outer ciphertext signature first, then decrypts and
+verifies the inner user PDF signature.
+
+The user-profile ABE/document APIs and the server trust-mode workflows are also
+exposed through the current Python/WASM surfaces. `user_profile_decrypt_and_verify`
+remains the legacy signed-payload helper; the document and ciphertext-envelope
+workflows above use the dedicated document/signature APIs instead.

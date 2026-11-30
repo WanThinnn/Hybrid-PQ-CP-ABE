@@ -91,16 +91,23 @@ private-key buffers after calls.
 
 ## Integration status
 
-This is the native cryptographic layer, independent of ABE encryption.
-The existing Rust PDF/CMS FFI supports four Composite algorithms and still
-needs to be connected to the native signing layer. PQC-only PDF/CMS handling,
-certificate issuance/trust validation, and PDF Python/WASM convenience APIs are
-subsequent integration work. Python user-profile signing/decryption is available
-separately. A valid cryptographic signature does not imply
-trusted X.509 identity or PDF-reader interoperability.
+The native cryptographic layer is now integrated with the Rust PDF/CMS FFI and
+the SDK document workflows. PDF/CMS support covers all seven signature selectors:
+three standalone ML-DSA variants and four Composite ML-DSA combinations.
 
-The existing encrypt-and-sign/decrypt-and-verify ciphertext workflow retains
-its behavior.
+The integration includes native C++ orchestration, CSR/X.509 plumbing, embedded
+PDF signing and verification, user-profile document workflows, ABE
+sign-then-encrypt/decrypt-then-verify, trusted-server countersigning, untrusted
+ciphertext-envelope signing, Python bindings, and WASM/Node bindings.
+
+External CA-issued certificates are supported: the tested ML-DSA-87 flow uses an
+OpenSSL-issued leaf certificate under a three-level Root → Intermediate → Leaf
+chain. A valid cryptographic signature still does not by itself imply trusted
+X.509 identity or PDF-reader interoperability; trust-path validation and reader
+algorithm support remain separate concerns.
+
+The existing legacy encrypt-and-sign/decrypt-and-verify ciphertext workflow
+retains its behavior.
 
 ## Verification
 
@@ -116,11 +123,15 @@ The fixture contains public test data only and needs no network access.
 The standalone vectors independently validate pure ML-DSA operation; CMS
 encoding itself requires separate RFC 9882 integration tests.
 
-Current checks passed on the Windows SDK DLL (6 test groups), an Ubuntu WSL
-native primitive probe (the same 6 groups), and an Emscripten/Go js-WASM
-runtime probe (all 7 selectors, 14 published signatures, fresh keys and
-modified component signatures). The WASM probe uses the SDK's 8 MiB stack.
-These probes do not replace full SDK Linux/WASM builds or PDF integration tests.
+Current checks passed on the Windows SDK DLL, full Linux native build/runtime
+tests, and the Emscripten/Go js-WASM runtime. The broader signature acceptance
+suite covers all seven selectors, published vectors, fresh keys, component
+tampering, PDF/CMS signing, ABE document workflows, user profiles and server
+trust modes. The WASM runtime uses the SDK's 8 MiB stack.
+
+Windows, Linux and WASM therefore have real build/runtime coverage for the
+signature integration. macOS native full build/runtime acceptance remains a
+separate release-hardening item.
 
 References: [RFC 10073](https://www.rfc-editor.org/rfc/rfc10073.html),
 [RFC 10082](https://www.rfc-editor.org/rfc/rfc10082.html),
