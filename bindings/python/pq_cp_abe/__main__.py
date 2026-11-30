@@ -92,11 +92,20 @@ def _command_usage(command):
 def _parser():
     parser = argparse.ArgumentParser(
         prog="pq-cp-abe", usage="%(prog)s <command> [options] [arguments]", allow_abbrev=False,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
         description="PQ-CP-ABE Python CLI. Use <command> --help for command arguments.",
-        epilog="Commands: setup, genkey, encrypt, decrypt, setup_buffer, genkey_buffer, "
-               "encrypt_buffer, decrypt_buffer, add_dimension, add_attribute, signature_keygen, signature_csr, "
-               "signature_cert, document_sign, document_verify, document_encrypt, document_decrypt, "
-               "ciphertext_sign, ciphertext_verify, document_countersign, document_migrate, version, help")
+        epilog="Commands\n"
+               "  Keys              setup, genkey (also --setup, --genkey)\n"
+               "  Files             encrypt, decrypt (also --encrypt, --decrypt)\n"
+               "  Buffers           setup_buffer, genkey_buffer, encrypt_buffer, decrypt_buffer\n"
+               "  CoverCrypt        add_dimension, add_attribute\n"
+               "  Secure Documents  signature_keygen, signature_csr, signature_cert\n"
+               "                    document_sign, document_verify, document_encrypt, document_decrypt\n"
+               "                    ciphertext_sign, ciphertext_verify, document_countersign, document_migrate\n"
+               "  Info              version, help")
+
+
+
     aliases = parser.add_mutually_exclusive_group()
     for command in _FILE_FIELDS:
         aliases.add_argument(f"--{command}", dest="command", action="store_const", const=command,

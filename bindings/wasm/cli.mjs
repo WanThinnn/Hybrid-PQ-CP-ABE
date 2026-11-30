@@ -95,8 +95,19 @@ function help(command) {
     console.log(usage(command));
     return;
   }
-  console.log('Usage: pq-cp-abe <command> [options] [arguments]');
-  for (const [name, usage] of usages) console.log(`  ${name} ${usage}`.trimEnd());
+  console.log(
+    'Usage: pq-cp-abe <command> [options] [arguments]\n\n' +
+    'Commands\n' +
+    '  Keys              setup, genkey\n' +
+    '  Files             encrypt, decrypt\n' +
+    '  Buffers           setup_buffer, genkey_buffer, encrypt_buffer, decrypt_buffer\n' +
+    '  CoverCrypt        add_dimension, add_attribute\n' +
+    '  Secure Documents  signature_keygen, signature_csr, signature_cert\n' +
+    '                    document_sign, document_verify, document_encrypt, document_decrypt\n' +
+    '                    ciphertext_sign, ciphertext_verify, document_countersign, document_migrate\n' +
+    '  Info              version, help'
+  );
+
   console.log(
     '  --test                         Run the full WASM self-test\n' +
     '  --scheme <name>                covercrypt (default), ac17, or tkn20\n' +
