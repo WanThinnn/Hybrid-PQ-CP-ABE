@@ -3,10 +3,21 @@
 
 import { open, readFile, realpath, rename, stat, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
+import { Buffer } from 'node:buffer';
 import { runSelfTest } from './selftest.mjs';
+import { createSignatureApi } from '../../lib/wasm/api/signatures.mjs';
 
 const schemes = new Map([['ac17', 0], ['tkn20', 1], ['covercrypt', 2]]);
 const modes = ['hybridized', 'post_quantum', 'classic'];
+const signatureAlgorithms = new Map([
+  ['mldsa44-ed25519', 0], ['mldsa65-ed25519', 1], ['mldsa87-ed448', 2], ['mldsa87-ecdsa-p384', 3],
+  ['mldsa44', 44], ['mldsa65', 65], ['mldsa87', 87],
+]);
+const signatureCommands = new Set([
+  'signature_keygen', 'signature_csr', 'signature_cert', 'document_sign', 'document_verify',
+  'document_encrypt', 'document_decrypt', 'ciphertext_sign', 'ciphertext_verify',
+  'document_countersign', 'document_migrate',
+]);
 const aliases = new Map([['setup-pqc', 'setup'], ['encrypt-pqc', 'encrypt'], ['decrypt-pqc', 'decrypt']]);
 const actions = new Map([['setup', '--with-signing-keys'], ['encrypt', '--sign'], ['decrypt', '--verify']]);
 const fieldsByCommand = new Map([
@@ -51,6 +62,17 @@ const usages = new Map([
   ['genkey', fileCommands.get('genkey').usage],
   ['encrypt', '<public-key> [signing-key] <file> <policy> <ciphertext>'],
   ['decrypt', '<user-key> [verification-key] <ciphertext> <output>'],
+  ['signature_keygen', '<algorithm> <private-key> <public-key>'],
+  ['signature_csr', '<private-key> <subject> <csr>'],
+  ['signature_cert', '<private-key> <subject> <certificate>'],
+  ['document_sign', '<private-key> <certificate> <input> <output>'],
+  ['document_verify', '<certificate> <input>'],
+  ['document_encrypt', '<public-key> <private-key> <certificate> <input> <policy> <ciphertext>'],
+  ['document_decrypt', '<user-key> <certificate> <ciphertext> <output>'],
+  ['ciphertext_sign', '<private-key> <ciphertext> <envelope>'],
+  ['ciphertext_verify', '<algorithm> <public-key> <envelope> <ciphertext>'],
+  ['document_countersign', '<private-key> <server-certificate> <user-certificate> <user-key> <ciphertext> <public-key> <policy> <output>'],
+  ['document_migrate', '<private-key> <certificate> <user-key> <verification-key> <ciphertext> <output>'],
 ]);
 
 function usage(command) {
@@ -104,9 +126,9 @@ function parseArguments(args) {
     }
     if (positional.length === 0 && arg.startsWith('--') && fieldsByCommand.has(arg.slice(2))) {
       positional.push(arg.slice(2));
-    } else if (arg === '--pqc' || [...actions.values()].includes(arg)) {
+    } else if (arg === '--pqc' || arg === '--allow-old-revision' || [...actions.values()].includes(arg)) {
       flags.add(arg);
-    } else if (['--scheme', '--config', '--mode', '--aes-bits', '--ml-dsa'].includes(arg) || fields.has(arg)) {
+    } else if (['--scheme', '--config', '--mode', '--aes-bits', '--ml-dsa', '--format', '--index', '--at', '--metadata', '--valid-days'].includes(arg) || fields.has(arg)) {
       const value = args[++index];
       const target = fields.has(arg) ? named : options;
       if (value === undefined || value.startsWith('--')) throw new UsageError(`${arg} requires a value`);
@@ -125,6 +147,7 @@ function parseArguments(args) {
   const base = command.replace(/_buffer$/, '');
   const action = actions.get(base);
   for (const flag of flags) {
+    if (flag === '--allow-old-revision' && signatureCommands.has(command)) continue;
     if (flag !== '--pqc' && flag !== action) fail(`${flag} is not valid for ${command}`);
   }
   const modernSigning = flags.has(action);
@@ -132,8 +155,8 @@ function parseArguments(args) {
   if (signed && !action) fail(`Signature options are not valid for ${command}`);
   const aesBits = options.get('--aes-bits');
   const mlDsa = options.get('--ml-dsa');
-  if (aesBits !== undefined && (base !== 'encrypt' || !['128', '192', '256'].includes(aesBits))) {
-    fail('--aes-bits requires 128, 192 or 256 on encryption');
+  if (aesBits !== undefined && ((!['encrypt'].includes(base) && !['document_encrypt', 'document_countersign'].includes(command)) || !['128', '192', '256'].includes(aesBits))) {
+    fail('--aes-bits requires 128, 192 or 256 on encryption/countersigning');
   }
   if (mlDsa !== undefined && (!signed || !['setup', 'encrypt'].includes(base) || !['44', '65', '87'].includes(mlDsa))) {
     fail('--ml-dsa requires 44, 65 or 87 with --with-signing-keys on setup or --sign on encryption');
@@ -162,7 +185,7 @@ function parseArguments(args) {
   }
   const schemeName = options.get('--scheme') ?? 'covercrypt';
   if (!schemes.has(schemeName)) throw new UsageError(`Unknown scheme: ${schemeName}`);
-  return { command, operands, options, scheme: schemes.get(schemeName), signed, modernSigning,
+  return { command, operands, options, flags, scheme: schemes.get(schemeName), signed, modernSigning,
     aesBits: aesBits === undefined ? undefined : Number(aesBits), mlDsa: mlDsa === undefined ? undefined : Number(mlDsa) };
 }
 
@@ -316,6 +339,134 @@ async function runBufferCommand(abe, { command, operands, scheme, signed, aesBit
   if (command === 'encrypt_buffer') await writeOutputs([[operands.at(-1), abe.FS.readFile('/output')]]);
 }
 
+
+function signatureAlgorithm(value) {
+  if (/^-?\d+$/.test(value)) {
+    const id = Number(value);
+    if ([0, 1, 2, 3, 44, 65, 87].includes(id)) return id;
+  }
+  const id = signatureAlgorithms.get(value.toLowerCase());
+  if (id === undefined) throw new UsageError('Unknown signature algorithm');
+  return id;
+}
+
+function decodeBase64File(bytes) {
+  const text = Buffer.from(bytes).toString('ascii').replace(/\s+/g, '');
+  return new Uint8Array(Buffer.from(text, 'base64'));
+}
+
+async function writeNewFile(path, bytes) {
+  const handle = await open(path, 'wx', 0o600);
+  try { await handle.writeFile(bytes); }
+  finally { await handle.close(); }
+  console.log(`Wrote ${path}`);
+}
+
+async function runSignatureCommand(abe, parsed) {
+  const { command, operands, options, flags, scheme, aesBits } = parsed;
+  const api = createSignatureApi(abe);
+  const format = 1; // PDF is the first explicit document adapter.
+  const index = Number(options.get('--index') ?? 0);
+  if (!Number.isSafeInteger(index) || index < 0) throw new UsageError('--index must be nonnegative');
+  const at = options.has('--at') ? Number(options.get('--at')) : undefined;
+  if (at !== undefined && (!Number.isSafeInteger(at) || at < 0)) throw new UsageError('--at must be nonnegative Unix seconds');
+  const requireCurrentRevision = !flags.has('--allow-old-revision');
+  const metadata = new TextEncoder().encode(options.get('--metadata') ?? '');
+  const validDays = Number(options.get('--valid-days') ?? 365);
+  if (!Number.isSafeInteger(validDays) || validDays <= 0) throw new UsageError('--valid-days must be positive');
+
+  if (command === 'signature_keygen') {
+    const key = api.generateKey({ algorithm: signatureAlgorithm(operands[0]) });
+    try {
+      await writeNewFile(operands[1], key.exportKey());
+      await writeNewFile(operands[2], key.publicKey);
+    } finally { key.close(); }
+    return;
+  }
+
+  if (command === 'document_verify') {
+    const algorithm = api.verifyDocument({
+      document: new Uint8Array(await readFile(operands[1])),
+      expectedCertificate: new Uint8Array(await readFile(operands[0])),
+      format, index, at, requireCurrentRevision,
+    });
+    console.log(`Signature valid: ${algorithm}`);
+    return;
+  }
+
+  if (command === 'document_decrypt') {
+    const document = api.decryptAndVerifyDocument({
+      abeUserKey: decodeBase64File(await readFile(operands[0])),
+      ciphertext: new Uint8Array(await readFile(operands[2])),
+      expectedCertificate: new Uint8Array(await readFile(operands[1])),
+      format, index, at, requireCurrentRevision,
+    });
+    await writeNewFile(operands[3], document);
+    return;
+  }
+
+  if (command === 'ciphertext_verify') {
+    const ciphertext = api.verifyCiphertext({
+      envelope: new Uint8Array(await readFile(operands[2])),
+      serverPublicKey: new Uint8Array(await readFile(operands[1])),
+      algorithm: signatureAlgorithm(operands[0]),
+      expectedMetadata: metadata,
+    });
+    await writeNewFile(operands[3], ciphertext);
+    return;
+  }
+
+  const keyPath = command === 'document_encrypt' ? operands[1] : operands[0];
+  const key = api.importKey(new Uint8Array(await readFile(keyPath)));
+  try {
+    if (command === 'signature_csr') {
+      await writeNewFile(operands[2], key.csr(operands[1]));
+    } else if (command === 'signature_cert') {
+      const now = Math.floor(Date.now() / 1000);
+      await writeNewFile(operands[2], key.issueCertificate({
+        subject: operands[1], notBefore: now - 60, notAfter: now + validDays * 86400,
+      }));
+    } else if (command === 'document_sign') {
+      await writeNewFile(operands[3], key.signDocument(
+        new Uint8Array(await readFile(operands[2])),
+        new Uint8Array(await readFile(operands[1])), { format },
+      ));
+    } else if (command === 'document_encrypt') {
+      const ciphertext = key.encryptAndSignDocument({
+        document: new Uint8Array(await readFile(operands[3])),
+        certificate: new Uint8Array(await readFile(operands[2])),
+        abePublicKey: decodeBase64File(await readFile(operands[0])),
+        policy: operands[4], format, scheme, aesKeyBits: aesBits ?? 256,
+      });
+      await writeNewFile(operands[5], ciphertext);
+    } else if (command === 'ciphertext_sign') {
+      await writeNewFile(operands[2], key.signCiphertext(
+        new Uint8Array(await readFile(operands[1])), { metadata },
+      ));
+    } else if (command === 'document_countersign') {
+      const updated = key.countersignDocument({
+        ciphertext: new Uint8Array(await readFile(operands[4])),
+        userCertificate: new Uint8Array(await readFile(operands[2])),
+        serverCertificate: new Uint8Array(await readFile(operands[1])),
+        abeUserKey: decodeBase64File(await readFile(operands[3])),
+        abePublicKey: decodeBase64File(await readFile(operands[5])),
+        policy: operands[6], format, scheme, aesKeyBits: aesBits ?? 256, at,
+      });
+      await writeNewFile(operands[7], updated);
+    } else if (command === 'document_migrate') {
+      const updated = key.updateLegacyCiphertext({
+        ciphertext: new Uint8Array(await readFile(operands[4])),
+        abeUserKey: decodeBase64File(await readFile(operands[2])),
+        oldVerificationKey: decodeBase64File(await readFile(operands[3])),
+        newCertificate: new Uint8Array(await readFile(operands[1])), format,
+      });
+      await writeNewFile(operands[5], updated);
+    } else {
+      throw new UsageError(`Unsupported signature command: ${command}`);
+    }
+  } finally { key.close(); }
+}
+
 async function main(args) {
   if (!args.length || (args.length === 1 && ['-h', '--help', 'help'].includes(args[0]))) {
     help();
@@ -336,7 +487,9 @@ async function main(args) {
   }
   const { command, operands, scheme, signed, aesBits, mlDsa } = parsed;
   const abe = await initialize(createHybridCPABE, parsed);
-  if (command === 'version') {
+  if (signatureCommands.has(command)) {
+    await runSignatureCommand(abe, parsed);
+  } else if (command === 'version') {
     console.log(abe.ccall('getVersion', 'string', [], []));
   } else if (command === 'setup') {
     await setupKeys(abe, operands[0], parsed);

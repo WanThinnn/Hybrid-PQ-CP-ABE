@@ -72,3 +72,23 @@ CoverCrypt's file-based key issuing persists authority/tracing metadata; coordin
 ## Platform notes
 
 On Windows CMD, use `set HCPABE_COVERCRYPT_CONFIG=...`; in PowerShell use `$env:HCPABE_COVERCRYPT_CONFIG = "..."`; in Bash use `export HCPABE_COVERCRYPT_CONFIG=...`. Passing `--config` avoids depending on shell syntax.
+
+## Embedded PDF signatures and document encryption
+
+The Python CLI mirrors the native and Node/WASM command surface for embedded document signatures:
+
+~~~sh
+python -m pq_cp_abe signature_keygen mldsa65-ed25519 signing.key signing.pub
+python -m pq_cp_abe signature_csr signing.key "CN=User" user.csr
+python -m pq_cp_abe signature_cert --valid-days 365 signing.key "CN=User" user.der
+python -m pq_cp_abe document_sign signing.key user.der input.pdf signed.pdf
+python -m pq_cp_abe document_verify user.der signed.pdf
+python -m pq_cp_abe document_encrypt --scheme ac17 cpabe_pk.key signing.key user.der input.pdf "admin and it" document.ct
+python -m pq_cp_abe document_decrypt user.key user.der document.ct recovered.pdf
+python -m pq_cp_abe ciphertext_sign --metadata request-123 signing.key document.ct document.env
+python -m pq_cp_abe ciphertext_verify --metadata request-123 mldsa65-ed25519 signing.pub document.env recovered.ct
+~~~
+
+The seven selectors are `mldsa44`, `mldsa65`, `mldsa87`, `mldsa44-ed25519`, `mldsa65-ed25519`, `mldsa87-ed448` and `mldsa87-ecdsa-p384`. `document_countersign` implements the trusted-server workflow; `document_migrate` verifies a legacy signed ciphertext before creating a new embedded signature. PDF verification supports `--index`, `--at` and `--allow-old-revision`.
+
+The exported signing private-key file is the SDK's unencrypted expanded-key format, not PKCS#8. Protect it as a secret. `signature_cert` creates a local self-signed certificate; production trust, revocation and replay policy remain application responsibilities.

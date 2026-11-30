@@ -66,6 +66,7 @@ SCHEMES_DIR = src/schemes
 CORE_DIR = src/core
 CRYPTO_DIR = src/crypto
 SIGNATURES_DIR = src/signatures
+CLI_DIR = src/cli
 LIB_DIR = lib
 TEST_DIR = tests/cpp
 TEST_CASE_DIR = $(TEST_DIR)/cases
@@ -92,7 +93,14 @@ SRCS = $(SCHEMES_DIR)/ac17.cpp \
        $(CRYPTO_DIR)/aes-gcm.cpp
 
 MAIN_SRC = src/main.cpp
+CLI_SRCS = $(CLI_DIR)/command-parser.cpp \
+           $(CLI_DIR)/command-help.cpp \
+           $(CLI_DIR)/abe-commands.cpp \
+           $(CLI_DIR)/buffer-commands.cpp \
+           $(CLI_DIR)/signature-commands.cpp
+CLI_HEADERS = $(wildcard $(CLI_DIR)/*.h)
 SOURCE_NAMES = $(notdir $(SRCS:.cpp=))
+CLI_SOURCE_NAMES = $(notdir $(CLI_SRCS:.cpp=))
 
 PROJECT_HEADERS = $(wildcard $(INC_DIR)/hybrid_pq_cp_abe/*.h) $(wildcard $(CRYPTO_DIR)/*.h $(SIGNATURES_DIR)/*.h) $(VERSION_HEADER) $(CORE_DIR)/abe-internal.h
 RABE_HEADER = $(DEPS_INC_DIR)/rabe/rabe_ffi.h
@@ -109,7 +117,7 @@ CRYPTOPP_HEADERS = $(DEPS_INC_DIR)/cryptopp/aes.h $(DEPS_INC_DIR)/cryptopp/gcm.h
 GENERATED_HEADERS = $(RABE_HEADER) $(OQS_HEADER) $(CIRCL_HEADER) $(CRYPTOPP_HEADERS) $(COVERCRYPT_HEADER)
 COMMON_HEADERS = $(PROJECT_HEADERS) $(GENERATED_HEADERS)
 
-vpath %.cpp src $(SCHEMES_DIR) $(CORE_DIR) $(CRYPTO_DIR) $(SIGNATURES_DIR)
+vpath %.cpp src $(CLI_DIR) $(SCHEMES_DIR) $(CORE_DIR) $(CRYPTO_DIR) $(SIGNATURES_DIR)
 
 # Optional compiler cache.
 # Avoid $(shell ...) discovery on Windows: GNU Make for Windows captures shell
@@ -138,7 +146,7 @@ ifeq ($(COMPILER),msvc)
 
     STATIC_OBJS = $(addprefix $(STATIC_OBJ_DIR)/,$(addsuffix .obj,$(SOURCE_NAMES)))
     SHARED_OBJS = $(addprefix $(SHARED_OBJ_DIR)/,$(addsuffix .obj,$(SOURCE_NAMES)))
-    MAIN_OBJ = $(MAIN_OBJ_DIR)/main.obj
+    MAIN_OBJS = $(MAIN_OBJ_DIR)/main.obj $(addprefix $(MAIN_OBJ_DIR)/,$(addsuffix .obj,$(CLI_SOURCE_NAMES)))
 
     STATIC_LIB = $(BUILD_DIR)/libhybrid-pq-cp-abe.lib
     SHARED_LIB = $(BUILD_DIR)/libhybrid-pq-cp-abe.dll
@@ -194,8 +202,8 @@ else
     CORE_OBJ_DIR = $(OBJ_DIR)/core
     MAIN_OBJ_DIR = $(OBJ_DIR)/main
     OBJS = $(addprefix $(CORE_OBJ_DIR)/,$(addsuffix .o,$(SOURCE_NAMES)))
-    MAIN_OBJ = $(MAIN_OBJ_DIR)/main.o
-    DEPFILES = $(OBJS:.o=.d) $(MAIN_OBJ:.o=.d)
+    MAIN_OBJS = $(MAIN_OBJ_DIR)/main.o $(addprefix $(MAIN_OBJ_DIR)/,$(addsuffix .o,$(CLI_SOURCE_NAMES)))
+    DEPFILES = $(OBJS:.o=.d) $(MAIN_OBJS:.o=.d)
 
     STATIC_LIB = $(BUILD_DIR)/libhybrid-pq-cp-abe.a
     CORE_ARCHIVE = $(BUILD_DIR)/libhybrid-pq-cp-abe_core.a
@@ -410,8 +418,8 @@ $(STATIC_OBJ_DIR)/%.obj: %.cpp $(COMMON_HEADERS) Makefile $(DEPS_READY) | $(STAT
 $(SHARED_OBJ_DIR)/%.obj: %.cpp $(COMMON_HEADERS) Makefile $(DEPS_READY) | $(SHARED_OBJ_DIR)
 	$(CXX) $(CXXFLAGS) $(DLL_DEFINE) /Fo"$(subst /,\,$@)" /c "$<"
 
-$(MAIN_OBJ): $(MAIN_SRC) $(COMMON_HEADERS) Makefile $(DEPS_READY) | $(MAIN_OBJ_DIR)
-	$(CXX) $(CXXFLAGS) /Fo"$(subst /,\,$@)" /c "$(MAIN_SRC)"
+$(MAIN_OBJ_DIR)/%.obj: %.cpp $(COMMON_HEADERS) $(CLI_HEADERS) Makefile $(DEPS_READY) | $(MAIN_OBJ_DIR)
+	$(CXX) $(CXXFLAGS) /Fo"$(subst /,\,$@)" /c "$<"
 
 static: $(STATIC_LIB) $(PUBLISHED_CIRCL_DLL) $(PUBLISHED_CIRCL_COMPAT_DLL)
 
@@ -443,8 +451,8 @@ install: $(EXEC) static shared $(CIRCL_DLL) $(CIRCL_IMPORT_LIB) $(CIRCL_COMPAT_D
 benchmark-bridge:
 	@powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/build-benchmark-bridge.ps1
 
-$(EXEC): $(MAIN_OBJ) $(STATIC_LIB) $(CIRCL_IMPORT_LIB) $(CIRCL_DLL) $(CIRCL_COMPAT_DLL) Makefile | $(BUILD_DIR)
-	$(CXX) /nologo /Fe:"$(subst /,\,$@)" "$(subst /,\,$(MAIN_OBJ))" $(LDFLAGS) "$(subst /,\,$(STATIC_LIB))" $(foreach l,$(WIN_LINK_DEPS),"$(subst /,\,$(l))") $(WIN_SYSTEM_LIBS)
+$(EXEC): $(MAIN_OBJS) $(STATIC_LIB) $(CIRCL_IMPORT_LIB) $(CIRCL_DLL) $(CIRCL_COMPAT_DLL) Makefile | $(BUILD_DIR)
+	$(CXX) /nologo /Fe:"$(subst /,\,$@)" $(foreach o,$(MAIN_OBJS),"$(subst /,\,$(o))") $(LDFLAGS) "$(subst /,\,$(STATIC_LIB))" $(foreach l,$(WIN_LINK_DEPS),"$(subst /,\,$(l))") $(WIN_SYSTEM_LIBS)
 	@copy /Y "$(subst /,\,$(CIRCL_DLL))" "$(subst /,\,$(BUILD_DIR))\" >nul
 	@copy /Y "$(subst /,\,$(CIRCL_COMPAT_DLL))" "$(subst /,\,$(BUILD_DIR))\" >nul
 	@echo Done! Executable: $@
@@ -478,9 +486,9 @@ $(CORE_OBJ_DIR)/%.o: %.cpp $(COMMON_HEADERS) Makefile $(DEPS_READY)
 	@mkdir -p $(CORE_OBJ_DIR)
 	$(CXX) $(CXXFLAGS) -c "$<" -o "$@"
 
-$(MAIN_OBJ): $(MAIN_SRC) $(COMMON_HEADERS) Makefile $(DEPS_READY)
+$(MAIN_OBJ_DIR)/%.o: %.cpp $(COMMON_HEADERS) $(CLI_HEADERS) Makefile $(DEPS_READY)
 	@mkdir -p $(MAIN_OBJ_DIR)
-	$(CXX) $(CXXFLAGS) $(CLI_CXXFLAGS) -c "$(MAIN_SRC)" -o "$@"
+	$(CXX) $(CXXFLAGS) $(CLI_CXXFLAGS) -c "$<" -o "$@"
 
 static: $(STATIC_LIB)
 
@@ -550,9 +558,9 @@ else
 endif
 	@echo Done! Benchmark primitive bridge: $@
 
-$(EXEC): $(MAIN_OBJ) $(STATIC_LIB) $(STATIC_LIBS_GCC) Makefile
+$(EXEC): $(MAIN_OBJS) $(STATIC_LIB) $(STATIC_LIBS_GCC) Makefile
 	@mkdir -p $(BUILD_DIR)
-	$(CXX) $(MAIN_OBJ) -o $(EXEC) $(STATIC_LIB) $(STATIC_LIBS_GCC) $(LDFLAGS) $(CLI_LDFLAGS)
+	$(CXX) $(MAIN_OBJS) -o $(EXEC) $(STATIC_LIB) $(STATIC_LIBS_GCC) $(LDFLAGS) $(CLI_LDFLAGS)
 	@echo Done! Executable: $(EXEC)
 
 clean:

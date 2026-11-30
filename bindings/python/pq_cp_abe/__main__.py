@@ -5,12 +5,25 @@ import base64
 import os
 from pathlib import Path
 import sys
+import time
 
 from .api import functional as api, legacy
 from .models import Scheme
+from .signatures import (SignatureKey, verify_document, verify_ciphertext,
+                         decrypt_and_verify_document_file)
+from .user_profile import SignatureAlgorithm, DocumentFormat
 from .utils.errors import check_status
 
 _SCHEMES = {scheme.name.lower(): scheme for scheme in Scheme}
+_SIGNATURE_ALGORITHMS = {
+    "mldsa44-ed25519": SignatureAlgorithm.ML_DSA_44_ED25519,
+    "mldsa65-ed25519": SignatureAlgorithm.ML_DSA_65_ED25519,
+    "mldsa87-ed448": SignatureAlgorithm.ML_DSA_87_ED448,
+    "mldsa87-ecdsa-p384": SignatureAlgorithm.ML_DSA_87_ECDSA_P384,
+    "mldsa44": SignatureAlgorithm.ML_DSA_44,
+    "mldsa65": SignatureAlgorithm.ML_DSA_65,
+    "mldsa87": SignatureAlgorithm.ML_DSA_87,
+}
 _FILE_FIELDS = {
     "setup": ("file",),
     "genkey": ("master-key", "attributes", "user-key"),
@@ -25,8 +38,22 @@ _POSITIONS = {
     "add_dimension": ("master-key", "dimension-json", "new-prefix"),
     "add_attribute": ("master-key", "dimension", "attribute", "new-prefix", "after"),
     "test-buf": ("public-key", "user-key"),
+    "signature_keygen": ("algorithm", "private-key", "public-key"),
+    "signature_csr": ("private-key", "subject", "csr"),
+    "signature_cert": ("private-key", "subject", "certificate"),
+    "document_sign": ("private-key", "certificate", "input", "output"),
+    "document_verify": ("certificate", "input"),
+    "document_encrypt": ("public-key", "private-key", "certificate", "input", "policy", "ciphertext"),
+    "document_decrypt": ("user-key", "certificate", "ciphertext", "output"),
+    "ciphertext_sign": ("private-key", "ciphertext", "envelope"),
+    "ciphertext_verify": ("algorithm", "public-key", "envelope", "ciphertext"),
+    "document_countersign": ("private-key", "server-certificate", "user-certificate", "user-key", "ciphertext", "public-key", "policy", "output"),
+    "document_migrate": ("private-key", "certificate", "user-key", "verification-key", "ciphertext", "output"),
     "version": (),
 }
+_SIGNATURE_COMMANDS = {"signature_keygen", "signature_csr", "signature_cert", "document_sign", "document_verify",
+                       "document_encrypt", "document_decrypt", "ciphertext_sign", "ciphertext_verify",
+                       "document_countersign", "document_migrate"}
 _ALIASES = {"setup-pqc": "setup", "encrypt-pqc": "encrypt", "decrypt-pqc": "decrypt"}
 _ACTIONS = {"setup": "with-signing-keys", "encrypt": "sign", "decrypt": "verify"}
 _SIGNATURE_FIELDS = {"signing-key", "verification-key"}
@@ -67,7 +94,9 @@ def _parser():
         prog="pq-cp-abe", usage="%(prog)s <command> [options] [arguments]", allow_abbrev=False,
         description="PQ-CP-ABE Python CLI. Use <command> --help for command arguments.",
         epilog="Commands: setup, genkey, encrypt, decrypt, setup_buffer, genkey_buffer, "
-               "encrypt_buffer, decrypt_buffer, add_dimension, add_attribute, version, help")
+               "encrypt_buffer, decrypt_buffer, add_dimension, add_attribute, signature_keygen, signature_csr, "
+               "signature_cert, document_sign, document_verify, document_encrypt, document_decrypt, "
+               "ciphertext_sign, ciphertext_verify, document_countersign, document_migrate, version, help")
     aliases = parser.add_mutually_exclusive_group()
     for command in _FILE_FIELDS:
         aliases.add_argument(f"--{command}", dest="command", action="store_const", const=command,
@@ -78,6 +107,12 @@ def _parser():
     parser.add_argument("--mode", choices=("classic", "post_quantum", "hybridized"), help="CoverCrypt encapsulation mode")
     parser.add_argument("--aes-bits", type=int, choices=(128, 192, 256))
     parser.add_argument("--ml-dsa", type=int, choices=(44, 65, 87))
+    parser.add_argument("--format", choices=("pdf",), default="pdf", help="Embedded document format")
+    parser.add_argument("--index", type=int, default=0, help="Signature index for verification")
+    parser.add_argument("--at", type=int, help="Verification time as Unix seconds")
+    parser.add_argument("--allow-old-revision", action="store_true", help="Do not require the selected signature to cover the final PDF revision")
+    parser.add_argument("--metadata", default="", help="Request metadata bound by ciphertext signatures")
+    parser.add_argument("--valid-days", type=int, default=365, help="Self-signed certificate validity in days")
     parser.add_argument("--version", "-v", action="store_true")
     parser.add_argument("--test", action="store_true", help="Run the native self-test")
     parser.add_argument("--pqc", action="store_true", help=argparse.SUPPRESS)
@@ -107,7 +142,7 @@ def _resolve(parser, options):
     signed = invoked in _ALIASES or options.pqc or modern_signing
     if signed and action is None:
         fail(f"Signature options are not valid for {command}")
-    if options.aes_bits is not None and base != "encrypt":
+    if options.aes_bits is not None and base != "encrypt" and command not in ("document_encrypt", "document_countersign"):
         fail("--aes-bits is for encryption")
     if options.ml_dsa is not None and (base not in ("setup", "encrypt") or not signed):
         fail("--ml-dsa requires --with-signing-keys on setup or --sign on encryption")
@@ -166,7 +201,110 @@ def _buffer_command(command, args, scheme, signed, aes_bits, ml_dsa):
         sys.stdout.buffer.write(b"Decrypted Buffer: " + result + b"\n")
 
 
+def _signature_algorithm(value):
+    try:
+        return SignatureAlgorithm(int(value))
+    except (TypeError, ValueError):
+        try:
+            return _SIGNATURE_ALGORITHMS[str(value).lower()]
+        except KeyError as error:
+            raise ValueError("Unknown signature algorithm; use mldsa44, mldsa65, mldsa87, "
+                             "mldsa44-ed25519, mldsa65-ed25519, mldsa87-ed448, or mldsa87-ecdsa-p384") from error
+
+
+def _write_new(path, payload):
+    target = Path(path)
+    if target.exists():
+        raise FileExistsError(f"Refusing to overwrite existing file: {target}")
+    target.write_bytes(payload)
+    print(f"Wrote {target}")
+
+
+def _load_signature_key(path):
+    return SignatureKey.from_encoded(Path(path).read_bytes())
+
+
+def _document_format(options):
+    return DocumentFormat.PDF
+
+
+def _signature_command(command, args, options):
+    fmt = _document_format(options)
+    scheme = _SCHEMES[options.scheme]
+    aes_bits = options.aes_bits or 256
+    require_current = not options.allow_old_revision
+    if options.index < 0:
+        raise ValueError("--index must be nonnegative")
+    if options.valid_days <= 0:
+        raise ValueError("--valid-days must be positive")
+
+    if command == "signature_keygen":
+        algorithm = _signature_algorithm(args[0])
+        with SignatureKey.generate(algorithm) as key:
+            _write_new(args[1], key.export())
+            _write_new(args[2], key.public_key)
+        return
+
+    key_path = args[1] if command == "document_encrypt" else args[0]
+    with (_load_signature_key(key_path) if command not in ("document_verify", "document_decrypt", "ciphertext_verify") else _nullcontext()) as key:
+        if command == "signature_csr":
+            _write_new(args[2], key.csr(args[1]))
+        elif command == "signature_cert":
+            now = int(time.time())
+            _write_new(args[2], key.issue_certificate(args[1], not_before=now - 60,
+                                                      not_after=now + options.valid_days * 86400))
+        elif command == "document_sign":
+            document = Path(args[2]).read_bytes()
+            certificate = Path(args[1]).read_bytes()
+            _write_new(args[3], key.sign_document(document, certificate, format=fmt))
+        elif command == "document_verify":
+            algorithm = verify_document(Path(args[1]).read_bytes(), Path(args[0]).read_bytes(),
+                                        format=fmt, index=options.index, at=options.at,
+                                        require_current_revision=require_current)
+            print(f"Signature valid: {algorithm.name} ({int(algorithm)})")
+        elif command == "document_encrypt":
+            key.encrypt_and_sign_file(args[0], args[2], args[3], args[4], args[5],
+                                      format=fmt, scheme=scheme, aes_key_bits=aes_bits)
+            print(f"Wrote {args[5]}")
+        elif command == "document_decrypt":
+            decrypt_and_verify_document_file(args[0], args[1], args[2], args[3],
+                                             format=fmt, index=options.index, at=options.at,
+                                             require_current_revision=require_current)
+            print(f"Wrote {args[3]}")
+        elif command == "ciphertext_sign":
+            _write_new(args[2], key.sign_ciphertext(Path(args[1]).read_bytes(),
+                                                    metadata=options.metadata.encode()))
+        elif command == "ciphertext_verify":
+            ciphertext = verify_ciphertext(Path(args[2]).read_bytes(), Path(args[1]).read_bytes(),
+                                           _signature_algorithm(args[0]),
+                                           expected_metadata=options.metadata.encode())
+            _write_new(args[3], ciphertext)
+        elif command == "document_countersign":
+            user_key = base64.b64decode(Path(args[3]).read_bytes())
+            abe_public = base64.b64decode(Path(args[5]).read_bytes())
+            updated = key.countersign_document(
+                Path(args[4]).read_bytes(), Path(args[2]).read_bytes(), Path(args[1]).read_bytes(),
+                user_key, abe_public, args[6], format=fmt, scheme=scheme, aes_key_bits=aes_bits,
+                at=options.at)
+            _write_new(args[7], updated)
+        elif command == "document_migrate":
+            key.update_legacy_file(args[1], args[2], args[3], args[4], args[5], format=fmt)
+            print(f"Wrote {args[5]}")
+        else:
+            raise ValueError(f"Unsupported signature command: {command}")
+
+
+class _nullcontext:
+    def __enter__(self):
+        return None
+    def __exit__(self, *_):
+        return False
+
+
 def _run(command, args, options, signed, modern_signing):
+    if command in _SIGNATURE_COMMANDS:
+        _signature_command(command, args, options)
+        return
     scheme = _SCHEMES[options.scheme]
     if command == "setup":
         if signed:

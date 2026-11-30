@@ -118,3 +118,23 @@ pq-cp-abe --encrypt --scheme covercrypt --sign --public-key demo_pk.key \
 pq-cp-abe --decrypt --verify --user-key user.key \
   --verification-key demo_ml-dsa_pk.key --ciphertext data.enc --output recovered.txt
 ```
+
+## Embedded document-signature commands
+
+The native CLI, Python CLI and Node/WASM CLI use the same command names for the new embedded-signature workflows. PDF is the first supported document adapter; pass `--format pdf` explicitly when scripting for future format compatibility.
+
+~~~sh
+pq-cp-abe signature_keygen mldsa65-ed25519 signing.key signing.pub
+pq-cp-abe signature_csr signing.key "CN=User" user.csr
+pq-cp-abe signature_cert --valid-days 365 signing.key "CN=User" user.der
+pq-cp-abe document_sign signing.key user.der input.pdf signed.pdf
+pq-cp-abe document_verify user.der signed.pdf
+pq-cp-abe document_encrypt --scheme ac17 cpabe_pk.key signing.key user.der input.pdf "admin and it" document.ct
+pq-cp-abe document_decrypt user.key user.der document.ct recovered.pdf
+pq-cp-abe ciphertext_sign --metadata request-123 signing.key document.ct document.env
+pq-cp-abe ciphertext_verify --metadata request-123 mldsa65-ed25519 signing.pub document.env recovered.ct
+~~~
+
+Supported signature selectors are `mldsa44`, `mldsa65`, `mldsa87`, `mldsa44-ed25519`, `mldsa65-ed25519`, `mldsa87-ed448` and `mldsa87-ecdsa-p384`. Advanced commands are `document_countersign` for the trusted-server decrypt/verify/countersign/re-encrypt flow and `document_migrate` for converting a verified legacy signed ciphertext into a newly embedded document signature.
+
+Verification accepts `--index N`, `--at UNIX_SECONDS` and `--allow-old-revision`. The certificate supplied to `document_verify` is pinned explicitly; the CLI does not perform network revocation lookup. `signature_cert` is a self-signed convenience command, not a production CA/PKIX enrollment service. Signing-key exports are unencrypted SDK expanded-key data and must be protected as secrets. Applications using `ciphertext_sign` remain responsible for nonce/request-id storage and replay prevention.

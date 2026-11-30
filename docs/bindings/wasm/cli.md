@@ -97,3 +97,23 @@ Relevant files:
 `api.setupFiles`, `api.encryptFile` and `api.decryptFile` from JavaScript operate on the **Emscripten virtual filesystem**. Transfer data with `api.native.FS.writeFile` / `readFile`. The Node CLI explicitly bridges filesystem data to/from real host paths.
 
 For JS modules and types see the [WASM API reference](api.md); for the native executable see [the native CLI guide](../../native/cli.md).
+
+## Embedded PDF signatures and document encryption
+
+The Node/WASM CLI exposes the same document-signature command names as the native and Python CLIs:
+
+~~~sh
+npx @wanthinnn/pq-cp-abe signature_keygen mldsa65-ed25519 signing.key signing.pub
+npx @wanthinnn/pq-cp-abe signature_csr signing.key "CN=User" user.csr
+npx @wanthinnn/pq-cp-abe signature_cert --valid-days 365 signing.key "CN=User" user.der
+npx @wanthinnn/pq-cp-abe document_sign signing.key user.der input.pdf signed.pdf
+npx @wanthinnn/pq-cp-abe document_verify user.der signed.pdf
+npx @wanthinnn/pq-cp-abe document_encrypt --scheme ac17 cpabe_pk.key signing.key user.der input.pdf "admin and it" document.ct
+npx @wanthinnn/pq-cp-abe document_decrypt user.key user.der document.ct recovered.pdf
+npx @wanthinnn/pq-cp-abe ciphertext_sign --metadata request-123 signing.key document.ct document.env
+npx @wanthinnn/pq-cp-abe ciphertext_verify --metadata request-123 mldsa65-ed25519 signing.pub document.env recovered.ct
+~~~
+
+The supported signing selectors are `mldsa44`, `mldsa65`, `mldsa87`, `mldsa44-ed25519`, `mldsa65-ed25519`, `mldsa87-ed448` and `mldsa87-ecdsa-p384`. Advanced commands `document_countersign` and `document_migrate` expose the trusted-server and legacy-migration workflows. Verification supports `--index`, `--at` and `--allow-old-revision`; `--metadata` binds application request metadata to an outer ciphertext signature.
+
+The CLI reads/writes real host files while cryptographic work runs in WASM. Signing private-key exports are unencrypted SDK expanded-key data. `signature_cert` is only a self-signed convenience flow; production PKIX/revocation and replay tracking remain outside the CLI.

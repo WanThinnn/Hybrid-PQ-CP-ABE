@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const cli = process.argv[2] ?? fileURLToPath(new URL('../../bindings/wasm/cli.mjs', import.meta.url));
 const config = fileURLToPath(new URL('../../scripts/covercrypt-demo.json', import.meta.url));
+const samplePdf = fileURLToPath(new URL('../../vendor/pqc-underskrift/tests/fixtures/sample.pdf', import.meta.url));
 const cwd = mkdtempSync(join(tmpdir(), 'pq-cp-abe-wasm-cli-'));
 const env = { ...process.env, HCPABE_COVERCRYPT_CONFIG: config, HCPABE_COVERCRYPT_MODE: 'hybridized' };
 const invoke = (args, success = true) => {
@@ -50,7 +51,23 @@ try {
     'pk', 'sign', 'buffer message', 'admin', 'buffer-cipher');
   assert.match(call('decrypt_buffer', '--verify', 'buffer-user', 'verify', 'buffer-cipher').stdout,
     /Decrypted Buffer: buffer message/);
-  console.log('PASS npm CLI 6.1: named flags, legacy setup, both growth operations and signed buffers');
+
+  writeFileSync(join(cwd, 'sample.pdf'), readFileSync(samplePdf));
+  call('signature_keygen', 'mldsa65-ed25519', 'doc-signing.key', 'doc-signing.pub');
+  call('signature_csr', 'doc-signing.key', 'CN=CLI Test', 'doc.csr');
+  call('signature_cert', '--valid-days', '2', 'doc-signing.key', 'CN=CLI Test', 'doc.der');
+  call('document_sign', 'doc-signing.key', 'doc.der', 'sample.pdf', 'signed.pdf');
+  assert.match(call('document_verify', 'doc.der', 'signed.pdf').stdout, /Signature valid:/);
+  call('document_encrypt', '--scheme', 'covercrypt', 'demo_pk.key', 'doc-signing.key', 'doc.der',
+    'sample.pdf', attributes, 'document.ct');
+  call('document_decrypt', 'user.key', 'doc.der', 'document.ct', 'document.pdf');
+  assert.deepEqual(readFileSync(join(cwd, 'document.pdf')).subarray(0, 5), Buffer.from('%PDF-'));
+  call('ciphertext_sign', '--metadata', 'request-1', 'doc-signing.key', 'document.ct', 'document.env');
+  call('ciphertext_verify', '--metadata', 'request-1', 'mldsa65-ed25519', 'doc-signing.pub',
+    'document.env', 'document-recovered.ct');
+  assert.deepEqual(readFileSync(join(cwd, 'document-recovered.ct')), readFileSync(join(cwd, 'document.ct')));
+
+  console.log('PASS npm CLI: legacy commands plus embedded document signatures and ciphertext envelopes');
 } finally {
   rmSync(cwd, { recursive: true, force: true });
 }
