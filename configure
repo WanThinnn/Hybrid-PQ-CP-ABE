@@ -53,10 +53,20 @@ root_run() {
     else fail 'sudo/root access is required to install system packages'; fi
 }
 download() { curl --fail --location --proto '=https' --tlsv1.2 "$1" -o "$2"; }
-go_ok() {
+# Check the actual toolchain selected for CIRCL, including cached Go auto-toolchains.
+# Checking `go version` at repository root can report a different version.
+go_required_version() {
+    awk '$1 == "go" { print $2; exit }' "$ROOT/bindings/ffi/circl/go.mod"
+}
+go_selected_version() {
     have go || return 1
-    version=$(go version 2>/dev/null) || return 1
-    printf '%s\n' "$version" | awk '{sub(/^go/, "", $3); split($3,v,"."); exit !(v[1]>1 || (v[1]==1 && v[2]>=24))}'
+    (cd "$ROOT/bindings/ffi/circl" && GOPROXY=off GONOPROXY=none go version 2>/dev/null)
+}
+go_ok() {
+    required=$(go_required_version)
+    [ -n "$required" ] || return 1
+    selected=$(go_selected_version) || return 1
+    version_at_least "$selected" "$required"
 }
 make_ok() {
     have make || return 1
@@ -108,7 +118,7 @@ check_wasm() {
 
     go_min=$(awk '$1 == "go" { print $2; exit }' "$ROOT/bindings/ffi/circl/go.mod")
     # Allow the module to select an already cached Go toolchain.
-    if version=$(cd "$ROOT/bindings/ffi/circl" && GOPROXY=off GONOPROXY=none go version 2>/dev/null) &&
+    if version=$(go_selected_version) &&
         version_at_least "$version" "$go_min"; then
         echo "[OK] $version"
     else echo "[MISSING] Go >= $go_min for bindings/ffi/circl"; missing=1; fi
@@ -148,7 +158,7 @@ refresh_path() {
     # Custom toolchains and hermetic checks can opt out of implicit host paths.
     # Keep discovery enabled by default for ordinary fresh-machine setup.
     if [ "${HCPABE_CONFIGURE_DISCOVER_PATHS:-1}" = 0 ]; then return 0; fi
-    PATH="$ROOT/build/tools/go/bin:${HOME}/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+    PATH="$ROOT/build/tools/go/bin:/usr/local/go/bin:${HOME}/go/bin:${HOME}/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
     if have brew; then PATH="$(brew --prefix)/opt/make/libexec/gnubin:$PATH"; fi
     export PATH
 }
@@ -356,8 +366,8 @@ done
 if ! make_ok; then
     echo '[MISSING] GNU Make >= 4'; missing=1
 fi
-if go_ok; then echo "[OK] $(go version)";
-else echo '[MISSING] Go >= 1.24'; missing=1; fi
+if go_ok; then echo "[OK] Go for CIRCL: $(go_selected_version) ($(command -v go))";
+else echo "[MISSING] Go >= $(go_required_version) for bindings/ffi/circl (selected module toolchain unavailable)"; missing=1; fi
 if ! python3 "$ROOT/scripts/check-python-toolchain.py"; then missing=1; fi
 if [ "$missing" = 1 ]; then
     echo 'Run ./configure --install to install missing tools.'

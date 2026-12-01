@@ -10,7 +10,7 @@ fi
 
 _hcpabe_previous_path=$PATH
 _hcpabe_root=$PWD
-PATH="$_hcpabe_root/build/tools/go/bin:$HOME/.cargo/bin:/opt/homebrew/opt/make/libexec/gnubin:/usr/local/opt/make/libexec/gnubin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+PATH="$_hcpabe_root/build/tools/go/bin:/usr/local/go/bin:$HOME/go/bin:$HOME/.cargo/bin:/opt/homebrew/opt/make/libexec/gnubin:/usr/local/opt/make/libexec/gnubin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 export PATH
 
 _hcpabe_wasm=0
