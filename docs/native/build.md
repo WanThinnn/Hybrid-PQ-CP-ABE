@@ -336,7 +336,7 @@ gcc --version
 With the SDK path assigned to `SDK`, the corresponding C compilation command is:
 
 ```sh
-gcc -std=c17 -DUSE_DLL -I"$SDK/include" demo.c "$SDK/lib/libhybrid-pq-cp-abe_dll.lib" -o demo.exe
+g++ -std=c++17 -DUSE_DLL -I"$SDK/include" demo.c "$SDK/lib/libhybrid-pq-cp-abe_dll.lib" -o demo.exe
 ```
 
 Use a Bash SDK path such as `/c/Users/alex/Downloads/...`, and keep the two

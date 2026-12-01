@@ -60,6 +60,14 @@ func build() error {
 	// C flag invalidates CGO only when the native ABI or library actually changes.
 	identity := hex.EncodeToString(hash.Sum(nil))
 	env := os.Environ()
+	versionFile := os.Getenv("VERSION_FILE")
+	if versionFile == "" {
+		versionFile = "VERSION"
+	}
+	if !filepath.IsAbs(versionFile) {
+		versionFile = filepath.Join(root, versionFile)
+	}
+	env = replaceEnv(env, "VERSION_FILE", versionFile)
 	env = replaceEnv(env, "CGO_ENABLED", "1")
 	env = replaceEnv(env, "CGO_CFLAGS", strings.TrimSpace(os.Getenv("CGO_CFLAGS")+" -DHCPABE_VAULT_NATIVE_"+identity))
 	env = replaceEnv(env, "PATH", output+string(os.PathListSeparator)+os.Getenv("PATH"))
@@ -73,13 +81,13 @@ func build() error {
 		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 		return cmd.Run()
 	}
-	if err := command("build", "-trimpath", "-o", filepath.Join(output, executable), "./cmd/vault-plugin-abe"); err != nil {
+	if err := command("build", "-buildvcs=false", "-trimpath", "-o", filepath.Join(output, executable), "./cmd/vault-plugin-abe"); err != nil {
 		return err
 	}
 	fmt.Println("Vault plugin:", filepath.Join(output, executable))
 	fmt.Println("Native ABI fingerprint:", identity)
 	if *tests {
-		return command("test", "-count=1", "-v", "./...")
+		return command("test", "-buildvcs=false", "-timeout=20m", "-count=1", "-v", "./...")
 	}
 	return nil
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-package abe
+package authority
 
 import (
 	"bytes"
@@ -65,7 +65,14 @@ func TestAllSchemesAndSignatures(t *testing.T) {
 					params["config_json"] = testConfig
 				}
 				setup := request(t, b, storage, "setup", params, false)
-				version, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "VERSION"))
+				versionFile := os.Getenv("VERSION_FILE")
+				if versionFile == "" {
+					versionFile = "VERSION"
+				}
+				if !filepath.IsAbs(versionFile) {
+					versionFile = filepath.Join("..", "..", "..", "..", "..", versionFile)
+				}
+				version, err := os.ReadFile(versionFile)
 				if err != nil {
 					t.Fatal(err)
 				}

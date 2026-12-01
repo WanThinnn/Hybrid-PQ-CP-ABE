@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-package abe
+package authority
 
 /*
 #include "hybrid_pq_cp_abe/hybrid-pq-cp-abe.h"
@@ -23,12 +23,14 @@ func pathSetup(b *abeBackend) *framework.Path {
 	return &framework.Path{
 		Pattern: "setup",
 		Fields: map[string]*framework.FieldSchema{
-			"scheme":            {Type: framework.TypeString, Description: "ac17, tkn20 or covercrypt", Default: "ac17"},
-			"pqc":               {Type: framework.TypeBool, Description: "Enable ML-DSA signatures", Default: false},
-			"config_json":       {Type: framework.TypeString, Description: "Covercrypt JSON text containing a dimensions array; CLI: config_json=@file.json"},
-			"mode":              {Type: framework.TypeString, Description: "Covercrypt mode: classic, post_quantum or hybridized", Default: "hybridized"},
-			"create_only":       {Type: framework.TypeBool, Description: "Refuse to replace any existing authority", Default: false},
-			"public_key_format": {Type: framework.TypeString, Description: "auto, base64 or reference", Default: "auto"},
+			"ml_dsa_parameter_set": {Type: framework.TypeInt, Default: 87},
+			"signing_algorithm":    {Type: framework.TypeInt, Default: -1, Description: "Independent agency signing identity: 0/1/2/3/44/65/87; -1 disables. Does not replace legacy pqc keys."},
+			"scheme":               {Type: framework.TypeString, Description: "ac17, tkn20 or covercrypt", Default: "ac17"},
+			"pqc":                  {Type: framework.TypeBool, Description: "Enable ML-DSA signatures", Default: false},
+			"config_json":          {Type: framework.TypeString, Description: "Covercrypt JSON text containing a dimensions array; CLI: config_json=@file.json"},
+			"mode":                 {Type: framework.TypeString, Description: "Covercrypt mode: classic, post_quantum or hybridized", Default: "hybridized"},
+			"create_only":          {Type: framework.TypeBool, Description: "Refuse to replace any existing authority", Default: false},
+			"public_key_format":    {Type: framework.TypeString, Description: "auto, base64 or reference", Default: "auto"},
 		},
 		Operations: map[logical.Operation]framework.OperationHandler{
 			logical.UpdateOperation: &framework.PathOperation{Callback: b.pathSetupWrite},
@@ -60,6 +62,10 @@ func (b *abeBackend) pathSetupWrite(ctx context.Context, req *logical.Request, d
 	}
 	scheme := data.Get("scheme").(string)
 	signed := data.Get("pqc").(bool)
+	parameter := data.Get("ml_dsa_parameter_set").(int)
+	if parameter != 44 && parameter != 65 && parameter != 87 {
+		return logical.ErrorResponse("invalid ml_dsa_parameter_set"), nil
+	}
 	cScheme, err := nativeScheme(scheme)
 	if err != nil {
 		return logical.ErrorResponse(err.Error()), nil
@@ -93,7 +99,7 @@ func (b *abeBackend) pathSetupWrite(ctx context.Context, req *logical.Request, d
 		defer FreeCString(cJSON)
 		status = C.hybrid_cpabe_covercrypt_setupBuffer_from_json(cJSON, cMode, &pk, &pkLen, &msk, &mskLen)
 		if status == C.HCPABE_SUCCESS && signed {
-			status = C.ml_dsa_87_generate_keypair(&pqcPK, &pqcPKLen, &pqcSK, &pqcSKLen)
+			status = C.ml_dsa_generate_keypair(C.int(parameter), &pqcPK, &pqcPKLen, &pqcSK, &pqcSKLen)
 			// The raw keypair API frees its buffers internally on failure.
 			if status != C.HCPABE_SUCCESS {
 				pqcPK = nil
@@ -101,8 +107,8 @@ func (b *abeBackend) pathSetupWrite(ctx context.Context, req *logical.Request, d
 			}
 		}
 	} else if signed {
-		status = C.hybrid_cpabe_setupBuffer_with_pqc_scheme(&pk, &pkLen, &msk, &mskLen,
-			&pqcPK, &pqcPKLen, &pqcSK, &pqcSKLen, cScheme)
+		status = C.hybrid_cpabe_setupBuffer_with_ml_dsa(&pk, &pkLen, &msk, &mskLen,
+			&pqcPK, &pqcPKLen, &pqcSK, &pqcSKLen, cScheme, C.int(parameter))
 	} else {
 		status = C.hybrid_cpabe_setupBuffer_with_scheme(&pk, &pkLen, &msk, &mskLen, cScheme)
 	}
@@ -113,7 +119,9 @@ func (b *abeBackend) pathSetupWrite(ctx context.Context, req *logical.Request, d
 		Format: 1, Revision: 1, Scheme: scheme,
 		PK: C.GoBytes(unsafe.Pointer(pk), C.int(pkLen)), MSK: C.GoBytes(unsafe.Pointer(msk), C.int(mskLen)),
 	}
+	defer state.clearSecrets()
 	if signed {
+		state.PQCParameter = parameter
 		state.PQCPublic = C.GoBytes(unsafe.Pointer(pqcPK), C.int(pqcPKLen))
 		state.PQCSecret = C.GoBytes(unsafe.Pointer(pqcSK), C.int(pqcSKLen))
 		if scheme == "covercrypt" {
@@ -126,6 +134,15 @@ func (b *abeBackend) pathSetupWrite(ctx context.Context, req *logical.Request, d
 	if scheme == "covercrypt" {
 		state.Config = json.RawMessage(config)
 		state.Mode = mode
+	}
+	algorithm := data.Get("signing_algorithm").(int)
+	if algorithm != -1 {
+		if !validSigningAlgorithm(algorithm) {
+			return logical.ErrorResponse("invalid signing_algorithm"), nil
+		}
+		if err := generateSigningIdentity(state, algorithm); err != nil {
+			return logical.ErrorResponse(err.Error()), nil
+		}
 	}
 	if err := saveAuthority(ctx, req.Storage, state); err != nil {
 		return nil, err

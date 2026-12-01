@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-package abe
+package authority
 
 import (
 	"context"
+	signing "github.com/WanThinnn/vault-plugin-abe/plugin/signatures"
 	"strings"
 	"sync"
 
@@ -41,6 +42,7 @@ func backend() *abeBackend {
 			pathAuthority(&b),
 			pathSetup(&b),
 			pathAddDimension(&b),
+			pathAddAttribute(&b),
 			pathGenKey(&b),
 			pathEncrypt(&b),
 			pathDecrypt(&b),
@@ -48,6 +50,7 @@ func backend() *abeBackend {
 		},
 		BackendType: logical.TypeLogical,
 	}
+	b.Paths = append(b.Paths, signing.Paths(b.withSigningAuthority)...)
 
 	return &b
 }

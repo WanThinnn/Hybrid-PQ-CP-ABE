@@ -373,11 +373,11 @@ endif
 
 ifeq ($(PLATFORM),linux)
 vault: shared
-	go run scripts/build-vault.go
+	VERSION_FILE="$(abspath $(VERSION_FILE))" go run scripts/build-vault.go
 
 test-vault: shared
-	go run scripts/build-vault.go -test
-	python3 plugins/vault/tests/test_vault.py --docker --raft
+	VERSION_FILE="$(abspath $(VERSION_FILE))" go run scripts/build-vault.go -test
+	VERSION_FILE="$(abspath $(VERSION_FILE))" python3 plugins/vault/tests/test_vault.py --docker --raft
 
 clean-vault:
 	@echo "Removing Vault output: $(BUILD_DIR)/vault"

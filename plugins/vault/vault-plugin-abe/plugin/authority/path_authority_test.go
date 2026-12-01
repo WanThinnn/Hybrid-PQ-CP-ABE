@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-package abe
+package authority
 
 import (
 	"bytes"
@@ -39,7 +39,8 @@ func TestPublicAuthorityRecoveryAndReference(t *testing.T) {
 				t.Fatal("recovery changed public identity")
 			}
 			allowed := map[string]bool{"public_key": true, "public_key_format": true, "public_key_fingerprint": true,
-				"contract_version": true, "scheme": true, "pqc": true, "native_version": true, "revision": true,
+				"ml_dsa_parameter_set": true,
+				"contract_version":     true, "scheme": true, "pqc": true, "native_version": true, "revision": true,
 				"pqc_public_key": true, "config_json": true, "mode": true}
 			for field := range public {
 				if !allowed[field] {

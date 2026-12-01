@@ -85,6 +85,9 @@ int covercrypt_add_attributeBuffer(const unsigned char *msk, size_t mskLen, cons
                                    size_t *pkLen, unsigned char **mskOut, size_t *mskOutLen);
 int covercrypt_add_dimensionBuffer(const unsigned char *msk, size_t mskLen, const char *dimensionJson,
                                    unsigned char **pkOut, size_t *pkLen, unsigned char **mskOut, size_t *mskOutLen);
+int covercrypt_add_attributeBuffer_with_mode(const unsigned char *msk, size_t mskLen, const char *dimension,
+    const char *attribute, const char *after, int mode, unsigned char **pkOut, size_t *pkLen,
+    unsigned char **mskOut, size_t *mskOutLen);
 int covercrypt_add_dimensionBuffer_with_mode(const unsigned char *msk, size_t mskLen, const char *json, int mode,
                                              unsigned char **pkOut, size_t *pkLen, unsigned char **mskOut, size_t *mskOutLen);
 int covercrypt_add_attribute(const char *mskFile, const char *dimension, const char *attribute,

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-package abe
+package authority
 
 /*
-#cgo CFLAGS: -I${SRCDIR}/../../../../include
-#cgo linux LDFLAGS: -L${SRCDIR}/../../../../lib -l:libhybrid-pq-cp-abe.so -Wl,-rpath,${SRCDIR}/../../../../lib -Wl,-rpath,$ORIGIN
+#cgo CFLAGS: -I${SRCDIR}/../../../../../include
+#cgo linux LDFLAGS: -L${SRCDIR}/../../../../../lib -l:libhybrid-pq-cp-abe.so -Wl,-rpath,${SRCDIR}/../../../../../lib -Wl,-rpath,$ORIGIN
 #include "hybrid_pq_cp_abe/hybrid-pq-cp-abe.h"
 #include <stdlib.h>
 */

@@ -411,3 +411,4 @@ docs/plan
 
 # Separate documentation website repository kept in this checkout.
 /pq-cp-abe-web/
+.pytest_cache/

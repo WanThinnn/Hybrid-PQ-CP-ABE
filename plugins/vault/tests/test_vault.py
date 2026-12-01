@@ -20,6 +20,13 @@ CONFIG = json.dumps({'dimensions': [
 ]})
 
 
+def expected_version():
+    selected = Path(os.environ.get('VERSION_FILE', 'VERSION'))
+    if not selected.is_absolute():
+        selected = ROOT / selected
+    return selected.read_text(encoding='utf-8').strip()
+
+
 def api(path, data=None, *, address=None, token=None, method=None):
     address = address or os.environ.get('VAULT_ADDR', 'http://127.0.0.1:8201')
     token = token or os.environ.get('VAULT_TOKEN')
@@ -47,7 +54,7 @@ class VaultHTTPTests(unittest.TestCase):
             if error_code is not None:
                 self.assertIn(error_code, detail, detail)
             return None
-        self.assertFalse(denied, 'Unauthorized user decrypted the ciphertext')
+        self.assertFalse(denied, f'{path}: operation unexpectedly succeeded')
         return result
 
     def test_all_schemes(self):
@@ -64,7 +71,7 @@ class VaultHTTPTests(unittest.TestCase):
                     if scheme == 'covercrypt':
                         params['config_json'] = CONFIG
                     setup = self.call('setup', params)
-                    self.assertEqual(setup['native_version'], (ROOT / 'VERSION').read_text().strip())
+                    self.assertEqual(setup['native_version'], expected_version())
                     user = self.call('genkey', {'scheme': scheme, 'attributes': attrs})
                     wrong = self.call('genkey', {'scheme': scheme, 'attributes': denied})
                     plain = base64.b64encode(b'Vault HTTP real crypto\x00\xff').decode()
@@ -86,6 +93,67 @@ class VaultHTTPTests(unittest.TestCase):
             result = self.call('decrypt', {'secret_key': user['secret_key'], 'ciphertext': encrypted['ciphertext']}, denied)
             if not denied:
                 self.assertEqual(result['plaintext'], 'aGVsbG8=')
+
+    def test_v62_signing_envelopes(self):
+        for algorithm in (0, 1, 2, 3, 44, 65, 87):
+            with self.subTest(algorithm=algorithm):
+                setup = self.call('setup', {'scheme': 'ac17', 'signing_algorithm': algorithm})
+                self.assertEqual(setup['native_version'], expected_version())
+                self.assertNotIn('signing_private_key', setup)
+                ciphertext = base64.b64encode(b'opaque encrypted package').decode()
+                metadata = base64.b64encode(b'{"tenant":"a","request_id":"one"}').decode()
+                signed = self.call('sign_ciphertext', {'ciphertext': ciphertext, 'metadata': metadata})
+                params = {'envelope': signed['envelope'], 'metadata': metadata,
+                          'public_key': setup['signing_public_key'], 'algorithm': algorithm}
+                self.assertEqual(self.call('verify_ciphertext', params)['ciphertext'], ciphertext)
+                params['metadata'] = base64.b64encode(b'{"tenant":"b"}').decode()
+                self.call('verify_ciphertext', params, denied=True, error_code=None)
+                provisioned = self.call('genkey_with_signing', {
+                    'scheme': 'ac17', 'attributes': 'admin', 'algorithm': algorithm})
+                self.assertNotEqual(provisioned['signing_public_key'], setup['signing_public_key'])
+                # Agency identity must survive a genuine service reload.
+                api('sys/plugins/reload/backend', {'plugin': 'vault-plugin-abe'})
+                mount = os.environ.get('VAULT_ABE_MOUNT', 'abe').strip('/')
+                self.assertEqual(api(f'{mount}/authority')['data'], setup)
+
+    def test_v62_parameters_and_verification(self):
+        for parameter in (44, 65, 87):
+            setup = self.call('setup', {'pqc': True, 'ml_dsa_parameter_set': parameter})
+            user = self.call('genkey', {'attributes': 'admin'})
+            for bits in (128, 192, 256):
+                with self.subTest(ml_dsa=parameter, aes_bits=bits):
+                    plain = base64.b64encode(b'V3 HTTP parameter round trip').decode()
+                    encrypted = self.call('encrypt', {'public_key': setup['public_key'],
+                        'plaintext': plain, 'policy': 'admin', 'aes_bits': bits,
+                        'ml_dsa_parameter_set': parameter, 'sign': True})
+                    self.assertEqual(encrypted['crypto_metadata']['format'], 'hybrid-v3')
+                    self.assertEqual(encrypted['crypto_metadata']['aes_bits'], bits)
+                    params = {'secret_key': user['secret_key'], 'ciphertext': encrypted['ciphertext'],
+                              'signature_mode': 'required'}
+                    self.call('decrypt', params, denied=True, error_code=None)
+                    params['pqc_public_key'] = setup['pqc_public_key']
+                    self.assertEqual(self.call('decrypt', params)['plaintext'], plain)
+                    self.assertEqual(self.call('decrypt_with_attributes', {
+                        'ciphertext': encrypted['ciphertext'], 'attributes': 'admin', 'scheme': 'ac17',
+                        'format': 'hybrid-v3', 'keyset_id': setup['public_key_fingerprint'],
+                        'authority_revision': str(setup['revision']), 'signature_mode': 'required',
+                    })['plaintext'], plain)
+                    del params['pqc_public_key']
+                    params['signature_mode'] = 'unsigned'
+                    self.call('decrypt', params, denied=True, error_code=None)
+
+    def test_v62_attribute_growth(self):
+        setup = self.call('setup', {'scheme': 'covercrypt', 'config_json': CONFIG, 'mode': 'classic'})
+        grown = self.call('add_attribute', {'dimension': 'Department', 'attribute': 'Finance', 'after': 'IT'})
+        self.assertEqual(grown['revision'], setup['revision'] + 1)
+        self.assertEqual(grown['mode'], 'classic')
+        user = self.call('genkey', {'scheme': 'covercrypt', 'attributes': 'Department::Finance'})
+        encrypted = self.call('encrypt', {'scheme': 'covercrypt', 'public_key': grown['public_key'],
+            'plaintext': 'aGVsbG8=', 'policy': 'Department::Finance'})
+        self.assertEqual(self.call('decrypt', {'secret_key': user['secret_key'],
+            'ciphertext': encrypted['ciphertext']})['plaintext'], 'aGVsbG8=')
+        self.call('add_attribute', {'dimension': 'Department', 'attribute': 'Finance'},
+                  denied=True, error_code=None)
 
     def test_large_authority_recovery_and_explicit_signatures(self):
         # Same dimension cardinalities as the reported 47.9-MB Base64 public
@@ -200,7 +268,7 @@ def docker_service(version, runtime_base, artifact=None, raft=False):
                     '--build-arg', f'VAULT_RUNTIME_BASE={runtime_base}', '-t', image,
                     '-f', str(ROOT / 'plugins/vault/Dockerfile'), str(ROOT / 'plugins/vault')], check=True)
     name = 'hcpabe-vault-test-' + uuid.uuid4().hex[:12]
-    original = {key: os.environ.get(key) for key in ('VAULT_ADDR', 'VAULT_TOKEN', 'VAULT_ABE_MOUNT')}
+    original = {key: os.environ.get(key) for key in ('VAULT_ADDR', 'VAULT_TOKEN', 'VAULT_ABE_MOUNT', 'VERSION_FILE')}
     try:
         # No Covercrypt JSON file or environment is mounted into the service.
         command = ['docker', 'run', '-d', '--name', name,
@@ -213,6 +281,8 @@ def docker_service(version, runtime_base, artifact=None, raft=False):
         port = subprocess.check_output(['docker', 'port', name, '8200/tcp'], text=True).strip().rsplit(':', 1)[1]
         address = f'http://127.0.0.1:{port}'
         os.environ.update(VAULT_ADDR=address, VAULT_TOKEN='root', VAULT_ABE_MOUNT='abe')
+        if (artifact / 'VERSION').is_file():
+            os.environ['VERSION_FILE'] = str(artifact / 'VERSION')
         deadline = time.monotonic() + 45
         while True:
             try:

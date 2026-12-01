@@ -109,7 +109,7 @@ Set-Location "$env:USERPROFILE\Downloads\pq-cp-abe-demo"
 Compile the example and copy the two runtime files next to it:
 
 ```powershell
-gcc -std=c17 -DUSE_DLL "-I$SDK/include" demo.c "$SDK/lib/libhybrid-pq-cp-abe_dll.lib" -o demo.exe
+g++ -std=c++17 -DUSE_DLL "-I$SDK/include" demo.c "$SDK/lib/libhybrid-pq-cp-abe_dll.lib" -o demo.exe
 if ($LASTEXITCODE -ne 0) { throw "Compilation failed" }
 Copy-Item "$SDK\lib\libhybrid-pq-cp-abe.dll" .
 Copy-Item "$SDK\lib\libcircl_ffi.dll" .
@@ -152,7 +152,7 @@ Select the extracted Linux x86-64 package and compile against its `.so`:
 
 ```sh
 SDK="$HOME/Downloads/libhybrid-pq-cp-abe_linux_x86_64_vX.Y.Z"
-gcc -std=c17 -Wall -Wextra -I"$SDK/include" demo.c -L"$SDK/lib" -lhybrid-pq-cp-abe -o demo
+g++ -std=c++17 -Wall -Wextra -I"$SDK/include" demo.c -L"$SDK/lib" -lhybrid-pq-cp-abe -o demo
 printf '%s\n' 'hello from the native SDK' > message.txt
 LD_LIBRARY_PATH="$SDK/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" ./demo
 cmp message.txt recovered.txt

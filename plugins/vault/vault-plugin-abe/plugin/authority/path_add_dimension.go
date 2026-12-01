@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-package abe
+package authority
 
 /*
 #include "hybrid_pq_cp_abe/hybrid-pq-cp-abe.h"
@@ -35,6 +35,9 @@ func (b *abeBackend) pathAddDimensionWrite(ctx context.Context, req *logical.Req
 	b.authorityMu.Lock()
 	defer b.authorityMu.Unlock()
 	state, err := loadAuthority(ctx, req.Storage)
+	if state != nil {
+		defer state.clearSecrets()
+	}
 	if err != nil {
 		return nil, err
 	}

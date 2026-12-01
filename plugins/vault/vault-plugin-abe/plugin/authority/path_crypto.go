@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-package abe
+package authority
 
 /*
-#cgo CFLAGS: -I../../../../include
+#cgo CFLAGS: -I../../../../../include
 #include "hybrid_pq_cp_abe/hybrid-pq-cp-abe.h"
 #include <stdlib.h>
 */
@@ -25,6 +25,8 @@ func pathEncrypt(b *abeBackend) *framework.Path {
 	return &framework.Path{
 		Pattern: "encrypt",
 		Fields: map[string]*framework.FieldSchema{
+			"aes_bits":             {Type: framework.TypeInt, Default: 0, Description: "0 preserves V2; 128/192/256 selects V3"},
+			"ml_dsa_parameter_set": {Type: framework.TypeInt, Default: 0, Description: "0 uses authority parameter or 87; 44/65/87 selects V3"},
 			"plaintext": {
 				Type:        framework.TypeString,
 				Description: "Base64 encoded plaintext to encrypt (e.g. DEK)",
@@ -82,6 +84,7 @@ func pathDecrypt(b *abeBackend) *framework.Path {
 				Type:        framework.TypeString,
 				Description: "Base64 encoded PQC ML-DSA Public Key for verification (optional)",
 			},
+			"signature_mode": {Type: framework.TypeString, Default: "auto", Description: "auto (legacy), required, unsigned"},
 		},
 		Operations: map[logical.Operation]framework.OperationHandler{
 			logical.UpdateOperation: &framework.PathOperation{
@@ -116,6 +119,9 @@ func (b *abeBackend) pathEncryptWrite(ctx context.Context, req *logical.Request,
 		return logical.ErrorResponse("plaintext must be base64 encoded"), nil
 	}
 	state, err := loadAuthority(ctx, req.Storage)
+	if state != nil {
+		defer state.clearSecrets()
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -146,6 +152,24 @@ func (b *abeBackend) pathEncryptWrite(ctx context.Context, req *logical.Request,
 	var res C.int
 
 	var pqcSkBytes []byte
+	aesBits := data.Get("aes_bits").(int)
+	dsa := data.Get("ml_dsa_parameter_set").(int)
+	useV3 := aesBits != 0 || dsa != 0
+	if aesBits != 0 && aesBits != 128 && aesBits != 192 && aesBits != 256 {
+		return logical.ErrorResponse("invalid aes_bits"), nil
+	}
+	if dsa != 0 && dsa != 44 && dsa != 65 && dsa != 87 {
+		return logical.ErrorResponse("invalid ml_dsa_parameter_set"), nil
+	}
+	if dsa == 0 {
+		dsa = 87
+		if state != nil && state.PQCParameter != 0 {
+			dsa = state.PQCParameter
+		}
+	}
+	if dsa != 87 {
+		useV3 = true
+	}
 	if pqcSkBase64 == "" {
 		if state != nil {
 			pqcSkBytes = state.PQCSecret
@@ -173,20 +197,28 @@ func (b *abeBackend) pathEncryptWrite(ctx context.Context, req *logical.Request,
 		cPqcSk := (*C.uchar)(C.CBytes(pqcSkBytes))
 		defer C.free(unsafe.Pointer(cPqcSk))
 
-		res = C.hybrid_cpabe_encryptBuffer_and_sign_with_scheme(
-			cPk, C.size_t(len(pkBytes)),
-			cPqcSk, C.size_t(len(pqcSkBytes)),
-			cPt, C.size_t(len(ptBytes)),
-			cPolicy,
-			&ctBuffer, &ctLen,
-			cScheme)
+		if useV3 {
+			res = C.hybrid_cpabe_encryptBuffer_and_sign_with_params(cPk, C.size_t(len(pkBytes)), cPqcSk, C.size_t(len(pqcSkBytes)), cPt, C.size_t(len(ptBytes)), cPolicy, &ctBuffer, &ctLen, cScheme, C.int(aesBits), C.int(dsa))
+		} else {
+			res = C.hybrid_cpabe_encryptBuffer_and_sign_with_scheme(
+				cPk, C.size_t(len(pkBytes)),
+				cPqcSk, C.size_t(len(pqcSkBytes)),
+				cPt, C.size_t(len(ptBytes)),
+				cPolicy,
+				&ctBuffer, &ctLen,
+				cScheme)
+		}
 	} else {
-		res = C.hybrid_cpabe_encryptBuffer_with_scheme(
-			cPk, C.size_t(len(pkBytes)),
-			cPt, C.size_t(len(ptBytes)),
-			cPolicy,
-			&ctBuffer, &ctLen,
-			cScheme)
+		if useV3 {
+			res = C.hybrid_cpabe_encryptBuffer_with_params(cPk, C.size_t(len(pkBytes)), cPt, C.size_t(len(ptBytes)), cPolicy, &ctBuffer, &ctLen, cScheme, C.int(aesBits))
+		} else {
+			res = C.hybrid_cpabe_encryptBuffer_with_scheme(
+				cPk, C.size_t(len(pkBytes)),
+				cPt, C.size_t(len(ptBytes)),
+				cPolicy,
+				&ctBuffer, &ctLen,
+				cScheme)
+		}
 	}
 
 	if res != C.HCPABE_SUCCESS {
@@ -196,16 +228,32 @@ func (b *abeBackend) pathEncryptWrite(ctx context.Context, req *logical.Request,
 	defer FreeCBytes(ctBuffer)
 	ctBytes := C.GoBytes(unsafe.Pointer(ctBuffer), C.int(ctLen))
 	ctBase64 := base64.StdEncoding.EncodeToString(ctBytes)
-	// New native encryption always emits the existing v2 envelope. Do not
-	// infer historical signature state from an opaque ciphertext header.
+	// Legacy APIs emit V2; explicit parameters select V3. Response metadata
+	// describes only this encryption, not arbitrary historical ciphertext.
 	tag := map[string]byte{"ac17": 0, "tkn20": 1, "covercrypt": 2}[schemeStr]
-	if len(ctBytes) < 2 || ctBytes[0] != 2 || ctBytes[1] != tag {
+	expectedVersion := byte(2)
+	format := "hybrid-v2"
+	if useV3 {
+		expectedVersion = 3
+		format = "hybrid-v3"
+	}
+	if len(ctBytes) < 2 || ctBytes[0] != expectedVersion || ctBytes[1] != tag {
 		return logical.ErrorResponse("native encryption returned an unsupported ciphertext format"), nil
 	}
 	fingerprint := sha256.Sum256(pkBytes)
 	metadata := map[string]interface{}{
-		"schema": 1, "scheme": schemeStr, "backend": "vault", "format": "hybrid-v2",
+		"schema": 1, "scheme": schemeStr, "backend": "vault", "format": format,
 		"pqc_signed": len(pqcSkBytes) != 0, "keyset_id": hex.EncodeToString(fingerprint[:]),
+	}
+	if useV3 {
+		bits := aesBits
+		if bits == 0 {
+			bits = 256
+		}
+		metadata["aes_bits"] = bits
+		if len(pqcSkBytes) > 0 {
+			metadata["ml_dsa_parameter_set"] = dsa
+		}
 	}
 	if state != nil && state.Scheme == schemeStr && bytes.Equal(state.PK, pkBytes) {
 		metadata["authority_revision"] = state.Revision
@@ -223,6 +271,16 @@ func (b *abeBackend) pathDecryptWrite(ctx context.Context, req *logical.Request,
 	ctBase64 := data.Get("ciphertext").(string)
 	skBase64 := data.Get("secret_key").(string)
 	pqcPkBase64 := data.Get("pqc_public_key").(string)
+	mode := data.Get("signature_mode").(string)
+	if mode != "auto" && mode != "required" && mode != "unsigned" {
+		return logical.ErrorResponse("invalid signature_mode"), nil
+	}
+	if mode == "required" && pqcPkBase64 == "" {
+		return logical.ErrorResponse("required verification needs pqc_public_key"), nil
+	}
+	if mode == "unsigned" && pqcPkBase64 != "" {
+		return logical.ErrorResponse("unsigned conflicts with pqc_public_key"), nil
+	}
 
 	if ctBase64 == "" || skBase64 == "" {
 		return logical.ErrorResponse("ciphertext and secret_key are required"), nil
@@ -231,6 +289,9 @@ func (b *abeBackend) pathDecryptWrite(ctx context.Context, req *logical.Request,
 	ctBytes, err := base64.StdEncoding.DecodeString(ctBase64)
 	if err != nil {
 		return logical.ErrorResponse("ciphertext must be base64 encoded"), nil
+	}
+	if mode == "unsigned" && len(ctBytes) >= 4 && ctBytes[0] == 3 && ctBytes[3] != 0 {
+		return logical.ErrorResponse("signed V3 requires verification"), nil
 	}
 	skBytes, err := base64.StdEncoding.DecodeString(skBase64)
 	if err != nil {

@@ -206,7 +206,7 @@ class ReleasePackageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             inputs = ["build/artifacts/linux/vault/vault-plugin-abe", "LICENSE", "NOTICE", "VERSION",
-                      "plugins/vault/README.md", "plugins/vault/TESTING.md", "plugins/vault/AUTHORITY.md", "scripts/covercrypt-demo.json"]
+                      "plugins/vault/README.md", "plugins/vault/docs/testing.md", "plugins/vault/docs/authority.md", "scripts/covercrypt-demo.json"]
             for name in inputs:
                 path = root / name
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -217,8 +217,15 @@ class ReleasePackageTests(unittest.TestCase):
             library.write_bytes(b"fixture-library")
             package = root / "package"
             PACKAGE.stage_vault_package(root, package)
-            for name in ("vault-plugin-abe", library.name, "config/covercrypt-demo.json", "PACKAGE.md", "AUTHORITY.md"):
+            for name in ("vault-plugin-abe", library.name, "config/covercrypt-demo.json", "PACKAGE.md", "docs/authority.md", "docs/testing.md"):
                 self.assertTrue((package / name).is_file(), name)
+
+            dev_version = root / "VERSION-DEV"
+            dev_version.write_text("6.2.0-beta\n", encoding="utf-8")
+            dev_package = root / "package-dev"
+            PACKAGE.stage_vault_package(root, dev_package, version_file=dev_version)
+            self.assertEqual((dev_package / "VERSION").read_text(encoding="utf-8"), "6.2.0-beta\n")
+            self.assertEqual((root / "VERSION").read_bytes(), b"fixture-package-input")
 
     def test_publish_requires_linux_named_vault_asset_when_enabled(self):
         with tempfile.TemporaryDirectory() as directory:

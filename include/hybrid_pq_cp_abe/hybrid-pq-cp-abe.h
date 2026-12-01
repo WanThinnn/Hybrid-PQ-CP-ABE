@@ -308,6 +308,11 @@ extern "C"
     LIB_API int hybrid_cpabe_covercrypt_add_dimensionBuffer_with_mode(
         const unsigned char *msk, size_t mskLen, const char *dimensionJson, int mode,
         unsigned char **pkOut, size_t *pkLen, unsigned char **mskOut, size_t *mskOutLen);
+    // Explicit per-authority mode; never reads process environment.
+    LIB_API int hybrid_cpabe_covercrypt_add_attributeBuffer_with_mode(
+        const unsigned char *msk, size_t mskLen, const char *dimension, const char *attribute,
+        const char *afterOrNull, int mode, unsigned char **pkOut, size_t *pkLen,
+        unsigned char **mskOut, size_t *mskOutLen);
     // Grow a CoverCrypt authority without running setup again. Input MSK is
     // unchanged. Both updated PK and MSK must be retained. New user rights
     // require a newly issued authorized user key; old keys keep old rights.

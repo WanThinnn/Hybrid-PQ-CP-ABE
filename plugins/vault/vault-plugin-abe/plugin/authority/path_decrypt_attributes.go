@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-package abe
+package authority
 
 /*
 #include "hybrid_pq_cp_abe/hybrid-pq-cp-abe.h"
@@ -68,10 +68,14 @@ func (b *abeBackend) pathDecryptWithAttributesWrite(ctx context.Context, req *lo
 		return logical.ErrorResponse("invalid ciphertext"), nil
 	}
 	format := data.Get("format").(string)
+	if signatureMode == "unsigned" && len(ct) >= 4 && ct[0] == 3 && ct[3] != 0 {
+		return logical.ErrorResponse("signed V3 requires verification"), nil
+	}
 	tag := map[string]byte{"ac17": 0, "tkn20": 1, "covercrypt": 2}[scheme]
 	switch {
 	case format == "hybrid-v1" && scheme == "ac17" && ct[0] == 1:
 	case format == "hybrid-v2" && ct[0] == 2 && ct[1] == tag:
+	case format == "hybrid-v3" && len(ct) >= 40 && ct[0] == 3 && ct[1] == tag:
 	default:
 		return logical.ErrorResponse("ciphertext does not match the expected scheme and format"), nil
 	}
@@ -79,6 +83,9 @@ func (b *abeBackend) pathDecryptWithAttributesWrite(ctx context.Context, req *lo
 	b.authorityMu.RLock()
 	defer b.authorityMu.RUnlock()
 	state, err := loadAuthority(ctx, req.Storage)
+	if state != nil {
+		defer state.clearSecrets()
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -87,6 +94,7 @@ func (b *abeBackend) pathDecryptWithAttributesWrite(ctx context.Context, req *lo
 	}
 	defer clear(state.MSK)
 	defer clear(state.PQCSecret)
+	defer clear(state.SigningKey)
 	if len(state.MSK) == 0 || state.Scheme != scheme || state.Revision != rev ||
 		state.publicKeyFingerprint() != data.Get("keyset_id").(string) {
 		return logical.ErrorResponse("authority identity differs"), nil

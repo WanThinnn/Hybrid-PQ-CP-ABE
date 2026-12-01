@@ -46,4 +46,13 @@ to require verification on decryption. [Signed workflow](../../plugins/vault/REA
 
 Use `abe/add_dimension` to grow a CoverCrypt authority and save the returned
 public key. Issue new user keys to grant rights in the new dimension.
-[Authority lifecycle, references, and recovery](../../plugins/vault/AUTHORITY.md) · [Integration tests](../../plugins/vault/TESTING.md)
+[Authority lifecycle, references, and recovery](../../plugins/vault/docs/authority.md) · [Integration tests](../../plugins/vault/docs/testing.md)
+
+
+## SDK guides
+
+- [Signatures and ciphertext envelopes](../../plugins/vault/docs/signatures.md)
+- [Embedded document signatures and migration](../../plugins/vault/docs/documents.md)
+- [CSR and certificates](../../plugins/vault/docs/certificates.md)
+- [User key provisioning](../../plugins/vault/docs/user-keys.md)
+- [Plugin architecture](../../plugins/vault/docs/architecture.md)

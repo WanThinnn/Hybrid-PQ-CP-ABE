@@ -47,6 +47,13 @@ int hybrid_cpabe_covercrypt_add_dimensionBuffer_with_mode(const unsigned char *m
     return covercrypt_add_dimensionBuffer_with_mode(msk, mskLen, json, mode, pkOut, pkLen, mskOut, mskOutLen);
 }
 
+int hybrid_cpabe_covercrypt_add_attributeBuffer_with_mode(const unsigned char *msk, size_t mskLen,
+    const char *dimension, const char *attribute, const char *after, int mode,
+    unsigned char **pkOut, size_t *pkLen, unsigned char **mskOut, size_t *mskOutLen)
+{
+    return covercrypt_add_attributeBuffer_with_mode(msk, mskLen, dimension, attribute, after, mode, pkOut, pkLen, mskOut, mskOutLen);
+}
+
 int hybrid_cpabe_covercrypt_add_attributeBuffer(const unsigned char *msk, size_t mskLen,
                                                 const char *dimension, const char *attribute, const char *after, unsigned char **pkOut,
                                                 size_t *pkLen, unsigned char **mskOut, size_t *mskOutLen)

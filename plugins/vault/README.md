@@ -1,5 +1,10 @@
 # Vault ABE plugin on Linux
 
+For the SDK 6.2 HTTP additions, agency/user key separation, embedded PDF flows,
+certificates and trust boundaries, see [signature guide](docs/signatures.md). These source
+additions require a matching rebuilt native library and plugin; they have not
+been runtime-validated in this source-only change.
+
 The plugin calls the public C API in the root `include/hybrid_pq_cp_abe/`
 directory and links the current `lib/libhybrid-pq-cp-abe.so`. All AC17, TKN20,
 Covercrypt, AES-GCM and ML-DSA implementations come from the main native library.
@@ -15,6 +20,15 @@ make vault -j8
 make test-vault -j8
 make clean-vault
 ```
+
+For development, select the version without changing the public `VERSION`:
+
+```sh
+make test-vault -j8 VERSION_FILE=VERSION-DEV
+```
+
+The same version selection reaches the native core, Go tests and HTTP tests.
+For release verification use `VERSION_FILE=VERSION`.
 
 `make vault` incrementally builds the shared core and then the Go plugin on
 Linux itself. Go must satisfy `vault-plugin-abe/go.mod` (Go's automatic
@@ -66,12 +80,12 @@ plugin. The test mounts the Linux artifacts read-only, uses a random localhost
 port and a unique container name, and removes only its own container afterward.
 It does not touch existing Vault services or mounts.
 
-See [TESTING.md](TESTING.md) for test coverage and manual HTTP testing.
+See [Testing](docs/testing.md) for test coverage and manual HTTP testing.
 
 ## Covercrypt configuration and API
 
 For large authorities, compact public-key transport, create-only provisioning,
-encryption metadata and safe recovery, see the [authority contract](AUTHORITY.md).
+encryption metadata and safe recovery, see the [authority contract](docs/authority.md).
 New provisioning clients should pass `create_only=true`. Small public keys still
 default to Base64; `auto` transport returns a fingerprint-bound reference above
 256 KiB of raw key data. Both forms work with the existing encrypt endpoint.

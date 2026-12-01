@@ -3,6 +3,14 @@ name: Build Vault Plugin
 on:
   workflow_dispatch:
     inputs:
+      version_file:
+        description: "Version source (VERSION-DEV is for verification artifacts only)"
+        required: true
+        type: choice
+        options:
+          - VERSION
+          - VERSION-DEV
+        default: VERSION-DEV
       publish:
         description: "Attach the verified Vault plugin archive to the corresponding GitHub Release"
         required: true
@@ -24,6 +32,10 @@ jobs:
     env:
       CARGO_TERM_COLOR: never
       JOBS: '4'
+      VERSION_FILE: ${{ inputs.version_file || 'VERSION' }}
+
+    outputs:
+      version: ${{ steps.version.outputs.version }}
 
     steps:
       - name: Keep shell scripts in LF format
@@ -39,6 +51,34 @@ jobs:
         uses: actions/setup-python@v6
         with:
           python-version: '3.12'
+
+      - name: Validate version selection
+        id: version
+        env:
+          PUBLISH: ${{ inputs.publish }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          case "$VERSION_FILE" in VERSION|VERSION-DEV) ;; *) echo "Invalid version file" >&2; exit 1 ;; esac
+          if [[ "$PUBLISH" == "true" && "$VERSION_FILE" != "VERSION" ]]; then
+            echo "Publishing requires VERSION; VERSION-DEV is only for development artifacts." >&2
+            exit 1
+          fi
+          version="$(tr -d '\r\n' < "$VERSION_FILE")"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid SDK version" >&2; exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [[ "$PUBLISH" == "true" ]]; then
+            release_commit="$(gh api "repos/$GITHUB_REPOSITORY/commits/v$version" --jq .sha)"
+            if [[ "$release_commit" != "$GITHUB_SHA" ]]; then
+              echo "Publishing requires the source commit of tag v$version." >&2
+              exit 1
+            fi
+          fi
+
+      - name: Check release packaging helpers
+        run: python tests/test_release_package.py
 
       - name: Set up Go
         uses: actions/setup-go@v7
@@ -62,13 +102,14 @@ jobs:
         run: make deps -j4
 
       - name: Build and test Vault plugin
-        run: make test-vault -j4
+        run: make test-vault -j4 VERSION_FILE="$VERSION_FILE"
 
       - name: Package and verify Vault archive
         shell: bash
+        env:
+          SDK_VERSION: ${{ steps.version.outputs.version }}
         run: |
-          version="$(tr -d '\r\n' < VERSION)"
-          python scripts/package-release.py --vault --platform linux --arch x86_64 --version "$version"
+          python scripts/package-release.py --vault --platform linux --arch x86_64 --version "$SDK_VERSION"
 
       - name: Upload verified Vault artifact
         uses: actions/upload-artifact@v7
@@ -76,6 +117,14 @@ jobs:
           name: vault-plugin-linux-x86_64
           path: build/release/vault-plugin-abe_linux_*.zip
           if-no-files-found: error
+
+      - name: Upload Vault diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: vault-plugin-failure-logs
+          path: build/logs/vault-*.log
+          if-no-files-found: ignore
 
   attach:
     name: Attach Vault plugin to GitHub Release
@@ -86,13 +135,6 @@ jobs:
       contents: write
 
     steps:
-      - name: Checkout VERSION
-        uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-          sparse-checkout: VERSION
-          sparse-checkout-cone-mode: false
-
       - name: Download verified Vault artifact
         uses: actions/download-artifact@v8
         with:
@@ -102,9 +144,10 @@ jobs:
       - name: Upload Vault archive to the existing release
         env:
           GH_TOKEN: ${{ github.token }}
+          SDK_VERSION: ${{ needs.build.outputs.version }}
         shell: bash
         run: |
-          tag="v$(tr -d '\r\n' < VERSION)"
+          tag="v$SDK_VERSION"
           shopt -s nullglob
           archives=(dist/vault-plugin-abe_linux_*.zip)
           if (( ${#archives[@]} != 1 )); then
@@ -113,6 +156,10 @@ jobs:
           fi
           archive="${archives[0]}"
           name="${archive##*/}"
+          if [[ "$name" != "vault-plugin-abe_linux_x86_64_v$SDK_VERSION.zip" ]]; then
+            echo "Vault archive does not match the verified version." >&2
+            exit 1
+          fi
           assets="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
           if grep -Fxq -- "$name" <<< "$assets"; then
             echo "Already attached to $tag: $name"

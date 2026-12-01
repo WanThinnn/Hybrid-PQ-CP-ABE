@@ -3,15 +3,49 @@
 #
 # Generate THIRD_PARTY_LICENSES.txt from vendored, Rust, and Go dependencies.
 # Run from the repository root:
-#   bash scripts/gen-third-party-licenses.sh [output_file]
+#   bash scripts/gen-third-party-licenses.sh                 # all source outputs
+#   bash scripts/gen-third-party-licenses.sh --all           # same as above
+#   bash scripts/gen-third-party-licenses.sh output_file [--include-vault]
 #
 # Exit code 1 means a required vendor or resolved dependency license is missing.
 # Release CI intentionally treats that as a hard failure.
-set -u
+set -euo pipefail
 
-OUT="${1:-THIRD_PARTY_LICENSES.txt}"
+ALL=0
+INCLUDE_VAULT=0
+REQUESTED=""
+if [ "$#" -eq 0 ]; then ALL=1; fi
+for arg in "$@"; do
+  case "$arg" in
+    --all) ALL=1 ;;
+    --include-vault) INCLUDE_VAULT=1 ;;
+    --help|-h)
+      echo "Usage: $0 [--all | output_file [--include-vault]]"
+      echo "No arguments: generate a consolidated SDK/Vault inventory in root, bindings and Vault."
+      exit 0 ;;
+    --*) echo "Unknown option: $arg" >&2; exit 2 ;;
+    *) if [ -n "$REQUESTED" ]; then echo "Only one output file is supported." >&2; exit 2; fi
+       REQUESTED="$arg" ;;
+  esac
+done
+if [ "$ALL" -eq 1 ] && [ -n "$REQUESTED" ]; then
+  echo "--all cannot be combined with an output file." >&2; exit 2
+fi
+if [ "$ALL" -eq 1 ]; then INCLUDE_VAULT=1; fi
+REQUESTED="${REQUESTED:-THIRD_PARTY_LICENSES.txt}"
+# Resolve custom destinations before entering the repository. Git Bash supports
+# native Windows paths supplied by the Python packager through cygpath.
+if command -v cygpath >/dev/null 2>&1; then REQUESTED="$(cygpath -u "$REQUESTED")"; fi
+case "$REQUESTED" in /*) ;; *) REQUESTED="$PWD/$REQUESTED" ;; esac
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)" || exit 1
+cd "$ROOT" || exit 1
+if [ "$ALL" -eq 1 ]; then REQUESTED="$ROOT/THIRD_PARTY_LICENSES.txt"; fi
+mkdir -p -- "$(dirname -- "$REQUESTED")" || exit 1
+# Never replace a previously validated inventory with incomplete generation.
+OUT="$(mktemp "$(dirname -- "$REQUESTED")/.third-party-licenses.XXXXXX")" || exit 1
+COPY_TEMP=""
+trap 'rm -f -- "$OUT"; if [ -n "$COPY_TEMP" ]; then rm -f -- "$COPY_TEMP"; fi' EXIT
 MISSING=0
-: > "$OUT"
 
 section() {
   {
@@ -25,7 +59,7 @@ section() {
 add_component() {
   local name="$1" spdx="$2" file="$3"
   section "$name  [$spdx]"
-  if [ -f "$file" ]; then
+  if [ -s "$file" ]; then
     echo "(license file: $file)" >> "$OUT"
     echo >> "$OUT"
     cat "$file" >> "$OUT"
@@ -62,7 +96,7 @@ extra_licenses "liboqs: license files from bundled submodules" vendor/liboqs/src
 extra_licenses "circl: license files from bundled submodules" vendor/circl vendor/circl/LICENSE
 
 section "Rust dependency inventory and license texts"
-python3 - "$OUT" <<'PY'
+if python3 - "$OUT" "$INCLUDE_VAULT" <<'PY'
 from pathlib import Path
 import json
 import os
@@ -71,6 +105,7 @@ import sys
 from scripts.license_metadata import rust_license_files
 
 out = Path(sys.argv[1])
+include_vault = sys.argv[2] == "1"
 manifests = [
     Path("bindings/ffi/rabe/Cargo.toml"),
     Path("bindings/ffi/covercrypt/Cargo.toml"),
@@ -146,12 +181,19 @@ with out.open("a", encoding="utf-8") as stream:
         {},
         {"GOOS": "js", "GOARCH": "wasm", "CGO_ENABLED": "0"},
     )
-    for module_dir in (Path("bindings/ffi/circl"),):
-        for overrides in environments:
+    graphs = [(Path("bindings/ffi/circl"), ".", environments)]
+    if include_vault:
+        # Vault has no Go files at its module root and is released for Linux.
+        graphs.append((Path("plugins/vault/vault-plugin-abe"), "./cmd/vault-plugin-abe",
+                       ({"GOOS": "linux", "GOARCH": "amd64", "CGO_ENABLED": "1"},)))
+    for module_dir, pattern, graph_environments in graphs:
+        if not (module_dir / "go.mod").is_file():
+            raise SystemExit(f"Missing Go manifest: {module_dir / 'go.mod'}")
+        for overrides in graph_environments:
             env = os.environ.copy()
             env.update(overrides)
             raw = subprocess.check_output(
-                ["go", "list", "-buildvcs=false", "-deps", "-json", "."],
+                ["go", "list", "-mod=readonly", "-buildvcs=false", "-deps", "-json", pattern],
                 cwd=module_dir,
                 env=env,
                 text=True,
@@ -177,7 +219,9 @@ with out.open("a", encoding="utf-8") as stream:
         if not source_text:
             raise SystemExit(f"Go dependency has no resolved source directory: {module['Path']} {version}")
         source = Path(source_text)
-        files = license_files(source)
+        files = [file for file in license_files(source) if file.stat().st_size]
+        if not any(file.name.upper().startswith(("LICENSE", "LICENCE", "COPYING", "UNLICENSE")) for file in files):
+            raise SystemExit(f"No nonempty license text found for Go dependency {module['Path']} {version}")
         if not files:
             raise SystemExit(f"No license or notice file found for Go dependency {module['Path']} {version}")
         stream.write(f"\n--- {module['Path']} {version} ---\n")
@@ -189,8 +233,26 @@ with out.open("a", encoding="utf-8") as stream:
             stream.write(f"\n(file: {display.as_posix()})\n\n")
             stream.write(file.read_text(encoding="utf-8", errors="replace"))
             stream.write("\n")
+
+    runtime_roots = set()
+    for module_dir, _, _ in graphs:
+        # Query inside each module: automatic Go toolchain selection may differ
+        # from the system Go installation used at the repository root.
+        goroot = Path(subprocess.check_output(["go", "env", "GOROOT"], cwd=module_dir,
+                                             text=True, encoding="utf-8").strip())
+        if goroot in runtime_roots:
+            continue
+        runtime_roots.add(goroot)
+        stream.write(f"\n--- Go runtime / standard library ({module_dir.as_posix()}) ---\n")
+        for name in ("LICENSE", "PATENTS"):
+            file = goroot / name
+            if not file.is_file() or not file.stat().st_size:
+                raise SystemExit(f"Missing Go runtime notice: {file}")
+            stream.write(f"\n(file: {name})\n\n")
+            stream.write(file.read_text(encoding="utf-8"))
+            stream.write("\n")
 PY
-PY_STATUS=$?
+then PY_STATUS=0; else PY_STATUS=$?; fi
 if [ "$PY_STATUS" -ne 0 ]; then
   MISSING=1
 fi
@@ -209,11 +271,39 @@ vendor/cover_crypt/LICENSE.md for the controlling text.
 
 This generated file is informational and does not relicense any third-party
 component.
+
+This is a consolidated source dependency inventory. A component may use only
+a subset of these dependencies. Artifact-specific license trees and toolchain
+notices are additionally included by the release packaging process.
 EOF
 
 if [ "$MISSING" -ne 0 ]; then
-  echo "Generated $OUT, but one or more required licenses are missing." >&2
+  echo "License generation failed; existing output files were preserved." >&2
   exit 1
 fi
+chmod 644 "$OUT"
 
-echo "Generated $OUT"
+if [ "$ALL" -eq 1 ]; then
+  # A shared source inventory is a superset, not a claim that every component
+  # links every dependency. Release packaging still ships artifact-specific
+  # license trees, including mandatory Emscripten notices for WASM/npm.
+  TARGETS=(
+    "$ROOT" "$ROOT/bindings/python" "$ROOT/bindings/wasm" "$ROOT/bindings/npm"
+    "$ROOT/bindings/ffi" "$ROOT/bindings/ffi/rabe" "$ROOT/bindings/ffi/covercrypt"
+    "$ROOT/bindings/ffi/pqc-underskrift" "$ROOT/bindings/ffi/circl" "$ROOT/plugins/vault"
+  )
+  for directory in "${TARGETS[@]}"; do
+    if [ ! -d "$directory" ]; then echo "Missing source output directory: $directory" >&2; exit 1; fi
+  done
+  for directory in "${TARGETS[@]}"; do
+    COPY_TEMP="$(mktemp "$directory/.third-party-licenses.XXXXXX")" || exit 1
+    cp -- "$OUT" "$COPY_TEMP" || exit 1
+    chmod 644 "$COPY_TEMP" || exit 1
+    mv -f -- "$COPY_TEMP" "$directory/THIRD_PARTY_LICENSES.txt" || exit 1
+    COPY_TEMP=""
+    echo "Generated $directory/THIRD_PARTY_LICENSES.txt"
+  done
+else
+  mv -f -- "$OUT" "$REQUESTED" || exit 1
+  echo "Generated $REQUESTED"
+fi

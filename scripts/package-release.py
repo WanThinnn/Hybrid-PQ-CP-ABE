@@ -106,13 +106,16 @@ def license_files(source, destination):
     return copied
 
 
-def generate_third_party_licenses(root, package):
+def generate_third_party_licenses(root, package, include_vault=False):
     bash = shutil.which("bash")
     if bash is None:
         raise RuntimeError("bash is required to generate THIRD_PARTY_LICENSES.txt")
     output = package / "THIRD_PARTY_LICENSES.txt"
+    command = [bash, str(root / "scripts/gen-third-party-licenses.sh"), str(output)]
+    if include_vault:
+        command.append("--include-vault")
     subprocess.run(
-        [bash, str(root / "scripts/gen-third-party-licenses.sh"), str(output)],
+        command,
         cwd=root,
         check=True,
     )
@@ -199,7 +202,7 @@ def collect_notices(root, package, include_vault=False):
     (package / "licenses").mkdir(exist_ok=True)
     (package / "licenses/dependencies.json").write_text(
         json.dumps(inventory, indent=2) + "\n", encoding="utf-8")
-    generate_third_party_licenses(root, package)
+    generate_third_party_licenses(root, package, include_vault=include_vault)
 
 
 def copy_project_files(root, package, names):
@@ -248,15 +251,18 @@ def stage_package(root, package, target):
         encoding="utf-8")
 
 
-def stage_vault_package(root, package):
+def stage_vault_package(root, package, version_file=None):
     artifacts = root / "build/artifacts/linux/vault"
     files = [require_file(artifacts / name) for name in ("vault-plugin-abe", f"{LIBRARY}.so")]
     package.mkdir(parents=True)
     for source in files:
         shutil.copy2(source, package / source.name)
     copy_project_files(root, package, ("LICENSE", "NOTICE", "VERSION"))
-    for name in ("README.md", "TESTING.md", "AUTHORITY.md"):
+    if version_file is not None:
+        shutil.copy2(require_file(version_file), package / "VERSION")
+    for name in ("README.md",):
         shutil.copy2(require_file(root / "plugins/vault" / name), package / name)
+    shutil.copytree(root / "plugins/vault/docs", package / "docs")
     (package / "config").mkdir()
     shutil.copy2(require_file(root / "scripts/covercrypt-demo.json"), package / "config/covercrypt-demo.json")
     (package / "PACKAGE.md").write_text(
@@ -264,7 +270,7 @@ def stage_vault_package(root, package):
         "Keep vault-plugin-abe and libhybrid-pq-cp-abe.so together in Vault's plugin_directory.\n"
         "Register the executable's SHA-256 in the Vault plugin catalog.\n"
         "Initialize with vault write abe/setup scheme=covercrypt config_json=@config/covercrypt-demo.json mode=hybridized create_only=true.\n"
-        "Read AUTHORITY.md for compact public keys, recovery, storage compatibility and rollback.\n"
+        "Read docs/authority.md for compact public keys, recovery, storage compatibility and rollback.\n"
         "JSON is sent by the client and stored per mount; no server-side configuration file is required.\n"
         "Add dimensions through abe/add_dimension dimension_json=@dimension.json; retain the returned updated public key.\n"
         "This is a native Linux package; match the CPU architecture and use a compatible glibc.\n"
@@ -463,7 +469,11 @@ def main():
     with tempfile.TemporaryDirectory(prefix="stage-", dir=output) as directory:
         package = Path(directory) / name
         if args.vault:
-            stage_vault_package(root, package)
+            version_file = root / os.environ.get("VERSION_FILE", "VERSION")
+            selected_version = version_string(version_file.read_text(encoding="utf-8").strip())
+            if version != selected_version:
+                raise ValueError(f"Vault archive version {version} differs from {version_file} ({selected_version})")
+            stage_vault_package(root, package, version_file=version_file)
         else:
             stage_package(root, package, args.platform)
             prepare_shared_libraries(package, args.platform)

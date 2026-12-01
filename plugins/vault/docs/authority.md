@@ -1,8 +1,45 @@
-# Vault authority storage, public keys and recovery
+# Authority, parameters and recovery
 
-This contract is implemented in `vault-plugin-abe/plugin/`; it does not change
+All writes use `PUT /v1/<mount>/<operation>` (Vault CLI `vault write`). Read public
+identity using `GET /v1/<mount>/authority`. Existing routes remain available.
+
+* `setup`: `pqc=true` now accepts `ml_dsa_parameter_set=44|65|87` (default 87).
+  Optional `signing_algorithm=0|1|2|3|44|65|87` creates an independent agency
+  identity for the new signing routes; default -1 leaves it absent. Avoid
+  enabling both identities unless legacy payload signing is required. With no
+  new identity, new routes reuse the existing ML-DSA setup pair by importing it;
+  no automatic key regeneration occurs on upgrade or authority read.
+* `authority`: adds `ml_dsa_parameter_set` for legacy PQC identities and, when
+  configured, `signing_algorithm`, `signing_public_key` (raw bytes, Base64),
+  `signing_key_id` (SHA-256 of raw public key). The expanded agency secret stays
+  under the existing seal-wrapped `msk/` authority record/chunks.
+* `encrypt`: optional `aes_bits=128|192|256`, `ml_dsa_parameter_set=44|65|87`
+  select native V3. Omitting both retains V2 with a legacy ML-DSA-87
+  identity. A stored ML-DSA-44/65
+  identity automatically selects V3. AES defaults to 256 for V3. Existing
+  `sign`, `pqc_private_key`, authority references and scheme selection remain.
+  Response metadata reports actual format and V3 parameters.
+* `decrypt`: `signature_mode=auto|required|unsigned`; `auto` preserves legacy
+  optional verifier behavior. `required` needs `pqc_public_key`. `unsigned`
+  rejects a verifier and signed V3. V1/V2 do not expose a reliable signing flag;
+  callers must retain trusted signature-mode metadata for these formats.
+* `decrypt_with_attributes`: accepts `format=hybrid-v3` as well as existing
+  V1/V2, retaining authority fingerprint/revision matching and ephemeral keys.
+* `add_attribute`: `dimension`, `attribute`, optional `after`. Uses the stored
+  CoverCrypt mode explicitly, commits updated keys/config/revision together.
+  New native `hybrid_cpabe_covercrypt_add_attributeBuffer_with_mode` avoids
+  changing global environment across concurrent mounts. Growth grants no new
+  rights to previously issued user keys and is not revocation.
+
+## Existing authority contract
+
+This legacy contract is implemented in `vault-plugin-abe/plugin/authority/`; it does not change
 the native C ABI, key serialization, cryptographic primitives or ciphertext
 envelope. It applies to AC17, TKN20 and CoverCrypt mounts independently.
+
+See [signatures](signatures.md) and [documents](documents.md) for optional V3 parameters, configurable
+ML-DSA, agency signing identities and document/envelope operations. Statements
+below about V2 and ML-DSA-87 describe the unchanged legacy defaults.
 
 ## Public API contract version 1
 
@@ -154,7 +191,7 @@ pre-upgrade storage snapshot; old plugins do not understand format 3. This
 guide does not authorize a live reset or automatic key rotation. Adding a
 dimension preserves existing rights; revocation/rotation is a separate
 operation requiring explicit key/ciphertext lifecycle planning.
-# Decrypt with attributes
+## Decrypt with attributes
 
 Send `PUT /v1/<mount>/decrypt_with_attributes` with `ciphertext` (Base64),
 `attributes`, `scheme`, `format`, `keyset_id` (public key SHA-256),
@@ -169,3 +206,5 @@ It uses the key directly in native memory and clears the returned key buffer
 before freeing it. The response contains only Base64 `plaintext`; intermediate
 keys are never serialized by this endpoint. Internal crypto-library copies are
 subject to the native implementation's buffer lifecycle.
+
+[Authority](authority.md) · [Signatures](signatures.md) · [Documents](documents.md) · [Certificates](certificates.md) · [User keys](user-keys.md) · [Testing](testing.md)

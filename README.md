@@ -80,8 +80,10 @@ from your shell. See the [CLI installation guide](docs/native/cli.md) for the de
 location on each platform and how to set `PREFIX`.
 
 On Windows, run `bin\pq-cp-abe.exe version`. The archive includes headers and
-libraries for C/C++ integration. See the [CLI examples](docs/native/cli.md) and
-[build guide](docs/native/build.md) for source builds and toolchain setup.
+libraries for C/C++ integration; shared linking uses `libhybrid-pq-cp-abe.dll` plus
+`libcircl_ffi.dll`; static-core linking embeds the SDK core but still requires
+`libcircl_ffi.dll` at runtime. See the [CLI examples](docs/native/cli.md) and
+[build guide](docs/native/build.md) for source builds and toolchain setup. 
 
 Native source builds default to C++17. To choose another supported standard,
 pass `CXX_STANDARD=c++20` to `make` and `make test`; see the
@@ -198,7 +200,7 @@ On Linux and macOS, the default install prefix is `/usr/local`, so use
 `PREFIX`, for example `make install PREFIX="$HOME/.local"`.
 
 See the [native build guide](docs/native/build.md) for detailed toolchain setup
-on Windows, Linux, and macOS.
+on Windows, Linux, and macOS. 
 
 ### WebAssembly
 

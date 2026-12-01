@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-package abe
+package authority
 
 import (
 	"context"
@@ -23,15 +23,19 @@ const publicKeyReferencePrefix = "vault-authority-sha256:"
 // Small authorities use format 1. Large authorities use immutable chunks and
 // a format-3 manifest committed last under the same seal-wrapped msk/ prefix.
 type authorityState struct {
-	Format    int             `json:"format"`
-	Revision  uint64          `json:"revision"`
-	Scheme    string          `json:"scheme"`
-	MSK       []byte          `json:"msk"`
-	PK        []byte          `json:"pk"`
-	PQCSecret []byte          `json:"pqc_secret,omitempty"`
-	PQCPublic []byte          `json:"pqc_public,omitempty"`
-	Config    json.RawMessage `json:"config,omitempty"`
-	Mode      string          `json:"mode,omitempty"`
+	Format           int             `json:"format"`
+	Revision         uint64          `json:"revision"`
+	Scheme           string          `json:"scheme"`
+	MSK              []byte          `json:"msk"`
+	PK               []byte          `json:"pk"`
+	PQCSecret        []byte          `json:"pqc_secret,omitempty"`
+	PQCParameter     int             `json:"pqc_parameter,omitempty"`
+	PQCPublic        []byte          `json:"pqc_public,omitempty"`
+	Config           json.RawMessage `json:"config,omitempty"`
+	Mode             string          `json:"mode,omitempty"`
+	SigningKey       []byte          `json:"signing_key,omitempty"`
+	SigningPublic    []byte          `json:"signing_public,omitempty"`
+	SigningAlgorithm int             `json:"signing_algorithm,omitempty"`
 }
 
 type authorityChunkManifest struct {
@@ -42,6 +46,12 @@ type authorityChunkManifest struct {
 	ChunkCount    int    `json:"chunk_count"`
 	PayloadSize   int64  `json:"payload_size"`
 	PayloadSHA256 string `json:"payload_sha256"`
+}
+
+func (s *authorityState) clearSecrets() {
+	clear(s.MSK)
+	clear(s.PQCSecret)
+	clear(s.SigningKey)
 }
 
 func authorityChunkKey(generation string, index int) string {
@@ -219,6 +229,17 @@ func (state *authorityState) publicResponseWithFormat(format string) *logical.Re
 	}
 	if len(state.PQCPublic) != 0 {
 		data["pqc_public_key"] = base64.StdEncoding.EncodeToString(state.PQCPublic)
+		parameter := state.PQCParameter
+		if parameter == 0 {
+			parameter = 87
+		}
+		data["ml_dsa_parameter_set"] = parameter
+	}
+	if len(state.SigningPublic) != 0 {
+		data["signing_public_key"] = base64.StdEncoding.EncodeToString(state.SigningPublic)
+		data["signing_algorithm"] = state.SigningAlgorithm
+		digest := sha256.Sum256(state.SigningPublic)
+		data["signing_key_id"] = hex.EncodeToString(digest[:])
 	}
 	if len(state.Config) != 0 {
 		data["config_json"] = string(state.Config)

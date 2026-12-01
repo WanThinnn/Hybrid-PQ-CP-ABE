@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-package abe
+package authority
 
 /*
-#cgo CFLAGS: -I../../../../include
+#cgo CFLAGS: -I../../../../../include
 #include "hybrid_pq_cp_abe/hybrid-pq-cp-abe.h"
 #include <stdlib.h>
 */
@@ -57,6 +57,9 @@ func (b *abeBackend) pathGenKeyWrite(ctx context.Context, req *logical.Request, 
 		return logical.ErrorResponse(err.Error()), nil
 	}
 	state, err := loadAuthority(ctx, req.Storage)
+	if state != nil {
+		defer state.clearSecrets()
+	}
 	if err != nil {
 		return nil, err
 	}

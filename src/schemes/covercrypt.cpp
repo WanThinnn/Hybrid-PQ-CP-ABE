@@ -471,6 +471,14 @@ int covercrypt_add_attributeBuffer(const unsigned char *msk, size_t mskLen, cons
                        { return cc_add_attribute(msk, mskLen, dimension, attribute, configured_mode(), after, secret, pub); });
 }
 
+int covercrypt_add_attributeBuffer_with_mode(const unsigned char *msk, size_t mskLen, const char *dimension,
+    const char *attribute, const char *after, int mode, unsigned char **pkOut, size_t *pkLen,
+    unsigned char **mskOut, size_t *mskOutLen)
+{
+    return grow_buffer(msk, mskLen, pkOut, pkLen, mskOut, mskOutLen, [&](cc_buffer *secret, cc_buffer *pub)
+        { return cc_add_attribute(msk, mskLen, dimension, attribute, mode, after, secret, pub); });
+}
+
 int covercrypt_add_dimensionBuffer_with_mode(const unsigned char *msk, size_t mskLen, const char *json, int mode,
                                              unsigned char **pkOut, size_t *pkLen, unsigned char **mskOut, size_t *mskOutLen)
 {

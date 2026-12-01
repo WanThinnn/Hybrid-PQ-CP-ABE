@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-package abe
+package authority
 
 import (
 	"context"
@@ -30,6 +30,9 @@ func (b *abeBackend) pathAuthorityRead(ctx context.Context, req *logical.Request
 		return logical.ErrorResponse("public_key_format must be auto, base64 or reference"), nil
 	}
 	state, err := loadAuthority(ctx, req.Storage)
+	if state != nil {
+		defer state.clearSecrets()
+	}
 	if err != nil || state == nil {
 		return nil, err
 	}
