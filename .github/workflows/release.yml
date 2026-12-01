@@ -58,6 +58,7 @@ jobs:
           python -m pip install PyYAML
           python tests/test_workflow_compatibility.py
           python tests/test_password_file_readers.py
+          python tests/test_unified_test_target.py
 
       - name: Generate and validate third-party license bundle
         run: bash scripts/gen-third-party-licenses.sh --all
@@ -158,7 +159,6 @@ jobs:
         run: |
           make deps -j4
           make -j4
-          make test -j4
 
       - name: Test release packaging checks
         run: python -m unittest discover -s tests -p test_release_package.py
@@ -185,8 +185,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & make -j4
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & make tests -j4
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & python -m unittest discover -s tests -p test_windows_runtime.py -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force -Path build/artifacts/windows/tests | Out-Null
@@ -207,29 +205,46 @@ jobs:
           python -m unittest discover -s tests -p test_version_header.py -v
           python scripts/package-release.py --platform ${{ matrix.platform }} --arch ${{ matrix.arch }}
 
-      - name: Install pinned OpenSSL for PBMAC1 compatibility tests
-        if: runner.os == 'Linux'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Install OpenSSL binary for Linux and macOS tests
+        if: runner.os != 'Windows'
         shell: bash
         run: |
-          # Test-only tool; it is not linked into or shipped with the SDK.
-          git clone --depth 1 --branch openssl-3.6.0 https://github.com/openssl/openssl.git "$RUNNER_TEMP/openssl-pbmac1-source"
-          cd "$RUNNER_TEMP/openssl-pbmac1-source"
-          ./Configure --prefix="$RUNNER_TEMP/openssl-pbmac1" --libdir=lib no-shared no-tests
-          make -j4
-          make install_sw
-          echo "$RUNNER_TEMP/openssl-pbmac1/bin" >> "$GITHUB_PATH"
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          fi
+          brew install --force-bottle openssl@3
+          echo "$(brew --prefix openssl@3)/bin" >> "$GITHUB_PATH"
 
-      - name: Verify RFC 9879 vectors and OpenSSL PFX interoperability
-        if: runner.os == 'Linux'
-        shell: bash
-        run: make test-pfx-interop
-
-      - name: Test 6.2 native and Python signature workflows
-        shell: bash
-        env:
-          SDK_PLATFORM: ${{ matrix.platform }}
+      - name: Install OpenSSL binary for Windows tests
+        if: runner.os == 'Windows'
+        shell: pwsh
         run: |
-          python scripts/test-native-signatures.py --platform "$SDK_PLATFORM"
+          choco upgrade openssl --version=3.6.1 --allow-downgrade --yes --no-progress
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $opensslBin = Join-Path $env:ProgramFiles 'OpenSSL-Win64\bin'
+          if (-not (Test-Path (Join-Path $opensslBin 'openssl.exe'))) {
+            throw 'OpenSSL binary was not installed at the expected location.'
+          }
+          "$opensslBin" >> $env:GITHUB_PATH
+
+      - name: Check OpenSSL PBMAC1 support
+        shell: bash
+        run: |
+          openssl version
+          help_text="$(openssl pkcs12 -help 2>&1)"
+          if [[ "$help_text" != *"-pbmac1_pbkdf2"* ]]; then
+            echo 'OpenSSL with PBMAC1 support is required for interoperability tests.' >&2
+            exit 1
+          fi
+
+      - name: Run unified native and security tests on every platform
+        shell: bash
+        run: make tests -j4
 
       - name: Test Markdown C17 example against the packaged SDK
         shell: bash

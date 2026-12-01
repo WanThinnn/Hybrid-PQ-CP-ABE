@@ -220,9 +220,12 @@ and their decoded SHA256 hashes. A.1 must verify; A.4/A.5/A.6 must fail. A.2/A.3
 exercise unsupported SHA512 profiles and must fail closed. These MAC-only checks
 do not expand the SDK's supported private-key/X.509 algorithm set.
 
-On Windows, after building dependencies, `tests/windows/test-pfx-interop.cmd`
-builds only the focused harness and runs `tests/test_pfx_openssl_interop.py`.
-On Linux/macOS, use `make test-pfx-interop`. These tests require OpenSSL 3.6+
+On Windows, Linux and macOS, build once with `make`, then run **`make tests`**.
+The normal build prepares the PFX harness alongside the SDK; the test command
+does not build or clean artifacts. It runs the native suite, Python security
+acceptance, CLI password tests, JS source/ABI checks and the RFC/OpenSSL PFX suite.
+`make test` is an equivalent alias. `make test-pfx-interop` remains available to
+run only the prebuilt PFX harness. These tests require Python, Node.js and OpenSSL 3.6+
 with ML-DSA and PBMAC1 support, verify SDK PFX MACs with OpenSSL without
 `-nomacver`, and import OpenSSL PBMAC1 and legacy MAC PFX files. They cover
 Unicode, wrong passwords, tampering, ignored outer parameters and missing

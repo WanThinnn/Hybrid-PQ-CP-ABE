@@ -237,18 +237,18 @@ endif
 # Focused external interoperability checks against already staged dependencies.
 PFX_INTEROP_SRCS = tests/cpp/pfx_interop_test.cpp $(SECURITY_DIR)/keys/composite-sign.cpp \
     $(SECURITY_DIR)/pki/der-internal.cpp $(SECURITY_DIR)/pki/pfx-mac-internal.cpp $(SECURITY_DIR)/pki/key-formats.cpp
-.PHONY: test-pfx-interop
-ifeq ($(PLATFORM),windows)
+PFX_INTEROP_TEST = $(BUILD_DIR)/pfx-interop-test$(if $(filter windows,$(PLATFORM)),.exe,)
+.PHONY: test-pfx-interop test-security
 test-pfx-interop:
-	cmd.exe /c tests\windows\test-pfx-interop.cmd
-else
-PFX_INTEROP_TEST = $(BUILD_DIR)/pfx-interop-test
-$(PFX_INTEROP_TEST): $(PFX_INTEROP_SRCS) $(PROJECT_HEADERS) $(STATIC_LIBS_GCC)
-	@mkdir -p $(BUILD_DIR)
-	$(CXX) $(CXXFLAGS) $(PFX_INTEROP_SRCS) $(STATIC_LIBS_GCC) $(LDFLAGS) -o "$@"
-test-pfx-interop: $(PFX_INTEROP_TEST)
-	python3 tests/test_pfx_openssl_interop.py "$<"
-endif
+	@$(VERSION_PYTHON) scripts/check-build-artifacts.py "$(PFX_INTEROP_TEST)"
+	$(VERSION_PYTHON) tests/test_pfx_openssl_interop.py "$(PFX_INTEROP_TEST)"
+
+test-security: test-pfx-interop
+	$(VERSION_PYTHON) tests/test_unified_test_target.py
+	$(VERSION_PYTHON) tests/test_password_file_readers.py
+	$(VERSION_PYTHON) scripts/test-native-signatures.py --platform $(PLATFORM)
+	node tests/wasm/offline-pki-bindings.mjs
+	node tests/wasm/password-file.mjs
 
 .PHONY: FORCE_DEPS
 FORCE_DEPS:
@@ -279,7 +279,7 @@ python-install:
 	"$(PYTHON)" -m pip install --no-index --no-deps --no-build-isolation --editable ./bindings/python
 
 # Build test executables with the SDK; test targets run prebuilt artifacts only.
-all: static shared executable $(COVERCRYPT_TEST) $(PARAMS_TEST) $(SIGNATURE_LEGACY_TEST)
+all: static shared executable $(COVERCRYPT_TEST) $(PARAMS_TEST) $(SIGNATURE_LEGACY_TEST) $(PFX_INTEROP_TEST)
 	@echo "================================================================"
 	@echo " Native build complete"
 	@echo " Platform : $(PLATFORM)"
@@ -303,7 +303,7 @@ endif
 	@echo "================================================================"
 
 tests: test
-test: test-signature-hardening
+test: test-signature-hardening test-security
 
 test-composite:
 	@$(VERSION_PYTHON) scripts/check-build-artifacts.py "$(SHARED_LIB)"
@@ -331,7 +331,7 @@ help:
 	@echo "  make python-install  Install editable Python SDK from local native build (PYTHON=...)"
 	@echo "  make benchmark-bridge Build the benchmark-only primitive bridge"
 	@echo "  make test -j8        Run tests using prebuilt artifacts only"
-	@echo "  make tests -j8       Alias for make test -j8 (no build)"
+	@echo "  make tests -j8       Native, security, RFC and OpenSSL tests on Windows/Linux/macOS"
 	@echo "  make vault -j8       Build Vault on Linux against the current shared core"
 	@echo "  make test-vault -j8  Test Linux build and Vault HTTP service in Docker"
 	@echo "  make clean-vault     Remove only Linux Vault plugin build output"
@@ -510,6 +510,10 @@ $(PARAMS_TEST): $(PARAMS_TEST_SRC) $(PROJECT_HEADERS) $(STATIC_LIB) $(CIRCL_IMPO
 	$(CXX) $(CXXFLAGS) /Fo"$(subst /,\,$(MAIN_OBJ_DIR))\\" /Fe:"$(subst /,\,$@)" $(PARAMS_TEST_SRC) $(LDFLAGS) "$(subst /,\,$(STATIC_LIB))" "$(subst /,\,$(CIRCL_IMPORT_LIB))" $(WIN_SYSTEM_LIBS)
 	@copy /Y "$(subst /,\,$(CIRCL_DLL))" "$(subst /,\,$(BUILD_DIR))\\" >nul
 
+$(PFX_INTEROP_TEST): $(PFX_INTEROP_SRCS) $(PROJECT_HEADERS) $(WIN_LINK_DEPS) Makefile | $(BUILD_DIR) $(MAIN_OBJ_DIR)
+	$(CXX) $(CXXFLAGS) /Fo"$(subst /,\,$(MAIN_OBJ_DIR))\\" /Fe:"$(subst /,\,$@)" $(PFX_INTEROP_SRCS) $(LDFLAGS) $(foreach l,$(WIN_LINK_DEPS),"$(subst /,\,$(l))") $(WIN_SYSTEM_LIBS)
+	@copy /Y "$(subst /,\,$(CIRCL_DLL))" "$(subst /,\,$(BUILD_DIR))\\" >nul
+
 $(SIGNATURE_LEGACY_TEST): $(SIGNATURE_LEGACY_SRC) $(PROJECT_HEADERS) $(STATIC_LIB) $(CIRCL_IMPORT_LIB) $(CIRCL_DLL) | $(BUILD_DIR) $(MAIN_OBJ_DIR)
 	$(CXX) $(CXXFLAGS) /Fo"$(subst /,\,$(MAIN_OBJ_DIR))\\" /Fe:"$(subst /,\,$@)" $(SIGNATURE_LEGACY_SRC) $(LDFLAGS) "$(subst /,\,$(STATIC_LIB))" "$(subst /,\,$(CIRCL_IMPORT_LIB))" $(WIN_SYSTEM_LIBS)
 
@@ -628,6 +632,10 @@ $(BUILD_DIR)/crypto-params-header.o: tests/cpp/header_checks/crypto_params.c $(P
 $(PARAMS_TEST): $(PARAMS_TEST_SRC) $(PROJECT_HEADERS) $(STATIC_LIB) $(BUILD_DIR)/crypto-params-header.o
 	@mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) $(PARAMS_TEST_SRC) $(STATIC_LIB) -o "$@" $(LDFLAGS)
+
+$(PFX_INTEROP_TEST): $(PFX_INTEROP_SRCS) $(PROJECT_HEADERS) $(STATIC_LIBS_GCC) Makefile
+	@mkdir -p $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) $(PFX_INTEROP_SRCS) $(STATIC_LIBS_GCC) $(LDFLAGS) -o "$@"
 
 $(SIGNATURE_LEGACY_TEST): $(SIGNATURE_LEGACY_SRC) $(PROJECT_HEADERS) $(STATIC_LIB)
 	@mkdir -p $(BUILD_DIR)
