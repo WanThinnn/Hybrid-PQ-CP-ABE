@@ -43,7 +43,7 @@ npx @wanthinnn/pq-cp-abe --encrypt --scheme covercrypt --public-key keys/cpabe_p
 npx @wanthinnn/pq-cp-abe --decrypt --user-key finance.key --ciphertext message.enc --output recovered.txt
 ~~~
 
-For AC17/TKN20 use `--scheme ac17` or `--scheme tkn20` consistently in setup, genkey and encrypt; decryption detects scheme in ciphertext.
+For AC17 (FAME)/TKN20 use `--scheme ac17` or `--scheme tkn20` consistently in setup, genkey and encrypt; decryption detects scheme in ciphertext.
 
 The npm CLI refuses to overwrite an existing **new output**: choose unused output paths. The naming convention is `keys/cpabe_pk.key` + `keys/cpabe_msk.key` when targeting an existing directory, or `prefix_pk.key` + `prefix_msk.key` when using a prefix.
 

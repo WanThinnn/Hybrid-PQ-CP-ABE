@@ -35,7 +35,7 @@ identity using `GET /v1/<mount>/authority`. Existing routes remain available.
 
 This legacy contract is implemented in `vault-plugin-abe/plugin/authority/`; it does not change
 the native C ABI, key serialization, cryptographic primitives or ciphertext
-envelope. It applies to AC17, TKN20 and CoverCrypt mounts independently.
+envelope. It applies to AC17 (FAME), TKN20 and CoverCrypt mounts independently.
 
 See [signatures](signatures.md) and [documents](documents.md) for optional V3 parameters, configurable
 ML-DSA, agency signing identities and document/envelope operations. Statements

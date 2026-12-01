@@ -1,6 +1,6 @@
 ---
 title: Python SDK
-description: Use ciphertext-policy attribute-based encryption in Python with AC17, TKN20 or CoverCrypt, including post-quantum modes, AES-GCM and ML-DSA signing.
+description: Use ciphertext-policy attribute-based encryption in Python with AC17 (FAME), TKN20 or CoverCrypt, including post-quantum modes, AES-GCM and ML-DSA signing.
 icon: lucide/file-code-2
 ---
 
@@ -11,12 +11,12 @@ The `pq-cp-abe` Python package exposes the project's native C ABI using `ctypes`
 Use this **Python CP-ABE library** to encrypt files or bytes under an attribute
 policy, issue user keys and recover data when the policy matches. For
 post-quantum key protection, select CoverCrypt's `HYBRIDIZED` or `POST_QUANTUM`
-mode; AC17 and TKN20 remain classical schemes.
+mode; AC17 (FAME) and TKN20 remain classical schemes.
 
 ## Contents
 
 - [Encrypt files with CP-ABE](encrypt-files.md): a complete report workflow with successful and denied access.
-- [Compare AC17, TKN20 and CoverCrypt](../../architecture/scheme-comparison.md): select the backend and KEM mode.
+- [Compare AC17 (FAME), TKN20 and CoverCrypt](../../architecture/scheme-comparison.md): select the backend and KEM mode.
 - [Build from source](build.md) — native runtime, editable installation and platform wheels.
 - [API reference](api.md) — object/functional methods, parameters, return types, exceptions and standalone cryptographic primitives.
 - [Python CLI and file operations](cli.md) — named flags, signed workflows, CoverCrypt configuration and file naming.
@@ -107,7 +107,7 @@ ciphertext = abe.encrypt(keys.public_key, b"hello", "admin and it")
 assert abe.decrypt(user, ciphertext) == b"hello"
 ~~~
 
-Keys and policies are scheme-specific. Decryption derives the scheme from the ciphertext; **keys are not interchangeable across schemes**. AC17/TKN20 remain classical ABE even if ML-DSA signatures are enabled.
+Keys and policies are scheme-specific. Decryption derives the scheme from the ciphertext; **keys are not interchangeable across schemes**. AC17 (FAME)/TKN20 remain classical ABE even if ML-DSA signatures are enabled.
 
 ## Parameter choices
 

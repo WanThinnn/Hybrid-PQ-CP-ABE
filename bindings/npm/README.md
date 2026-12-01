@@ -1,6 +1,6 @@
 # PQ-CP-ABE for JavaScript and TypeScript
 
-WebAssembly-based Ciphertext-Policy Attribute-Based Encryption SDK with post-quantum cryptography support for **Node.js and browsers**. It combines AC17, TKN20, or CoverCrypt with AES-GCM and optional ML-DSA digital signatures. CoverCrypt supports ML-KEM-768 for key encapsulation; AC17 and TKN20 remain classical ABE.
+WebAssembly-based Ciphertext-Policy Attribute-Based Encryption SDK with post-quantum cryptography support for **Node.js and browsers**. It combines AC17 (FAME), TKN20, or CoverCrypt with AES-GCM and optional ML-DSA digital signatures. CoverCrypt supports ML-KEM-768 for key encapsulation; AC17 (FAME) and TKN20 remain classical ABE.
 
 ~~~sh
 npm install @wanthinnn/pq-cp-abe
@@ -11,7 +11,7 @@ npm install @wanthinnn/pq-cp-abe
 ## Quick start
 
 For a complete runnable workflow, follow [Attribute-based file encryption in JavaScript](https://wanthinnn.github.io/pq-cp-abe/bindings/wasm/encrypt-files/).
-The [AC17, TKN20 and CoverCrypt comparison](https://wanthinnn.github.io/pq-cp-abe/architecture/scheme-comparison/) explains backend and post-quantum mode selection.
+The [AC17 (FAME), TKN20 and CoverCrypt comparison](https://wanthinnn.github.io/pq-cp-abe/architecture/scheme-comparison/) explains backend and post-quantum mode selection.
 
 Initialize the WASM runtime asynchronously; encryption and decryption methods run synchronously after initialization.
 
@@ -26,7 +26,7 @@ const abe = await PqCpAbe.create({
 console.log(abe.api.getVersion());
 ~~~
 
-`PqCpAbe` defaults to CoverCrypt. Its object API provides `setup()`, `keygen()`, `encrypt()` and `decrypt()`, plus agency signed-payload APIs. For user documents use `keygenWithSigning()`, `encryptAndSignDocument()` and `decryptAndVerifyDocument()` with an independent signer. Pass `scheme` to select AC17 or TKN20. See the [API guide](https://wanthinnn.github.io/pq-cp-abe/bindings/wasm/api/) for complete methods and examples.
+`PqCpAbe` defaults to CoverCrypt. Its object API provides `setup()`, `keygen()`, `encrypt()` and `decrypt()`, plus agency signed-payload APIs. For user documents use `keygenWithSigning()`, `encryptAndSignDocument()` and `decryptAndVerifyDocument()` with an independent signer. Pass `scheme` to select AC17 (FAME) or TKN20. See the [API guide](https://wanthinnn.github.io/pq-cp-abe/bindings/wasm/api/) for complete methods and examples.
 
 ## SDK surface
 

@@ -35,7 +35,7 @@ If a suitable prebuilt archive is not available for your OS or architecture, fol
 
 ## Encrypt and decrypt a file
 
-This example uses the current native API to create an AC17 authority, issue a key for
+This example uses the current native API to create an AC17 (FAME) authority, issue a key for
 `admin`, and encrypt a file under that policy. Run it in a fresh working
 directory. Setup writes `authority_pk.key` and `authority_msk.key`.
 

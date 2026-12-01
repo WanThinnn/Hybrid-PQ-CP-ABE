@@ -6,7 +6,7 @@ additions require a matching rebuilt native library and plugin; they have not
 been runtime-validated in this source-only change.
 
 The plugin calls the public C API in the root `include/hybrid_pq_cp_abe/`
-directory and links the current `lib/libhybrid-pq-cp-abe.so`. All AC17, TKN20,
+directory and links the current `lib/libhybrid-pq-cp-abe.so`. All AC17 (FAME), TKN20,
 Covercrypt, AES-GCM and ML-DSA implementations come from the main native library.
 There are no copied crypto sources, private static archives or sync scripts.
 

@@ -32,7 +32,7 @@ command named `document_*` embeds/verifies a document signature; ordinary
 Use `--scheme ac17|tkn20|covercrypt`, `--aes-bits 128|192|256`, and
 `--ml-dsa 44|65|87` where supported. Setup's `--with-signing-keys` creates the
 authority signing pair. CoverCrypt CLI setup requires dimensions configuration;
-see the launcher-specific guides. The CLI's default scheme is AC17; examples
+see the launcher-specific guides. The CLI's default scheme is AC17 (FAME); examples
 specify it explicitly.
 
 ## Signature and document commands

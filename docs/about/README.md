@@ -8,7 +8,7 @@ icon: lucide/info
 ## The project
 
 **Hybrid PQ-CP-ABE Library** is an open-source SDK for encrypting data under
-attribute-based access policies. It brings AC17, TKN20 and CoverCrypt behind a
+attribute-based access policies. It brings AC17 (FAME), TKN20 and CoverCrypt behind a
 shared native interface, with Python and JavaScript / WebAssembly bindings, a
 command-line tool and a HashiCorp Vault integration.
 
@@ -16,7 +16,7 @@ The library combines policy-based key protection with AES-GCM for payload
 encryption. CoverCrypt supports classical, post-quantum and hybridized key
 encapsulation; its hybridized mode combines Curve25519 with ML-KEM-768.
 Optional ML-DSA signatures add authenticity to the encrypt/decrypt workflow.
-AC17 and TKN20 remain classical ABE schemes, independently of the signature layer.
+AC17 (FAME) and TKN20 remain classical ABE schemes, independently of the signature layer.
 
 The project focuses on making these cryptographic operations practical to
 integrate into applications: issuing attribute-bound user keys, enforcing

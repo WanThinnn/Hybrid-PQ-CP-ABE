@@ -1,6 +1,6 @@
 ---
 title: Post-Quantum CP-ABE Architecture and Schemes
-description: Compare AC17, TKN20 and CoverCrypt in the hybrid CP-ABE architecture, including ML-KEM-768 post-quantum key encapsulation and optional ML-DSA signing.
+description: Compare AC17 (FAME), TKN20 and CoverCrypt in the hybrid CP-ABE architecture, including ML-KEM-768 post-quantum key encapsulation and optional ML-DSA signing.
 icon: lucide/network
 ---
 
@@ -8,7 +8,7 @@ icon: lucide/network
 
 This guide explains the **hybrid ciphertext-policy attribute-based encryption
 (CP-ABE)** pipeline and the scope of its **post-quantum** protection. It compares
-the classical AC17 and TKN20 backends with CoverCrypt's ML-KEM-based modes, and
+the classical AC17 (FAME) and TKN20 backends with CoverCrypt's ML-KEM-based modes, and
 shows how attribute policies, data-key protection, AES-GCM and optional signatures
 fit together. For terminology and a policy example, start with the
 [CP-ABE and post-quantum ABE overview](../bindings/README.md).
@@ -29,27 +29,27 @@ CoverCrypt through its common CP-ABE interface; the configured `hybridized` or
     This library provides two distinct PQC capabilities: optional **ML-DSA-44/65/87 or composite**
     signatures in the Sign-then-Encrypt flow through `liboqs`, and native
     **CoverCrypt** key encapsulation with **ML-KEM-768** in `hybridized` or
-    `post_quantum` mode. Signatures alone do not make AC17 or TKN20
+    `post_quantum` mode. Signatures alone do not make AC17 (FAME) or TKN20
     quantum-resistant.
 
 !!! important
-    AC17 and TKN20 remain classical pairing-based ABE. CoverCrypt uses
+    AC17 (FAME) and TKN20 remain classical pairing-based ABE. CoverCrypt uses
     Curve25519 + ML-KEM-768 by default (`hybridized` mode), or can be configured
     for `post_quantum` or `classic` mode. ML-DSA signing is optional and
     independent of the CoverCrypt mode. Historical v5.2 benchmark results below
-    describe AC17/TKN20 only.
+    describe AC17 (FAME)/TKN20 only.
 
 ## Native interface and source layout
 
 For application-focused entry points, read
 [post-quantum CP-ABE explained](post-quantum-cp-abe.md) and
-[AC17 vs TKN20 vs CoverCrypt](scheme-comparison.md). Then follow the
+[AC17 (FAME) vs TKN20 vs CoverCrypt](scheme-comparison.md). Then follow the
 [Python](../bindings/python/encrypt-files.md) or
 [JavaScript file-encryption tutorial](../bindings/wasm/encrypt-files.md).
 Use the [published benchmarks](benchmarks.md) to inspect measured workloads
 alongside these architectural details.
 
-For a complete WebAssembly build on Linux (AC17, TKN20, CoverCrypt, AES-GCM and
+For a complete WebAssembly build on Linux (AC17 (FAME), TKN20, CoverCrypt, AES-GCM and
 ML-DSA-44/65/87 and composite document signatures), run `make wasm -j8` and
 `make wasm-test -j8` after installing the
 toolchains in [bindings/wasm/README.md](../../bindings/wasm/README.md). The standalone
@@ -59,7 +59,7 @@ from native DLL/SO outputs.
 The v5.2 public function names and parameters remain unchanged. Select
 `CPABE_SCHEME_AC17`, `CPABE_SCHEME_TKN20` or `CPABE_SCHEME_COVERCRYPT` in the existing
 `*_with_scheme` functions. Decryption reads the scheme from the ciphertext.
-Existing default functions continue to select AC17. Keys are specific to a scheme;
+Existing default functions continue to select AC17 (FAME). Keys are specific to a scheme;
 changing the selection does not convert existing keys or ciphertexts.
 
 Starting with v6.2, Windows core builds publish `libcircl_ffi.dll` beside the public library in

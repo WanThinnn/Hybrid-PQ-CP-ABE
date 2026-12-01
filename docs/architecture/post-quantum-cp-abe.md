@@ -13,7 +13,7 @@ satisfies the ciphertext's policy.
 
 **Post-quantum CP-ABE** adds the requirement that the public-key mechanism
 protecting the data key is designed to resist quantum attacks. In this SDK,
-CoverCrypt provides that path in `HYBRIDIZED` or `POST_QUANTUM` mode. AC17 and
+CoverCrypt provides that path in `HYBRIDIZED` or `POST_QUANTUM` mode. AC17 (FAME) and
 TKN20 provide classical ABE alternatives.
 
 ## A policy instead of a recipient list
@@ -66,7 +66,7 @@ For implementation and wire-format details, see the
 CoverCrypt is described by [Cosmian](https://docs.cosmian.com/encrypt/covercrypt.html)
 as post-quantum public-key encryption with access policies. Its
 [security analysis](https://ir.cwi.nl/pub/36050/) studies a policy-based KEM
-construction in the CP-ABE vein. This SDK exposes it alongside AC17 and TKN20
+construction in the CP-ABE vein. This SDK exposes it alongside AC17 (FAME) and TKN20
 through a common interface.
 
 | CoverCrypt mode | Key-encapsulation components in this SDK | Intended use |
@@ -90,7 +90,7 @@ ABE controls who can recover the data key. AES-GCM encrypts and authenticates
 the payload. Optional ML-DSA signatures provide sender authentication when
 checked against a trusted verification key.
 
-Adding ML-DSA to AC17 or TKN20 does not make their key protection post-quantum.
+Adding ML-DSA to AC17 (FAME) or TKN20 does not make their key protection post-quantum.
 For a signed workflow, use `decrypt_and_verify` in Python or `decryptAndVerify`
 in JavaScript, rather than treating ordinary decryption as signature verification.
 See the [Python signing example](../bindings/python/README.md#signed-encryption-ml-dsa)
@@ -110,6 +110,6 @@ sizes or application metadata.
 
 ## Choose your next step
 
-- [AC17 vs TKN20 vs CoverCrypt](scheme-comparison.md): choose a scheme and KEM mode.
+- [AC17 (FAME) vs TKN20 vs CoverCrypt](scheme-comparison.md): choose a scheme and KEM mode.
 - [Encrypt files with Python](../bindings/python/encrypt-files.md) or [JavaScript](../bindings/wasm/encrypt-files.md): run the policy example.
 - [Published benchmarks](benchmarks.md): compare the recorded workloads and configurations.

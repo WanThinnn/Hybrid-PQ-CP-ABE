@@ -67,7 +67,7 @@ Integers newly introduced by V3 are little-endian. Header layout:
 | Offset | Size | Field |
 | --- | --- | --- |
 | 0 | 1 | Version = 3 |
-| 1 | 1 | ABE scheme ID (AC17=0, TKN20=1, CoverCrypt=2) |
+| 1 | 1 | ABE scheme ID (AC17 (FAME)=0, TKN20=1, CoverCrypt=2) |
 | 2 | 1 | AES key bytes (16, 24, 32) |
 | 3 | 1 | ML-DSA set (0 = unsigned; otherwise 44, 65, 87) |
 | 4 | 12 | Random GCM nonce |
@@ -144,6 +144,6 @@ No replay state lives inside either packet: use [persistent admission](../post-q
 
 Existing signed-payload APIs retain their original behavior. New document APIs
 return signed PDF bytes after decryption; they do not silently change legacy
-plaintext. V1 has no scheme selector and implies AC17. Migration tests construct
+plaintext. V1 has no scheme selector and implies AC17 (FAME). Migration tests construct
 V1 independently and exercise V2/V3 across all three schemes. Old SDKs do not
 gain new format support from a header or filename change.

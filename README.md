@@ -1,6 +1,6 @@
 # Hybrid PQ-CP-ABE SDK
 
-A cross-platform post-quantum ciphertext-policy attribute-based encryption SDK for C/C++, Python, and WebAssembly. It supports AC17, TKN20, and CoverCrypt, with AES-GCM for authenticated data encryption and optional ML-DSA signatures. CoverCrypt additionally supports ML-KEM-768 for post-quantum key encapsulation, while AC17 and TKN20 remain classical ABE schemes.
+A cross-platform post-quantum ciphertext-policy attribute-based encryption SDK for C/C++, Python, and WebAssembly. It supports AC17 (FAME), TKN20, and CoverCrypt, with AES-GCM for authenticated data encryption and optional ML-DSA signatures. CoverCrypt additionally supports ML-KEM-768 for post-quantum key encapsulation, while AC17 (FAME) and TKN20 remain classical ABE schemes.
 
 [Latest release](https://github.com/WanThinnn/Hybrid-PQ-CP-ABE/releases/latest) · [Release notes](release_notes/)
 
@@ -230,12 +230,12 @@ running Windows 10.0.26300, using 100 timed iterations after 5 warm-ups, a
 (Curve25519 + ML-KEM-768).
 
 <p align="center">
-  <img src="benchmark/published/2026-11-21_i5-12450HX_standard_20261121_183200/charts/01_core_latency.png" alt="Native AC17, TKN20 and CoverCrypt core latency" width="900"/>
+  <img src="benchmark/published/2026-11-21_i5-12450HX_standard_20261121_183200/charts/01_core_latency.png" alt="Native AC17 (FAME), TKN20 and CoverCrypt core latency" width="900"/>
 </p>
 
 | Scheme | Setup | KeyGen | Encrypt | Decrypt |
 | --- | ---: | ---: | ---: | ---: |
-| AC17 | 25.723 ms | 146.886 ms | 146.704 ms | 39.635 ms |
+| AC17 (FAME) | 25.723 ms | 146.886 ms | 146.704 ms | 39.635 ms |
 | TKN20 | 8.146 ms | 302.714 ms | 132.949 ms | 30.035 ms |
 | CoverCrypt | 23.659 ms | 0.923 ms | 10.030 ms | 56.180 ms |
 
@@ -274,7 +274,7 @@ controlling third-party notices and license texts.
 | rabe | MIT | Fraunhofer AISEC crate used by the ABE FFI dependency. |
 | pqc-underskrift / underskrift | BSD-2-Clause | Fork of `kushaldas/underskrift`; the fork ships a BSD-2-Clause `LICENSE` file. |
 | CoverCrypt (Cosmian) | BUSL-1.1 | The vendored license's Additional Use Grant limits production use to a total of 4 vCPUs on virtual machines or 2 physical cores on bare metal, and does not include offering the Licensed Work to third parties. See the vendored license for the controlling text. |
-| AC17 FFI | Apache-2.0 | Project-owned bridge in `bindings/ffi/rabe`, using the MIT-licensed backend in `vendor/rabe`. |
+| AC17 (FAME) FFI | Apache-2.0 | Project-owned bridge in `bindings/ffi/rabe`, using the MIT-licensed backend in `vendor/rabe`. |
 | Go dependencies | Respective upstream licenses | Release packaging resolves the actual Go module graph and requires discoverable license/notice files. |
 | Emscripten WASM runtime | Emscripten MIT/NCSA; musl MIT; libc++/libc++abi Apache-2.0 WITH LLVM-exception | WASM release packages retain notices from the exact Emscripten toolchain used to build them. |
 

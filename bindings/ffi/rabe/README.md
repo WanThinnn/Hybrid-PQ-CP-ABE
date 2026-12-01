@@ -1,9 +1,9 @@
-# AC17 FFI
+# AC17 (FAME) FFI
 
 SDK-owned Rust/C bridge to the MIT-licensed RABE backend in `vendor/rabe`.
-This crate exposes **AC17 CP-ABE only**. The backend is a Cargo path dependency
+This crate exposes **AC17 (FAME) CP-ABE only**. The backend is a Cargo path dependency
 with `default-features = false`, enabling only `serde` and `ac17-cp`.
-Other ABE schemes and AC17 KP operations are not compiled for this bridge.
+Other ABE schemes and AC17 (FAME) KP operations are not compiled for this bridge.
 
 The fork is managed through `scripts/vendor.py`. The imported revision is
 recorded in `vendor/upstreams.json` and `vendor/rabe/UPSTREAM.md`. Use the vendor
@@ -69,8 +69,8 @@ The same structural limits are checked again after deserialization where
 applicable. These budgets limit memory and parser/pairing work; they do not
 establish that an arbitrary cryptographic object is valid.
 
-The SDK AC17 path normally encapsulates short key material. The 1 MiB plaintext
-limit is a defensive ceiling, not an indication that AC17 should be used for
+The SDK AC17 (FAME) path normally encapsulates short key material. The 1 MiB plaintext
+limit is a defensive ceiling, not an indication that AC17 (FAME) should be used for
 bulk file encryption.
 ## Build and checks
 

@@ -53,7 +53,7 @@ ciphertext does not establish the Data Owner's identity.
 python -m pip install pq-cp-abe
 ```
 
-This first example uses AC17 to keep the three roles easy to see. The same role
+This first example uses AC17 (FAME) to keep the three roles easy to see. The same role
 separation applies to TKN20 and CoverCrypt.
 
 ## Complete Python example

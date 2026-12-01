@@ -23,20 +23,20 @@ assert abe.decrypt(user, encrypted) == b"Quarterly report"
 
 | Choice | Meaning |
 | --- | --- |
-| AC17 | Traditional pairing-based CP-ABE |
+| AC17 (FAME) | Traditional pairing-based CP-ABE |
 | TKN20 | Traditional pairing-based CP-ABE via CIRCL |
 | CoverCrypt `CLASSIC` | Classical key encapsulation |
 | CoverCrypt `POST_QUANTUM` | Post-quantum encapsulation supported by this provider |
 | CoverCrypt `HYBRIDIZED` | Combines classical and post-quantum encapsulation |
 
 CoverCrypt's integrated ML-KEM parameter set is **768**. Standalone ML-KEM
-512/768/1024 selectors do not change it. Adding ML-DSA to AC17/TKN20 authenticates
+512/768/1024 selectors do not change it. Adding ML-DSA to AC17 (FAME)/TKN20 authenticates
 data; it does not make their ABE confidentiality post-quantum. See the
 [scheme comparison](../../architecture/scheme-comparison.md) for assumptions.
 
 ## Policies
 
-Use attributes from the chosen authority. AC17/TKN20 examples use `and` and `or`;
+Use attributes from the chosen authority. AC17 (FAME)/TKN20 examples use `and` and `or`;
 CoverCrypt uses its defined dimensions and expressions such as
 `Department::Finance && Level::Admin`. Avoid interpolating untrusted input into
 policy strings. Apply application authorization before issuing attribute keys.

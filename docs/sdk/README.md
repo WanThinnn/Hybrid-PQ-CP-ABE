@@ -25,7 +25,7 @@ checkout with `VERSION_FILE=VERSION-DEV` until 6.2 is released.
 
 - :lucide-lock-keyhole: **Protect data by policy**
 
-    Select AC17, TKN20 or CoverCrypt, then encrypt buffers or files.
+    Select AC17 (FAME), TKN20 or CoverCrypt, then encrypt buffers or files.
 
     [Encrypt and decrypt](guides/encrypt-and-decrypt.md)
 
@@ -47,7 +47,7 @@ checkout with `VERSION_FILE=VERSION-DEV` until 6.2 is released.
 
 | Capability | C/C++ | Python | JavaScript / WASM |
 | --- | --- | --- | --- |
-| AC17, TKN20 and CoverCrypt setup/keygen/encrypt/decrypt | Public C ABI | Functional + object API | Functional + object API |
+| AC17 (FAME), TKN20 and CoverCrypt setup/keygen/encrypt/decrypt | Public C ABI | Functional + object API | Functional + object API |
 | CoverCrypt classic, post-quantum, hybridized modes and authority growth | Yes | Yes | Yes |
 | AES-GCM, ML-KEM and raw ML-DSA primitives | Dedicated headers | Functions + primitive classes | Functions + primitive classes |
 | Existing signed ABE payloads | Buffer + file APIs | `encrypt_and_sign` | `encryptAndSign` |

@@ -1,6 +1,6 @@
 ---
 title: AC17 (FAME) vs TKN20 vs CoverCrypt
-description: Compare the AC17, TKN20 and CoverCrypt backends in PQ-CP-ABE, their post-quantum modes, policy configuration and benchmark interpretation.
+description: Compare the AC17 (FAME), TKN20 and CoverCrypt backends in PQ-CP-ABE, their post-quantum modes, policy configuration and benchmark interpretation.
 icon: lucide/scale
 ---
 
@@ -13,7 +13,7 @@ For terminology, start with [what post-quantum CP-ABE means](post-quantum-cp-abe
 
 ## Compare the backends
 
-| Property | AC17 | TKN20 | CoverCrypt |
+| Property | AC17 (FAME) | TKN20 | CoverCrypt |
 | --- | --- | --- | --- |
 | Cryptographic family | Classical pairing-based ABE | Classical pairing-based ABE | Policy-based KEM with classical, post-quantum and hybridized modes |
 | Post-quantum key protection in this SDK | No | No | Yes, in `HYBRIDIZED` or `POST_QUANTUM` mode |
@@ -26,7 +26,7 @@ For terminology, start with [what post-quantum CP-ABE means](post-quantum-cp-abe
 The common interface does not make policies or serialized keys interchangeable.
 
 ETSI TS 104 015 describes the CoverCrypt-related hybrid access-control design,
-and TS 103 532 includes the FAME family related to AC17. The current CoverCrypt
+and TS 103 532 includes the FAME family related to AC17 (FAME). The current CoverCrypt
 build is not an exact listed TS 104 015 parameter set. See
 [Standards and references](standards-and-references.md) for sources and the
 scope of this mapping; no ETSI conformance or certification is claimed here.
@@ -42,7 +42,7 @@ set the mode you intend to use. `HYBRIDIZED` combines Curve25519 and ML-KEM-768;
 encapsulation. See the [mode explanation](post-quantum-cp-abe.md#where-post-quantum-protection-comes-from)
 and [Cosmian's CoverCrypt documentation](https://docs.cosmian.com/encrypt/covercrypt.html).
 
-For **classical ABE evaluation or an existing AC17/TKN20 deployment**, choose the
+For **classical ABE evaluation or an existing AC17 (FAME)/TKN20 deployment**, choose the
 matching backend and verify its policy behavior and ciphertext compatibility.
 Do not switch to CoverCrypt by reusing a classical public key. Create or migrate
 the authority and issue matching keys under a reviewed migration plan.
@@ -99,7 +99,7 @@ In particular, native Python bindings and JavaScript/WASM have different
 runtime costs. A native result is not a browser measurement. Likewise, an ABE
 primitive operation and a full ABE-plus-AES payload operation measure different
 work, and signing adds another operation. The published report records how
-native schemes are compared with the Charm AC17 reference.
+native schemes are compared with the Charm AC17 (FAME) reference.
 
 No single timing establishes a universal fastest scheme. Choose candidates
 that meet your security and policy requirements, then evaluate the workload

@@ -28,7 +28,7 @@ creates an independent authority, not a replacement key that decrypts old data.
 
 | Scheme | Key attributes / encryption policy | Configuration |
 | --- | --- | --- |
-| AC17 | `finance admin` / `finance and admin` | Explicit scheme selection |
+| AC17 (FAME) | `finance admin` / `finance and admin` | Explicit scheme selection |
 | TKN20 | `finance admin` / `finance and admin` | Explicit scheme selection |
 | CoverCrypt | Defined attributes, for example `Department::Finance` | Dimensions JSON and KEM mode |
 

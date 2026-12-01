@@ -14,7 +14,7 @@ access to the same ciphertext.
 For the access-control model, start with [post-quantum CP-ABE
 explained](../../architecture/post-quantum-cp-abe.md). The
 [scheme comparison](../../architecture/scheme-comparison.md) explains how this
-differs from AC17 or TKN20.
+differs from AC17 (FAME) or TKN20.
 
 ## Install and prepare Node.js
 
@@ -130,5 +130,5 @@ Encryption alone does not establish the sender's identity.
 
 - [JavaScript API reference](api.md): types, factories, errors and signing.
 - [Encrypt files in Python](../python/encrypt-files.md): the same policy with native bindings.
-- [Compare AC17, TKN20 and CoverCrypt](../../architecture/scheme-comparison.md): backend and mode choices.
+- [Compare AC17 (FAME), TKN20 and CoverCrypt](../../architecture/scheme-comparison.md): backend and mode choices.
 - [Published benchmarks](../../architecture/benchmarks.md): read the measured runtime and API before comparing results with WASM.

@@ -56,7 +56,7 @@ const authority = await PqCpAbe.create({
 console.log(authority.scheme);
 ~~~
 
-For AC17 and TKN20 use `scheme: Scheme.AC17` or `Scheme.TKN20`, or construct `AC17CPABE` / `TKN20CPABE`. `config`/`mode`/`parameterSet` only apply to CoverCrypt.
+For AC17 (FAME) and TKN20 use `scheme: Scheme.AC17` or `Scheme.TKN20`, or construct `AC17CPABE` / `TKN20CPABE`. `config`/`mode`/`parameterSet` only apply to CoverCrypt.
 
 | Method | Inputs | Return |
 | --- | --- | --- |

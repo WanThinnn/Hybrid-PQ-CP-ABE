@@ -110,7 +110,7 @@ encryption is correctly configured and the required keys remain protected.
 Encryption does not hide all metadata or prevent deletion, and it cannot protect
 plaintext on a compromised device or from an authorized user who misuses their
 key. Post-quantum protection also depends on the selected algorithms and mode:
-in this project, AC17 and TKN20 are classical; CoverCrypt's `hybridized` and
+in this project, AC17 (FAME) and TKN20 are classical; CoverCrypt's `hybridized` and
 `post_quantum` modes use ML-KEM-768 for key encapsulation. See the
 [architecture guide](../architecture/README.md) for the mode details.
 
@@ -124,9 +124,9 @@ should be governed by roles or attributes rather than by maintaining a separate
 encrypted copy for every recipient.
 
 The library uses CP-ABE to protect a data-encryption key and AES-GCM to encrypt
-the actual payload. Applications can choose AC17, TKN20, or CoverCrypt. CoverCrypt
+the actual payload. Applications can choose AC17 (FAME), TKN20, or CoverCrypt. CoverCrypt
 supports classic, hybridized, and post-quantum modes; optional ML-DSA signatures
-provide message authenticity independently of the selected ABE scheme. AC17 and
+provide message authenticity independently of the selected ABE scheme. AC17 (FAME) and
 TKN20 remain classical schemes, and adding signatures does not make them
 post-quantum.
 
@@ -137,7 +137,7 @@ interface and runtime that best fit their environment.
 
 ## Language bindings
 
-Use the [AC17, TKN20 and CoverCrypt comparison](../architecture/scheme-comparison.md)
+Use the [AC17 (FAME), TKN20 and CoverCrypt comparison](../architecture/scheme-comparison.md)
 to choose a backend before integrating an SDK. It also explains how to read
 the [published benchmarks](../architecture/benchmarks.md).
 
@@ -166,4 +166,4 @@ WASM artifacts in `lib/wasm/`. These guides reuse the build documentation under
 [`bindings/python/BUILD.md`](../../bindings/python/BUILD.md) and
 [`bindings/wasm/README.md`](../../bindings/wasm/README.md).
 
-**Security boundary:** AC17 and TKN20 are classical ABE schemes. CoverCrypt supports ML-KEM-768 in `HYBRIDIZED` and `POST_QUANTUM` modes. Optional ML-DSA signing is independent and does not turn classical ABE into quantum-resistant ABE.
+**Security boundary:** AC17 (FAME) and TKN20 are classical ABE schemes. CoverCrypt supports ML-KEM-768 in `HYBRIDIZED` and `POST_QUANTUM` modes. Optional ML-DSA signing is independent and does not turn classical ABE into quantum-resistant ABE.

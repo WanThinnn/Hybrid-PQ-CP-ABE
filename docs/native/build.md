@@ -219,7 +219,7 @@ build directly. After install, activate the generated `activate-wasm.sh`
 ```sh
 make deps -j8
 ```
-This builds Crypto++, liboqs, the SDK-owned AC17 CP-ABE bridge (RABE), CIRCL, CoverCrypt, and the `pqc-underskrift` PDF/CMS bridge. liboqs is configured as a minimal ML-KEM + ML-DSA build only: ML-KEM-512/768/1024 and ML-DSA-44/65/87. The `-jN` budget is distributed across the dependency builds without oversubscribing the requested total.
+This builds Crypto++, liboqs, the SDK-owned AC17 (FAME) CP-ABE bridge (RABE), CIRCL, CoverCrypt, and the `pqc-underskrift` PDF/CMS bridge. liboqs is configured as a minimal ML-KEM + ML-DSA build only: ML-KEM-512/768/1024 and ML-DSA-44/65/87. The `-jN` budget is distributed across the dependency builds without oversubscribing the requested total.
 
 **Dependency output**
 
@@ -307,7 +307,7 @@ the concrete compatibility checks below used MINGW64.
 
 The downloaded **Windows v6.1.0 SDK** was tested with the documentation's
 `demo.cpp`, the packaged headers, `libhybrid-pq-cp-abe_dll.lib`, and its two runtime
-DLLs. Every successful check compiled the application, ran AC17 setup, key
+DLLs. Every successful check compiled the application, ran AC17 (FAME) setup, key
 generation, encryption and decryption, and compared the recovered file byte for
 byte. The library itself was not rebuilt.
 

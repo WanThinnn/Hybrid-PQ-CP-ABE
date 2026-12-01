@@ -42,8 +42,11 @@ jobs:
 
       - uses: actions/setup-go@v7
         with:
-          go-version-file: bindings/ffi/circl/go.mod
-          cache-dependency-path: bindings/ffi/circl/go.sum
+          # License generation scans both CIRCL and Vault; use the higher minimum Go version.
+          go-version-file: plugins/vault/vault-plugin-abe/go.mod
+          cache-dependency-path: |
+            bindings/ffi/circl/go.sum
+            plugins/vault/vault-plugin-abe/go.sum
 
       - name: Configure Rust
         run: |

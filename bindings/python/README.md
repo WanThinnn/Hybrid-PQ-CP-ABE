@@ -1,6 +1,6 @@
 # PQ-CP-ABE for Python
 
-Python SDK for native Ciphertext-Policy Attribute-Based Encryption (CP-ABE) with post-quantum cryptography support. It combines AC17, TKN20, or CoverCrypt with AES-GCM and optional ML-DSA digital signatures. CoverCrypt supports ML-KEM-768 for key encapsulation, while AC17 and TKN20 use classical ABE.
+Python SDK for native Ciphertext-Policy Attribute-Based Encryption (CP-ABE) with post-quantum cryptography support. It combines AC17 (FAME), TKN20, or CoverCrypt with AES-GCM and optional ML-DSA digital signatures. CoverCrypt supports ML-KEM-768 for key encapsulation, while AC17 (FAME) and TKN20 use classical ABE.
 
 
 ```sh
@@ -12,7 +12,7 @@ python -m pip install pq-cp-abe
 ## Object API
 
 For a complete runnable workflow, follow [Encrypt files with CP-ABE in Python](https://wanthinnn.github.io/pq-cp-abe/bindings/python/encrypt-files/).
-The [AC17, TKN20 and CoverCrypt comparison](https://wanthinnn.github.io/pq-cp-abe/architecture/scheme-comparison/) explains backend and post-quantum mode selection.
+The [AC17 (FAME), TKN20 and CoverCrypt comparison](https://wanthinnn.github.io/pq-cp-abe/architecture/scheme-comparison/) explains backend and post-quantum mode selection.
 
 `PqCpAbe` defaults to CoverCrypt. Pass `scheme` to select another backend.
 This example encrypts a message for finance users and verifies an ML-DSA

@@ -61,7 +61,7 @@ and re-encrypt affected data under the new public key. Rebuilding the library
 alone cannot revoke cryptographic key material already issued.
 
 Keys and KEM encapsulations are opaque upstream serializations. The C++ adapter
-exposes the same integer status/buffer operations as AC17/TKN20. It uses the KEM
+exposes the same integer status/buffer operations as AC17 (FAME)/TKN20. It uses the KEM
 secret with AES-GCM to protect the supplied key buffer, then the shared core
 handles the payload and optional ML-DSA-87 signing. No cryptographic primitives
 are reimplemented. Rust panics are caught at the C bridge; Rust-owned buffers

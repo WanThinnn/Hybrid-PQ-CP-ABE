@@ -16,7 +16,7 @@ Third-party components retain their own copyright notices and license terms.
 | rabe (Fraunhofer AISEC) | MIT |
 | pqc-underskrift / underskrift | BSD-2-Clause |
 | CoverCrypt (Cosmian) | BUSL-1.1 |
-| SDK-owned AC17 CP-ABE FFI | Apache-2.0; implemented under bindings/ffi/rabe |
+| SDK-owned AC17 (FAME) CP-ABE FFI | Apache-2.0; implemented under bindings/ffi/rabe |
 | Go runtime and Go module dependencies | Their respective upstream licenses; collected during release packaging |
 | Emscripten WASM runtime components | Emscripten MIT/NCSA; musl MIT; libc++/libc++abi Apache-2.0 WITH LLVM-exception |
 

@@ -43,7 +43,7 @@ Compilation happens directly on Linux. First, Go tests execute the production ba
 through Vault SDK `HandleRequest` with in-memory storage and the real native
 library. Then Docker runs only an isolated single-node Raft service loading that build.
 The HTTP test checks setup, key generation, binary encrypt/decrypt and rejected
-users for AC17/TKN20/Covercrypt with and without ML-DSA. Backend tests also cover
+users for AC17 (FAME)/TKN20/Covercrypt with and without ML-DSA. Backend tests also cover
 Covercrypt AND/OR, signed ciphertext tampering, invalid inputs, stored-scheme
 validation and obsolete signing-state removal. Native version is compared with
 the selected `VERSION_FILE` (default `VERSION`). For extracted archives, the

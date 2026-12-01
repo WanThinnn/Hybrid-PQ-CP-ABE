@@ -10,14 +10,14 @@ The `@wanthinnn/pq-cp-abe` npm package executes the project's cryptographic code
 
 This **JavaScript CP-ABE SDK** supports attribute-policy encryption and
 decryption for browser and Node.js applications. CoverCrypt's hybridized and
-post-quantum modes provide the ML-KEM-based key-protection path; AC17 and TKN20
+post-quantum modes provide the ML-KEM-based key-protection path; AC17 (FAME) and TKN20
 are classical alternatives. The API includes TypeScript declarations and
 optional ML-DSA signing.
 
 ## Documentation
 
 - [Attribute-based file encryption](encrypt-files.md): a complete Node.js example and browser file-handling notes.
-- [Compare AC17, TKN20 and CoverCrypt](../../architecture/scheme-comparison.md): select the backend and KEM mode.
+- [Compare AC17 (FAME), TKN20 and CoverCrypt](../../architecture/scheme-comparison.md): select the backend and KEM mode.
 - [Build from source](build.md) — Emscripten, Rust and Go toolchains, commands and deployment artifacts.
 - [API reference](api.md) — objects, functional methods, enums, primitives, return values, errors.
 - [CLI and build guide](cli.md) — host files, signed workflows, source builds and publishing.
@@ -160,14 +160,14 @@ does not automatically survive a browser reload.
 
 | Parameter | Options | Default |
 | --- | --- | --- |
-| ABE | AC17 / TKN20 / CoverCrypt | CoverCrypt |
+| ABE | AC17 (FAME) / TKN20 / CoverCrypt | CoverCrypt |
 | CoverCrypt KEM | `CLASSIC` / `POST_QUANTUM` / `HYBRIDIZED` | HYBRIDIZED |
 | ML-KEM in CoverCrypt | 768 | Fixed 768 |
 | Standalone ML-KEM | 512 / 768 / 1024 | 768 |
 | AES-GCM | 128 / 192 / 256 bits | 256 |
 | Optional ML-DSA | 44 / 65 / 87 | 87 |
 
-AC17/TKN20 are **classical ABE**; optional ML-DSA does not make their key encapsulation post-quantum. CoverCrypt's quantum-resistant encapsulation depends on its KEM mode.
+AC17 (FAME)/TKN20 are **classical ABE**; optional ML-DSA does not make their key encapsulation post-quantum. CoverCrypt's quantum-resistant encapsulation depends on its KEM mode.
 
 ## Security and compatibility notes
 

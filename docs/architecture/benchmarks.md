@@ -5,7 +5,7 @@ icon: lucide/chart-bar
 # Benchmarks
 
 Before interpreting latency, read the
-[AC17, TKN20 and CoverCrypt comparison](scheme-comparison.md) for security modes
+[AC17 (FAME), TKN20 and CoverCrypt comparison](scheme-comparison.md) for security modes
 and workload differences. For complete application examples, see
 [Python file encryption](../bindings/python/encrypt-files.md) and
 [JavaScript file encryption](../bindings/wasm/encrypt-files.md).
@@ -29,11 +29,11 @@ Benchmark environment:
 
 Native Buffer API median latency:
 
-![Native AC17, TKN20 and CoverCrypt core latency](../assets/benchmarks/01_core_latency.png)
+![Native AC17 (FAME), TKN20 and CoverCrypt core latency](../assets/benchmarks/01_core_latency.png)
 
 | Scheme | Setup | KeyGen | Encrypt | Decrypt |
 | --- | ---: | ---: | ---: | ---: |
-| **AC17 Buffer** | 27.184 ms | 146.720 ms | 155.622 ms | 39.902 ms |
+| **AC17 (FAME) Buffer** | 27.184 ms | 146.720 ms | 155.622 ms | 39.902 ms |
 | **TKN20 Buffer** | **10.639 ms** | 248.388 ms | 110.973 ms | **32.720 ms** |
 | **CoverCrypt Buffer** | 34.372 ms | **1.101 ms** | **12.529 ms** | 92.342 ms |
 
@@ -42,15 +42,15 @@ These are 4 KiB payload measurements. CoverCrypt ran in Hybridized mode
 within each dimension and AND between dimensions.
 
 The primitive comparison measures protection and recovery of 32-byte key
-material. Charm-Crypto AC17 is included as a GT-element reference, not as a
+material. Charm-Crypto AC17 (FAME) is included as a GT-element reference, not as a
 byte-for-byte equivalent:
 
 | Implementation | Setup | KeyGen | Protect | Recover |
 | --- | ---: | ---: | ---: | ---: |
-| **AC17** | 23.650 ms | 148.970 ms | 147.055 ms | 36.620 ms |
+| **AC17 (FAME)** | 23.650 ms | 148.970 ms | 147.055 ms | 36.620 ms |
 | **TKN20** | **8.071 ms** | 253.420 ms | 114.548 ms | **29.901 ms** |
 | **CoverCrypt** | 40.511 ms | **1.921 ms** | **18.991 ms** | 72.000 ms |
-| **Charm-Crypto AC17** | 85.063 ms | 204.176 ms | 142.135 ms | 293.191 ms |
+| **Charm-Crypto AC17 (FAME)** | 85.063 ms | 204.176 ms | 142.135 ms | 293.191 ms |
 
 ![ABE key-protection primitive comparison](../assets/benchmarks/00_abe_primitive_comparison.png)
 
@@ -83,13 +83,13 @@ The published snapshot includes:
 - [`benchmark/`](../../benchmark/) — scripts and instructions required to reproduce the tests.
 
 !!! important
-    **Benchmark comparison scope:** native AC17/TKN20 use the in-memory Buffer
+    **Benchmark comparison scope:** native AC17 (FAME)/TKN20 use the in-memory Buffer
     API and byte-oriented hybrid pipeline. CoverCrypt uses its shared KEM secret
-    with AES-GCM to wrap key material. Charm-Crypto AC17 operates on a GT group
+    with AES-GCM to wrap key material. Charm-Crypto AC17 (FAME) operates on a GT group
     element, so it is a reference rather than a strict equivalent. Results are
     specific to this machine and workload, not universal speedup claims.
 
 !!! note
-    This library provides native C/C++ integrations for **AC17**, **TKN20**, and
+    This library provides native C/C++ integrations for **AC17 (FAME)**, **TKN20**, and
     **CoverCrypt**. For projects that need a broader research-oriented collection
     of cryptographic schemes such as KP-ABE or IBE, [Charm-Crypto](https://github.com/JHUISI/charm) remains a broader framework.

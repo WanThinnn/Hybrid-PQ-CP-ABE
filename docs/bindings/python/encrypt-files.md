@@ -12,7 +12,7 @@ mode and AES-256-GCM. A finance viewer's key cannot decrypt the same report.
 
 New to attribute-based encryption? Read [how CP-ABE and post-quantum ABE
 work](../../architecture/post-quantum-cp-abe.md). For backend selection, see
-[AC17 vs TKN20 vs CoverCrypt](../../architecture/scheme-comparison.md).
+[AC17 (FAME) vs TKN20 vs CoverCrypt](../../architecture/scheme-comparison.md).
 
 ## Prepare the Python SDK
 

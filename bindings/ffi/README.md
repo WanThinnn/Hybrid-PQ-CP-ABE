@@ -9,7 +9,7 @@ language-facing SDKs or separately versioned Python/JavaScript packages.
 | `covercrypt/` | Rust | C ABI (`covercrypt_ffi.h`) | Vendored Cosmian CoverCrypt |
 | `circl/` | Go | C ABI (`circl_ffi.h`; `cpabe_tkn20.h` compatibility shim) | Vendored Cloudflare CIRCL: TKN20 + Ed448 |
 | `pqc-underskrift/` | Rust | C ABI (`pqc_underskrift_ffi.h`) | Vendored pqc-underskrift (PDF/CMS only) |
-| `rabe/` | Rust | C ABI (`rabe_ffi.h`) | Vendored RABE, AC17 CP-ABE only |
+| `rabe/` | Rust | C ABI (`rabe_ffi.h`) | Vendored RABE, AC17 (FAME) CP-ABE only |
 
 **Public-facing integrations** remain alongside this directory:
 `bindings/python/` (ctypes SDK over the native library), `bindings/wasm/`

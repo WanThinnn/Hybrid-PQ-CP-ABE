@@ -1,6 +1,6 @@
 ---
 title: Standards and references
-description: Why the SDK uses ABE, relevant ETSI specifications, and the limits of its AC17 and CoverCrypt standards mapping.
+description: Why the SDK uses ABE, relevant ETSI specifications, and the limits of its AC17 (FAME) and CoverCrypt standards mapping.
 icon: lucide/book-open-check
 ---
 
@@ -29,7 +29,7 @@ a plaintext copy already obtained by a recipient. See
 | Specification | What it contributes | Connection to this project |
 | --- | --- | --- |
 | [TS 103 458 V1.1.1, 2018-06](https://www.etsi.org/deliver/etsi_ts/103400_103499/103458/01.01.01_60/ts_103458v010101p.pdf) | Application requirements for protecting personal data with ABE | Motivation for policy-controlled sharing and authenticated data |
-| [TS 103 532 V1.1.1, 2018-03](https://www.etsi.org/deliver/etsi_ts/103500_103599/103532/01.01.01_60/ts_103532v010101p.pdf) | CP/KP attribute-based cryptographic mechanisms and access-control protocols | AC17 shares the FAME research lineage; see below |
+| [TS 103 532 V1.1.1, 2018-03](https://www.etsi.org/deliver/etsi_ts/103500_103599/103532/01.01.01_60/ts_103532v010101p.pdf) | CP/KP attribute-based cryptographic mechanisms and access-control protocols | AC17 (FAME) shares the FAME research lineage; see below |
 | [TS 104 015 V1.1.1, 2025-02](https://www.etsi.org/deliver/etsi_ts/104000_104099/104015/01.01.01_60/ts_104015v010101p.pdf) | Hybrid key encapsulation with hidden access policies | CoverCrypt-related design; exact parameters require separate comparison |
 
 These are versioned **ETSI Technical Specifications**. Citing them does not
@@ -73,7 +73,7 @@ PDF/CMS adapter, algorithm choice or signing order.
 [TS 103 458, Table 6.8](https://www.etsi.org/deliver/etsi_ts/103400_103499/103458/01.01.01_60/ts_103458v010101p.pdf#page=22)
 
 In the SDK, ABE controls decryption, while signatures authenticate the selected
-message/document/envelope. Adding ML-DSA does not make AC17/TKN20 confidentiality
+message/document/envelope. Adding ML-DSA does not make AC17 (FAME)/TKN20 confidentiality
 post-quantum. See [sign and verify](../sdk/guides/sign-and-verify.md),
 [PDF signing](../post-quantum-digital-signature/README.md) and the
 [SDK wire-format contracts](../native/parameters.md).

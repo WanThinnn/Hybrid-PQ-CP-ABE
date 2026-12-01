@@ -6,7 +6,7 @@ and the ABE object for combined document workflows. Functional methods remain
 available through `instance.api` for compatibility/reference.
 The default Emscripten factory is available for compatibility. [JavaScript SDK guide](https://github.com/WanThinnn/Hybrid-PQ-CP-ABE/tree/main/bindings/npm#sdk-surface)
 
-The build includes AC17, TKN20, CoverCrypt, parameterized AES-GCM, ML-DSA and
+The build includes AC17 (FAME), TKN20, CoverCrypt, parameterized AES-GCM, ML-DSA and
 standalone ML-KEM, and the CLI entry point.
 
 Rust archives use `panic=unwind` with native WebAssembly exception handling.

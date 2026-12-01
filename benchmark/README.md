@@ -48,7 +48,7 @@ python -m pip install -r benchmark/requirements-benchmark.txt
 
 Charm-Crypto requires a separate platform-specific installation in the **same
 Python environment**. The four-way command uses `--require-charm` to fail before
-measurements if AC17 dependencies cannot be imported. Without that flag, an
+measurements if AC17 (FAME) dependencies cannot be imported. Without that flag, an
 unavailable reference is skipped and reported. Use `--no-charm` only when
 intentionally measuring the three native schemes.
 
@@ -112,14 +112,14 @@ produced when you run the CLI.
 
 ## Interpretation
 
-Native AC17, TKN20 and CoverCrypt encrypt/recover the same 32-byte input using
+Native AC17 (FAME), TKN20 and CoverCrypt encrypt/recover the same 32-byte input using
 the modern Python **hybrid encryption API**, including Python validation and
 conversion, serialization, key derivation and symmetric encryption overhead.
-Charm-Crypto AC17 uses `PairingGroup("BN254")`, assumption size 2, and encrypts a
+Charm-Crypto AC17 (FAME) uses `PairingGroup("BN254")`, assumption size 2, and encrypts a
 GT element. It is a reference, not an equivalent byte-oriented hybrid pipeline
 or an isolated native ABE primitive comparison.
 
-AC17/TKN20/Charm use an AND policy with the requested logical term count.
+AC17 (FAME)/TKN20/Charm use an AND policy with the requested logical term count.
 CoverCrypt runs hybridized mode (Curve25519 + ML-KEM-768); terms are distributed
 evenly across at most four dimensions by default, ORed inside each dimension
 and ANDed across dimensions. Equal counts do not mean equivalent access policies.
