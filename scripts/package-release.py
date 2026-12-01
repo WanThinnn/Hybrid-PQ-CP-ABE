@@ -131,7 +131,8 @@ def go_dependency_modules(directory, include_wasm=False):
         env = os.environ.copy()
         env.update(overrides)
         raw = subprocess.check_output(
-            ["go", "list", "-buildvcs=false", "-deps", "-json", "."], cwd=directory, env=env,
+            ["go", "list", "-buildvcs=false", "-deps", "-json",
+             "./cmd/vault-plugin-abe" if directory.name == "vault-plugin-abe" else "."], cwd=directory, env=env,
             text=True, encoding="utf-8")
         decoder = json.JSONDecoder()
         remaining = raw
