@@ -97,6 +97,7 @@ test: all
 	node tests/wasm/oop.mjs
 	node tests/wasm/cli.mjs
 	node tests/wasm/signatures.mjs
+	node tests/wasm/signature-negative.mjs
 
 clean:
 	rm -rf $(BUILD_DIR) $(LIB_DIR)

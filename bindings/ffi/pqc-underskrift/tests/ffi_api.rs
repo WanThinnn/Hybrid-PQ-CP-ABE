@@ -219,3 +219,34 @@ fn tampering_with_pdf_is_rejected_before_crypto_verify() {
         pqpdf_buffer_free(&mut signed)
     };
 }
+
+#[test]
+fn contents_overflow_consumes_state_without_output() {
+    // Structural CMS test only: keys/signatures here are deliberately synthetic.
+    // Real cryptographic component rejection is exercised by native acceptance.
+    use der::Decode;
+    use x509_cert::serial_number::SerialNumber;
+    let pdf = include_bytes!("../../../../vendor/pqc-underskrift/tests/fixtures/sample.pdf");
+    let cert = fake_certificate(2);
+    let chain: Vec<Vec<u8>> = (1u8..=16).map(|serial| {
+        let mut member = Certificate::from_der(&cert).unwrap();
+        member.tbs_certificate.serial_number = SerialNumber::new(&[serial]).unwrap();
+        member.to_der().unwrap()
+    }).collect();
+    let pointers: Vec<*const u8> = chain.iter().map(|v| v.as_ptr()).collect();
+    let lengths: Vec<usize> = chain.iter().map(Vec::len).collect();
+    let mut state = ptr::null_mut();
+    let mut input = empty_buffer();
+    assert_eq!(unsafe { pqpdf_prepare(pdf.as_ptr(), pdf.len(), cert.as_ptr(), cert.len(),
+        pointers.as_ptr(), lengths.as_ptr(), chain.len(), 2, &mut state, &mut input) }, PQPDF_OK);
+    let raw = signature(2);
+    let mut output = empty_buffer();
+    assert_eq!(unsafe { pqpdf_finalize(&mut state, raw.as_ptr(), raw.len(), &mut output) }, PQPDF_ERROR);
+    assert!(state.is_null());
+    assert!(output.data.is_null());
+    assert_eq!(output.len, 0);
+    let diagnostic = unsafe { std::ffi::CStr::from_ptr(pqpdf_last_error()) }.to_string_lossy();
+    assert!(diagnostic.contains("exceeds allocated"), "{diagnostic}");
+    assert_eq!(unsafe { pqpdf_finalize(&mut state, raw.as_ptr(), raw.len(), &mut output) }, PQPDF_INVALID_INPUT);
+    unsafe { pqpdf_buffer_free(&mut input); }
+}

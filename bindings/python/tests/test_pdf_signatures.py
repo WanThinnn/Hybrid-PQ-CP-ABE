@@ -90,6 +90,19 @@ class PdfBindings(unittest.TestCase):
             with self.assertRaises(AbeError):
                 decrypt_and_verify_document_file(sk_file,cert_file,ct_file,out_file)
             self.assertEqual(out_file.read_bytes(),original)
+            # Fail closed on output creation/read failures; preserve existing
+            # directories/files and never leave plaintext after failed verify.
+            for target in (path/'missing'/'out.pdf', path):
+                with self.assertRaises(AbeError):
+                    decrypt_and_verify_document_file(sk_file,cert_file,ct_file,target)
+            failed_output=path/'must-not-exist.pdf'
+            damaged=bytearray(ct_file.read_bytes());damaged[-1]^=1;ct_file.write_bytes(damaged)
+            with self.assertRaises(AbeError):
+                decrypt_and_verify_document_file(sk_file,cert_file,ct_file,failed_output)
+            self.assertFalse(failed_output.exists())
+            with self.assertRaises(AbeError):
+                key.encrypt_and_sign_file(pk_file,cert_file,document_file,'admin',path/'missing'/'ct')
+            self.assertEqual(document_file.read_bytes(),self.pdf)
             with self.assertRaises(ValueError):key.sign_document(self.pdf,cert,format=999)
 
 

@@ -109,6 +109,8 @@ CIRCL_HEADER = $(CIRCL_INC_DIR)/circl_ffi.h
 COVERCRYPT_HEADER = $(DEPS_INC_DIR)/covercrypt/covercrypt_ffi.h
 COVERCRYPT_TEST_SRC = tests/cpp/covercrypt_test.cpp
 PARAMS_TEST_SRC = tests/cpp/params_test.cpp
+SIGNATURE_LEGACY_SRC = tests/cpp/signature_legacy_test.cpp
+SIGNATURE_LEGACY_TEST = $(BUILD_DIR)/signature-legacy-test$(if $(filter windows,$(PLATFORM)),.exe)
 # Check dependency inputs and output integrity on every build. Cache hits keep
 # staged files and .ready timestamps unchanged; only changed deps rebuild.
 CRYPTOPP_HEADERS = $(DEPS_INC_DIR)/cryptopp/aes.h $(DEPS_INC_DIR)/cryptopp/gcm.h $(DEPS_INC_DIR)/cryptopp/filters.h \
@@ -268,9 +270,18 @@ endif
 	@echo "================================================================"
 
 tests: test
+test: test-signature-hardening
 
 test-composite: shared
 	$(VERSION_PYTHON) tests/test_composite_signature.py "$(SHARED_LIB)"
+
+# Focused acceptance for signature integration; no benchmark/fuzzing.
+.PHONY: test-signature-hardening
+test-signature-hardening: shared $(SIGNATURE_LEGACY_TEST)
+	"$(SIGNATURE_LEGACY_TEST)" vendor/pqc-underskrift/tests/fixtures/sample.pdf tests/fixtures/covercrypt-legacy.json
+	$(VERSION_PYTHON) tests/test_signature_abi.py "$(SHARED_LIB)"
+	$(VERSION_PYTHON) tests/test_pdf_signature_negative.py "$(SHARED_LIB)"
+	$(VERSION_PYTHON) -c "import os,runpy,sys; sys.path.insert(0,'bindings/python'); os.environ['HCPABE_NATIVE_LIBRARY']=os.path.abspath('$(SHARED_LIB)'); runpy.run_path('tests/test_signature_replay.py',run_name='__main__')"
 
 help:
 	@echo "================================================================"
@@ -471,6 +482,9 @@ $(PARAMS_TEST): $(PARAMS_TEST_SRC) $(PROJECT_HEADERS) $(STATIC_LIB) $(CIRCL_IMPO
 	$(CXX) $(CXXFLAGS) /Fo"$(subst /,\,$(MAIN_OBJ_DIR))\\" /Fe:"$(subst /,\,$@)" $(PARAMS_TEST_SRC) $(LDFLAGS) "$(subst /,\,$(STATIC_LIB))" "$(subst /,\,$(CIRCL_IMPORT_LIB))" $(WIN_SYSTEM_LIBS)
 	@copy /Y "$(subst /,\,$(CIRCL_DLL))" "$(subst /,\,$(BUILD_DIR))\\" >nul
 
+$(SIGNATURE_LEGACY_TEST): $(SIGNATURE_LEGACY_SRC) $(PROJECT_HEADERS) $(STATIC_LIB) $(CIRCL_IMPORT_LIB) $(CIRCL_DLL) | $(BUILD_DIR) $(MAIN_OBJ_DIR)
+	$(CXX) $(CXXFLAGS) /Fo"$(subst /,\,$(MAIN_OBJ_DIR))\\" /Fe:"$(subst /,\,$@)" $(SIGNATURE_LEGACY_SRC) $(LDFLAGS) "$(subst /,\,$(STATIC_LIB))" "$(subst /,\,$(CIRCL_IMPORT_LIB))" $(WIN_SYSTEM_LIBS)
+
 test: $(EXEC) $(COVERCRYPT_TEST) $(PARAMS_TEST) $(PUBLISHED_CIRCL_DLL) $(PUBLISHED_CIRCL_COMPAT_DLL)
 	@python tests/run_native_tests.py "$(EXEC)" "$(COVERCRYPT_TEST)" "$(PARAMS_TEST)"
 
@@ -577,6 +591,10 @@ $(BUILD_DIR)/crypto-params-header.o: tests/cpp/header_checks/crypto_params.c $(P
 $(PARAMS_TEST): $(PARAMS_TEST_SRC) $(PROJECT_HEADERS) $(STATIC_LIB) $(BUILD_DIR)/crypto-params-header.o
 	@mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) $(PARAMS_TEST_SRC) $(STATIC_LIB) -o "$@" $(LDFLAGS)
+
+$(SIGNATURE_LEGACY_TEST): $(SIGNATURE_LEGACY_SRC) $(PROJECT_HEADERS) $(STATIC_LIB)
+	@mkdir -p $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) $(SIGNATURE_LEGACY_SRC) $(STATIC_LIB) -o "$@" $(LDFLAGS)
 
 test: $(EXEC) $(COVERCRYPT_TEST) $(PARAMS_TEST)
 	@python3 tests/run_native_tests.py "$(EXEC)" "$(COVERCRYPT_TEST)" "$(PARAMS_TEST)"
