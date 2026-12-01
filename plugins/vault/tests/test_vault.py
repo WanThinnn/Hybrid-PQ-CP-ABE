@@ -36,7 +36,7 @@ def api(path, data=None, *, address=None, token=None, method=None):
                                      data=None if data is None else json.dumps(data).encode(),
                                      method=method or ('GET' if data is None else 'PUT'),
                                      headers={'X-Vault-Token': token, 'Content-Type': 'application/json'})
-    with urllib.request.urlopen(request, timeout=180) as response:
+    with urllib.request.urlopen(request, timeout=360) as response:
         body = response.read()
         return json.loads(body) if body else {}
 

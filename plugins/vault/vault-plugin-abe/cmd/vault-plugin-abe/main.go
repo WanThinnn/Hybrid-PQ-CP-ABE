@@ -7,7 +7,7 @@ import (
 
 	"github.com/hashicorp/vault/api"
 	"github.com/hashicorp/vault/sdk/plugin"
-	abe "github.com/WanThinnn/vault-plugin-abe/plugin"
+	abe "github.com/WanThinnn/Hybrid-PQ-CP-ABE/plugins/vault/vault-plugin-abe/plugin"
 )
 
 func main() {

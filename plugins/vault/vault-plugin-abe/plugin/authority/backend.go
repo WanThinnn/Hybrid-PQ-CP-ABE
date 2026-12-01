@@ -3,7 +3,7 @@ package authority
 
 import (
 	"context"
-	signing "github.com/WanThinnn/vault-plugin-abe/plugin/signatures"
+	signing "github.com/WanThinnn/Hybrid-PQ-CP-ABE/plugins/vault/vault-plugin-abe/plugin/signatures"
 	"strings"
 	"sync"
 

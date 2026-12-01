@@ -4,7 +4,7 @@ package abe
 
 import (
 	"context"
-	"github.com/WanThinnn/vault-plugin-abe/plugin/authority"
+	"github.com/WanThinnn/Hybrid-PQ-CP-ABE/plugins/vault/vault-plugin-abe/plugin/authority"
 	"github.com/hashicorp/vault/sdk/logical"
 )
 

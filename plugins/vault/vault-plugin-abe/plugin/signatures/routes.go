@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/WanThinnn/vault-plugin-abe/plugin/signatures/native"
+	"github.com/WanThinnn/Hybrid-PQ-CP-ABE/plugins/vault/vault-plugin-abe/plugin/signatures/native"
 	"github.com/hashicorp/vault/sdk/framework"
 	"github.com/hashicorp/vault/sdk/logical"
 )

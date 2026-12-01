@@ -132,7 +132,10 @@ func loadAuthority(ctx context.Context, storage logical.Storage) (*authorityStat
 	if err != nil || master == nil {
 		return nil, err
 	}
-	state := &authorityState{MSK: master.Value}
+	// StorageEntry.Value may alias backend-owned memory (notably InmemStorage).
+	// Callers zeroize authority secrets after use, so copy legacy secrets before
+	// placing them in the transient state to avoid wiping persisted storage.
+	state := &authorityState{MSK: append([]byte(nil), master.Value...)}
 	config, err := storage.Get(ctx, "config/abe")
 	if err != nil {
 		return nil, err
@@ -147,7 +150,7 @@ func loadAuthority(ctx context.Context, storage logical.Storage) (*authorityStat
 		return nil, err
 	}
 	if signing != nil {
-		state.PQCSecret = signing.Value
+		state.PQCSecret = append([]byte(nil), signing.Value...)
 	}
 	return state, nil
 }

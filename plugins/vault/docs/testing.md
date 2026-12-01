@@ -24,7 +24,10 @@ Keep the same version selection for all commands, preferably with
 it does not rebuild SDK dependencies or the deployed plugin.
 
 To exercise the same HTTP suite on **real single-node Raft storage** with
-Vault's default entry/request size limits, after building the Linux plugin:
+Vault's default entry and request-size limits, after building the Linux plugin.
+The disposable Raft listener extends only `max_request_duration` to 5 minutes so
+the large CoverCrypt authority stress case is not cut off by Vault's default
+90-second request deadline:
 
 ```sh
 VERSION_FILE=VERSION-DEV python3 plugins/vault/tests/test_vault.py --docker --raft

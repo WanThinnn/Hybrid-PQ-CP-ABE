@@ -1,4 +1,4 @@
-module github.com/WanThinnn/vault-plugin-abe
+module github.com/WanThinnn/Hybrid-PQ-CP-ABE/plugins/vault/vault-plugin-abe
 
 go 1.25.7
 
