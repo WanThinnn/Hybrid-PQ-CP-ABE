@@ -164,10 +164,7 @@ ifeq ($(COMPILER),msvc)
     WIN_STATIC_DEPS = $(DEPS_LIB_DIR)/cryptopp/libcryptopp.lib $(DEPS_LIB_DIR)/liboqs/liboqs.lib $(DEPS_LIB_DIR)/rabe/librabe_ffi.lib $(COVERCRYPT_LIB) $(PDF_LIB)
     CIRCL_IMPORT_LIB = $(DEPS_LIB_DIR)/circl/libcircl_ffi.lib
     CIRCL_DLL = $(DEPS_LIB_DIR)/circl/libcircl_ffi.dll
-    CIRCL_COMPAT_IMPORT_LIB = $(DEPS_LIB_DIR)/circl/libcpabe_tkn20.lib
-    CIRCL_COMPAT_DLL = $(DEPS_LIB_DIR)/circl/libcpabe_tkn20.dll
     PUBLISHED_CIRCL_DLL = $(LIB_DIR)/libcircl_ffi.dll
-    PUBLISHED_CIRCL_COMPAT_DLL = $(LIB_DIR)/libcpabe_tkn20.dll
     WIN_LINK_DEPS = $(WIN_STATIC_DEPS) $(CIRCL_IMPORT_LIB)
     WIN_SYSTEM_LIBS = bcrypt.lib advapi32.lib ntdll.lib userenv.lib ws2_32.lib
     LDFLAGS = /link /ignore:4099 /MACHINE:X64 /DYNAMICBASE /HIGHENTROPYVA /NXCOMPAT /GUARD:CF
@@ -248,10 +245,15 @@ $(VERSION_HEADER): $(VERSION_FILE) scripts/generate-version-header.py FORCE_VERS
 
 # Install the editable Python bindings from locally built native binaries only.
 # The active Python environment determines where the package is installed.
-PYTHON ?= $(VERSION_PYTHON)
+ifeq ($(PLATFORM),windows)
+    # Prefer the Python selected by configure, then an active venv, then native py launcher.
+    PYTHON ?= $(if $(strip $(HCPABE_PYTHON)),$(HCPABE_PYTHON),$(if $(strip $(VIRTUAL_ENV)),$(VIRTUAL_ENV)/Scripts/python.exe,py))
+else
+    PYTHON ?= $(VERSION_PYTHON)
+endif
 python-install:
-	@$(PYTHON) bindings/python/stage_local.py
-	$(PYTHON) -m pip install --no-index --no-deps --no-build-isolation --editable ./bindings/python
+	@"$(PYTHON)" bindings/python/stage_local.py
+	"$(PYTHON)" -m pip install --no-index --no-deps --no-build-isolation --editable ./bindings/python
 
 # Build test executables with the SDK; test targets run prebuilt artifacts only.
 all: static shared executable $(COVERCRYPT_TEST) $(PARAMS_TEST) $(SIGNATURE_LEGACY_TEST)
@@ -269,7 +271,6 @@ ifeq ($(PLATFORM),windows)
 	@echo " Native shared : $(SHARED_LIB)"
 	@echo " CLI           : $(EXEC)"
 	@echo " Runtime DLL   : $(BUILD_DIR)/libcircl_ffi.dll"
-	@echo " v6.1 alias    : $(BUILD_DIR)/libcpabe_tkn20.dll"
 else
 	@echo " Native static : $(STATIC_LIB)"
 	@echo " Native shared : $(SHARED_LIB)"
@@ -299,7 +300,6 @@ help:
 	@echo "================================================================"
 	@echo "  make -j8             Incremental parallel build (SDK and native test executables)"
 	@echo "  make deps -j8        Build/check 6 native dependencies in parallel"
-	@echo "  make pdf-deps        Build/check pqc-underskrift alone (external-composite)"
 	@echo "  make clean-deps      Remove dependency build cache"
 	@echo "  make static          Build only the static library"
 	@echo "  make shared          Build only the shared library"
@@ -308,7 +308,6 @@ help:
 	@echo "  make python-install  Install editable Python SDK from local native build (PYTHON=...)"
 	@echo "  make benchmark-bridge Build the benchmark-only primitive bridge"
 	@echo "  make test -j8        Run tests using prebuilt artifacts only"
-	@echo "  make test-composite  Check native Composite signing and RFC 10073 vectors"
 	@echo "  make tests -j8       Alias for make test -j8 (no build)"
 	@echo "  make vault -j8       Build Vault on Linux against the current shared core"
 	@echo "  make test-vault -j8  Test Linux build and Vault HTTP service in Docker"
@@ -317,7 +316,6 @@ help:
 	@echo "  make clean           Remove core build outputs only"
 	@echo "  make wasm -j8        Build WASM on Linux/WSL, macOS, or Windows MSYS2"
 	@echo "  make wasm-test -j8   Build WASM and run Node.js smoke tests"
-	@echo "  make wasm-pdf-deps   Stage experimental Rust PDF archive for WASM (not linked)"
 	@echo ""
 	@echo "sccache is used automatically when installed."
 	@echo "================================================================"
@@ -413,7 +411,7 @@ $(COVERCRYPT_TEST): $(COVERCRYPT_TEST_SRC) $(PROJECT_HEADERS) $(STATIC_LIB) $(CO
 	@copy /Y "$(subst /,\,$(CIRCL_DLL))" "$(subst /,\,$(BUILD_DIR))\" >nul
 
 # Dependency artifacts are produced by the order-only deps phase.
-$(WIN_STATIC_DEPS) $(CIRCL_IMPORT_LIB) $(CIRCL_DLL) $(CIRCL_COMPAT_IMPORT_LIB) $(CIRCL_COMPAT_DLL): | $(DEPS_READY)
+$(WIN_STATIC_DEPS) $(CIRCL_IMPORT_LIB) $(CIRCL_DLL): | $(DEPS_READY)
 
 $(BUILD_DIR) $(LIB_DIR):
 	@if not exist "$(subst /,\,$@)" mkdir "$(subst /,\,$@)"
@@ -423,9 +421,6 @@ $(BENCHMARK_BRIDGE_DIR): | $(BUILD_DIR)
 
 # Keep the runtime beside the public DLL even on an otherwise up-to-date build.
 $(PUBLISHED_CIRCL_DLL): $(CIRCL_DLL) | $(LIB_DIR)
-	@copy /Y "$(subst /,\,$<)" "$(subst /,\,$@)" >nul
-
-$(PUBLISHED_CIRCL_COMPAT_DLL): $(CIRCL_COMPAT_DLL) | $(LIB_DIR)
 	@copy /Y "$(subst /,\,$<)" "$(subst /,\,$@)" >nul
 
 $(OBJ_DIR): | $(BUILD_DIR)
@@ -443,7 +438,7 @@ $(SHARED_OBJ_DIR)/%.obj: %.cpp $(COMMON_HEADERS) Makefile $(DEPS_READY) | $(SHAR
 $(MAIN_OBJ_DIR)/%.obj: %.cpp $(COMMON_HEADERS) $(CLI_HEADERS) Makefile $(DEPS_READY) | $(MAIN_OBJ_DIR)
 	$(CXX) $(CXXFLAGS) /Fo"$(subst /,\,$@)" /c "$<"
 
-static: $(STATIC_LIB) $(PUBLISHED_CIRCL_DLL) $(PUBLISHED_CIRCL_COMPAT_DLL)
+static: $(STATIC_LIB) $(PUBLISHED_CIRCL_DLL)
 
 $(STATIC_LIB): $(STATIC_OBJS) $(WIN_STATIC_DEPS) Makefile scripts/normalize-msvc-library.ps1 | $(BUILD_DIR) $(LIB_DIR)
 	@if exist "$(subst /,\,$@)" del /Q "$(subst /,\,$@)"
@@ -454,30 +449,28 @@ $(STATIC_LIB): $(STATIC_OBJS) $(WIN_STATIC_DEPS) Makefile scripts/normalize-msvc
 	@copy /Y "$(subst /,\,$@)" "$(subst /,\,$(LIB_DIR))\" >nul
 	@echo Done! Static library: $@
 
-shared: $(SHARED_LIB) $(PUBLISHED_CIRCL_DLL) $(PUBLISHED_CIRCL_COMPAT_DLL)
+shared: $(SHARED_LIB) $(PUBLISHED_CIRCL_DLL)
 
-$(SHARED_LIB): $(SHARED_OBJS) $(WIN_STATIC_DEPS) $(CIRCL_IMPORT_LIB) $(CIRCL_DLL) $(CIRCL_COMPAT_DLL) Makefile | $(BUILD_DIR) $(LIB_DIR)
+$(SHARED_LIB): $(SHARED_OBJS) $(WIN_STATIC_DEPS) $(CIRCL_IMPORT_LIB) $(CIRCL_DLL) Makefile | $(BUILD_DIR) $(LIB_DIR)
 	$(CXX) /nologo /LD /Fe:"$(subst /,\,$@)" $(foreach o,$(SHARED_OBJS),"$(subst /,\,$(o))") $(LDFLAGS) $(foreach l,$(WIN_LINK_DEPS),"$(subst /,\,$(l))") $(WIN_SYSTEM_LIBS) /IMPLIB:"$(subst /,\,$(BUILD_DIR))\libhybrid-pq-cp-abe_dll.lib"
 	@copy /Y "$(subst /,\,$(CIRCL_DLL))" "$(subst /,\,$(BUILD_DIR))\" >nul
-	@copy /Y "$(subst /,\,$(CIRCL_COMPAT_DLL))" "$(subst /,\,$(BUILD_DIR))\" >nul
 	@copy /Y "$(subst /,\,$@)" "$(subst /,\,$(LIB_DIR))\" >nul
 	@copy /Y "$(subst /,\,$(SHARED_IMPORT_LIB))" "$(subst /,\,$(LIB_DIR))\" >nul
 	@del /Q "$(subst /,\,$(BUILD_DIR))\*.exp" >nul 2>&1
 	@echo Done! Shared library: $@
 
-executable: $(EXEC) $(PUBLISHED_CIRCL_DLL) $(PUBLISHED_CIRCL_COMPAT_DLL)
+executable: $(EXEC) $(PUBLISHED_CIRCL_DLL)
 
 # Install prebuilt artifacts only. Use `make` first if any are missing.
 install:
-	@powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/install-cli.ps1 -Executable "$(EXEC)" -Runtime "$(CIRCL_DLL)" -LegacyRuntime "$(CIRCL_COMPAT_DLL)" -IncludeDirectory "$(INC_DIR)" -StaticLibrary "$(LIB_DIR)/libhybrid-pq-cp-abe.lib" -SharedLibrary "$(LIB_DIR)/libhybrid-pq-cp-abe.dll" -SharedImportLibrary "$(LIB_DIR)/libhybrid-pq-cp-abe_dll.lib" -RuntimeImportLibrary "$(CIRCL_IMPORT_LIB)" -LegacyRuntimeImportLibrary "$(CIRCL_COMPAT_IMPORT_LIB)" $(if $(strip $(PREFIX)),-Prefix "$(PREFIX)") $(if $(filter 0,$(UPDATE_PATH)),-SkipPathUpdate)
+	@powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/install-cli.ps1 -Executable "$(EXEC)" -Runtime "$(CIRCL_DLL)" -IncludeDirectory "$(INC_DIR)" -StaticLibrary "$(LIB_DIR)/libhybrid-pq-cp-abe.lib" -SharedLibrary "$(LIB_DIR)/libhybrid-pq-cp-abe.dll" -SharedImportLibrary "$(LIB_DIR)/libhybrid-pq-cp-abe_dll.lib" -RuntimeImportLibrary "$(CIRCL_IMPORT_LIB)" $(if $(strip $(PREFIX)),-Prefix "$(PREFIX)") $(if $(filter 0,$(UPDATE_PATH)),-SkipPathUpdate)
 
 benchmark-bridge:
 	@powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/build-benchmark-bridge.ps1
 
-$(EXEC): $(MAIN_OBJS) $(STATIC_LIB) $(CIRCL_IMPORT_LIB) $(CIRCL_DLL) $(CIRCL_COMPAT_DLL) Makefile | $(BUILD_DIR)
+$(EXEC): $(MAIN_OBJS) $(STATIC_LIB) $(CIRCL_IMPORT_LIB) $(CIRCL_DLL) Makefile | $(BUILD_DIR)
 	$(CXX) /nologo /Fe:"$(subst /,\,$@)" $(foreach o,$(MAIN_OBJS),"$(subst /,\,$(o))") $(LDFLAGS) "$(subst /,\,$(STATIC_LIB))" $(foreach l,$(WIN_LINK_DEPS),"$(subst /,\,$(l))") $(WIN_SYSTEM_LIBS)
 	@copy /Y "$(subst /,\,$(CIRCL_DLL))" "$(subst /,\,$(BUILD_DIR))\" >nul
-	@copy /Y "$(subst /,\,$(CIRCL_COMPAT_DLL))" "$(subst /,\,$(BUILD_DIR))\" >nul
 	@echo Done! Executable: $@
 
 clean:
@@ -498,7 +491,7 @@ $(SIGNATURE_LEGACY_TEST): $(SIGNATURE_LEGACY_SRC) $(PROJECT_HEADERS) $(STATIC_LI
 	$(CXX) $(CXXFLAGS) /Fo"$(subst /,\,$(MAIN_OBJ_DIR))\\" /Fe:"$(subst /,\,$@)" $(SIGNATURE_LEGACY_SRC) $(LDFLAGS) "$(subst /,\,$(STATIC_LIB))" "$(subst /,\,$(CIRCL_IMPORT_LIB))" $(WIN_SYSTEM_LIBS)
 
 test:
-	@$(VERSION_PYTHON) scripts/check-build-artifacts.py "$(EXEC)" "$(COVERCRYPT_TEST)" "$(PARAMS_TEST)" "$(SHARED_LIB)" "$(CIRCL_DLL)" "$(CIRCL_COMPAT_DLL)"
+	@$(VERSION_PYTHON) scripts/check-build-artifacts.py "$(EXEC)" "$(COVERCRYPT_TEST)" "$(PARAMS_TEST)" "$(SHARED_LIB)" "$(CIRCL_DLL)"
 	@python tests/run_native_tests.py "$(EXEC)" "$(COVERCRYPT_TEST)" "$(PARAMS_TEST)"
 
 else

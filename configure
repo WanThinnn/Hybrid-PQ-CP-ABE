@@ -477,10 +477,20 @@ if (Has-Tool 'make') {
 }
 if (Go-Ready) { Write-Host "[OK] $(& go version)" }
 else { Write-Host '[MISSING] Go >= 1.24'; $Missing = $true }
-$Python = if (Has-Tool 'python') { 'python' } elseif (Has-Tool 'py') { 'py' } else { $null }
+$Python = if ($env:HCPABE_PYTHON) { $env:HCPABE_PYTHON }
+    elseif ($env:VIRTUAL_ENV -and (Test-Path -LiteralPath (Join-Path $env:VIRTUAL_ENV 'Scripts\python.exe'))) { Join-Path $env:VIRTUAL_ENV 'Scripts\python.exe' }
+    elseif (Has-Tool 'py') { 'py' }
+    elseif (Has-Tool 'python') { 'python' }
+    else { $null }
+$SelectedPython = $null
 if ($Python) {
-    & $Python (Join-Path $Root 'scripts/check-python-toolchain.py')
-    if ($LASTEXITCODE -ne 0) { $Missing = $true }
+    $SelectedPython = (& $Python -c 'import sys; print(sys.executable)' | Select-Object -Last 1)
+    if ($LASTEXITCODE -ne 0 -or -not $SelectedPython) { $Missing = $true }
+    else {
+        Write-Host "[INFO] Selected native Python: $SelectedPython"
+        & $SelectedPython (Join-Path $Root 'scripts/check-python-toolchain.py')
+        if ($LASTEXITCODE -ne 0) { $Missing = $true }
+    }
 } else {
     Write-Host '[MISSING] Python >= 3.10, pip, setuptools >= 77 and wheel'
     $Missing = $true
@@ -498,6 +508,7 @@ if ($Missing) { throw 'Toolchain incomplete. Rerun the PowerShell configure comm
 $Tools = Join-Path $Root 'build\tools'
 [void][IO.Directory]::CreateDirectory($Tools)
 $Lines = @('@echo off',
+    ('set "HCPABE_PYTHON=' + $SelectedPython + '"'),
     ('set "PATH=%SystemRoot%\System32;%SystemRoot%;%PATH%;' + $Msys + '\usr\bin;' + $Msys + '\mingw64\bin;%USERPROFILE%\.cargo\bin;%ProgramFiles%\Go\bin"'),
     ('call "' + $Vs + '\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64'),
     'if errorlevel 1 exit /b 1')

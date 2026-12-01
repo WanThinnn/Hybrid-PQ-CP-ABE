@@ -10,7 +10,6 @@ $source = Join-Path $Root 'benchmark\native_primitive_bridge.cpp'
 $staticLib = Join-Path $artifactDir 'libhybrid-pq-cp-abe.lib'
 $circlImport = Join-Path $depsDir 'lib\circl\libcircl_ffi.lib'
 $circlDll = Join-Path $depsDir 'lib\circl\libcircl_ffi.dll'
-$legacyCirclDll = Join-Path $depsDir 'lib\circl\libcpabe_tkn20.dll'
 $outDir = Join-Path $artifactDir 'benchmark'
 $outDll = Join-Path $outDir 'native_primitive_bridge.dll'
 $outImport = Join-Path $outDir 'native_primitive_bridge.lib'
@@ -18,7 +17,7 @@ $outObj = Join-Path $outDir 'native_primitive_bridge.obj'
 $outPdb = Join-Path $outDir 'native_primitive_bridge.pdb'
 $tempDir = Join-Path $Root 'build\tmp\benchmark-bridge'
 
-foreach ($required in @($source, $staticLib, $circlImport, $circlDll, $legacyCirclDll)) {
+foreach ($required in @($source, $staticLib, $circlImport, $circlDll)) {
     if (-not (Test-Path -LiteralPath $required)) {
         throw ('Missing existing build artifact: ' + $required + [Environment]::NewLine +
                'Build the core/dependencies separately before building the benchmark bridge.')
@@ -74,7 +73,6 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 Copy-Item -Force $circlDll (Join-Path $outDir 'libcircl_ffi.dll')
-Copy-Item -Force $legacyCirclDll (Join-Path $outDir 'libcpabe_tkn20.dll')
 Get-ChildItem $outDir -Filter '*.exp' -ErrorAction SilentlyContinue | Remove-Item -Force
 
 Write-Host "Done! Benchmark primitive bridge: $outDll"

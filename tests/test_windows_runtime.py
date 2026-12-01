@@ -15,10 +15,9 @@ ROOT = Path(__file__).resolve().parents[1]
 class WindowsRuntimeTests(unittest.TestCase):
     def test_runtime_is_published_for_library_and_cli_consumers(self):
         for relative in (
-            "lib/libhybrid-pq-cp-abe.dll", "lib/libcircl_ffi.dll", "lib/libcpabe_tkn20.dll",
+            "lib/libhybrid-pq-cp-abe.dll", "lib/libcircl_ffi.dll",
             "build/artifacts/windows/pq-cp-abe.exe",
             "build/artifacts/windows/libcircl_ffi.dll",
-            "build/artifacts/windows/libcpabe_tkn20.dll",
         ):
             with self.subTest(path=relative):
                 self.assertTrue((ROOT / relative).is_file(), f"Missing runtime output: {relative}")

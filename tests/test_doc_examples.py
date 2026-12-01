@@ -59,26 +59,13 @@ class DocumentationExamples(unittest.TestCase):
             library = sdk / 'lib'
             library.mkdir()
             (library / 'libcircl_ffi.dll').write_bytes(b'new')
-            (library / 'libcpabe_tkn20.dll').write_bytes(b'compat')
             self.assertEqual(examples.windows_runtime_dll(sdk), 'libcircl_ffi.dll')
-
-    def test_windows_runtime_falls_back_to_v61_name(self):
-        with tempfile.TemporaryDirectory() as directory:
-            sdk = Path(directory)
-            library = sdk / 'lib'
-            library.mkdir()
-            (library / 'libcpabe_tkn20.dll').write_bytes(b'legacy')
-            self.assertEqual(examples.windows_runtime_dll(sdk), 'libcpabe_tkn20.dll')
-            command = 'Copy-Item "$SDK\\lib\\libcircl_ffi.dll" .'
-            adapted = examples.adapt_windows_compilation(command, sdk)
-            self.assertIn('libcpabe_tkn20.dll', adapted)
-            self.assertNotIn('libcircl_ffi.dll', adapted)
 
     def test_windows_runtime_requires_known_runtime(self):
         with tempfile.TemporaryDirectory() as directory:
             sdk = Path(directory)
             (sdk / 'lib').mkdir()
-            with self.assertRaisesRegex(ValueError, 'libcircl_ffi.dll or libcpabe_tkn20.dll'):
+            with self.assertRaisesRegex(ValueError, 'libcircl_ffi.dll'):
                 examples.windows_runtime_dll(sdk)
 
 

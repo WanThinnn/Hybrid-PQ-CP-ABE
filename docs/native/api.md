@@ -214,7 +214,7 @@ functions when an older runtime must read the ciphertext. Release each
 library-owned output buffer with `freeBuffer` from the same library.
 [Parameter and buffer contracts](parameters.md) · [Public C header](../../include/hybrid_pq_cp_abe/hybrid-pq-cp-abe.h)
 
-## 6.2 signatures, profiles and documents
+## v6.2 signatures, profiles and documents
 
 Use `crypto-params.h` for enums/constants. The ABE umbrella retains the primary
 `hybrid_cpabe_*` entry points, including document encryption, decryption,

@@ -10,15 +10,13 @@ The TKN20 C symbols remain unchanged (`TKN20_*`). Ed448 uses
 `CIRCL_Ed448_PublicKey`, `CIRCL_Ed448_Sign`, and
 `CIRCL_Ed448_Verify`.
 
-## v6.1 compatibility
+## v6.1 source compatibility
 
-v6.2 packages also publish `libcpabe_tkn20` as a compatibility alias and
-`cpabe_tkn20.h` as a compatibility header. Existing v6.1 consumers can keep
-using the old library/header names without changing the TKN20 ABI. Native
-packages also retain `lib/deps/tkn20/` and `include/tkn20/`; the legacy include
-directory contains both `cpabe_tkn20.h` and `circl_ffi.h` so the shim remains
-self-contained. New v6.2 builds and documentation use `libcircl_ffi` and
-`circl_ffi.h`.
+Starting with v6.2, `libcircl_ffi` is the only CIRCL binary/runtime. The old
+`libcpabe_tkn20` binary aliases and legacy `lib/deps/tkn20/` paths are no
+longer built or packaged. `cpabe_tkn20.h` remains under `include/circl/`
+only as a source-compatibility shim that includes `circl_ffi.h`; consumers
+must link or load `libcircl_ffi`. The `TKN20_*` ABI itself is unchanged.
 
 The upstream CIRCL source remains in `vendor/circl/`; the local `go.mod`
 uses a replace directive so builds remain offline and pinned to the vendored

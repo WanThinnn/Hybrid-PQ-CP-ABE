@@ -1,5 +1,5 @@
 param(
-    [ValidateSet("all", "cryptopp", "liboqs", "rabe", "circl", "tkn20", "covercrypt", "covercrypt-test", "pqc-underskrift")]
+    [ValidateSet("all", "cryptopp", "liboqs", "rabe", "circl", "covercrypt", "covercrypt-test", "pqc-underskrift")]
     [string]$Dependency = "all",
     [int]$Jobs = 0
 )
@@ -509,7 +509,7 @@ function Build-Circl {
     $TknBridge = Get-FileDigest "bindings\ffi\circl\tkn20.go"
     $Ed448Bridge = Get-FileDigest "bindings\ffi\circl\ed448.go"
     $DefHash = Get-FileDigest "bindings\ffi\circl\libcircl_ffi.def"
-    $CompatDefHash = Get-FileDigest "bindings\ffi\circl\libcpabe_tkn20_compat.def"
+
     $HeaderHash = Get-FileDigest "bindings\ffi\circl\include\circl_ffi.h"
     $GoVersion = (& go version)
     $GccPath = (Get-Command gcc).Source
@@ -519,32 +519,39 @@ function Build-Circl {
         throw "Windows CIRCL CGO requires MinGW-w64 gcc; detected: $GccMachine"
     }
 
-    $Fingerprint = Get-NativeFingerprint "circl" "circl|$BuildVersion|windows|$Upstream|$GoMod|$GoSum|$TknBridge|$Ed448Bridge|$DefHash|$CompatDefHash|$HeaderHash|$GoVersion|$GccPath|$GccMachine|dll-c-abi|v6.2-canonical+v6.1-aliases"
+    $Fingerprint = Get-NativeFingerprint "circl" "circl|$BuildVersion|windows|$Upstream|$GoMod|$GoSum|$TknBridge|$Ed448Bridge|$DefHash|$HeaderHash|$GoVersion|$GccPath|$GccMachine|dll-c-abi|v6.2-canonical"
 
     $DepLibDir = Join-Path $LibDir "circl"
     $DepIncludeDir = Join-Path $IncludeDir "circl"
-    $LegacyLibDir = Join-Path $LibDir "tkn20"
-    $LegacyIncludeDir = Join-Path $IncludeDir "tkn20"
+
+
     $Work = Join-Path $WorkDir "circl"
     $OutDll = Join-Path $DepLibDir "libcircl_ffi.dll"
     $OutLib = Join-Path $DepLibDir "libcircl_ffi.lib"
-    $CompatDll = Join-Path $DepLibDir "libcpabe_tkn20.dll"
-    $CompatLib = Join-Path $DepLibDir "libcpabe_tkn20.lib"
+
+
     $Header = Join-Path $DepIncludeDir "circl_ffi.h"
     $CompatHeader = Join-Path $DepIncludeDir "cpabe_tkn20.h"
-    $LegacyDll = Join-Path $LegacyLibDir "libcpabe_tkn20.dll"
-    $LegacyLib = Join-Path $LegacyLibDir "libcpabe_tkn20.lib"
-    $LegacyHeader = Join-Path $LegacyIncludeDir "cpabe_tkn20.h"
-    $LegacyCanonicalHeader = Join-Path $LegacyIncludeDir "circl_ffi.h"
 
-    if (Test-DependencyCache "circl" $Fingerprint @($OutDll, $OutLib, $CompatDll, $CompatLib, $Header, $CompatHeader, $LegacyDll, $LegacyLib, $LegacyHeader, $LegacyCanonicalHeader)) {
+    # v6.2 migration: remove stale v6.1 binary/layout aliases even on a cache hit.
+    $LegacyPaths = @(
+        (Join-Path $LibDir "tkn20"),
+        (Join-Path $IncludeDir "tkn20"),
+        (Join-Path $DepLibDir "libcpabe_tkn20.dll"),
+        (Join-Path $DepLibDir "libcpabe_tkn20.lib"),
+        (Join-Path $Root "lib\libcpabe_tkn20.dll"),
+        (Join-Path $Root "build\artifacts\windows\libcpabe_tkn20.dll")
+    )
+    Remove-Item $LegacyPaths -Recurse -Force -ErrorAction SilentlyContinue
+
+    if (Test-DependencyCache "circl" $Fingerprint @($OutDll, $OutLib, $Header, $CompatHeader)) {
         Write-Host "==> CIRCL FFI: cached"
         return
     }
 
     Write-Host "==> CIRCL FFI ($InnerJobs jobs, MinGW CGO -> C ABI DLL -> MSVC import libs)"
-    Remove-Item $Work, $DepLibDir, $DepIncludeDir, $LegacyLibDir, $LegacyIncludeDir -Recurse -Force -ErrorAction SilentlyContinue
-    New-Item -ItemType Directory -Force -Path $Work, $DepLibDir, $DepIncludeDir, $LegacyLibDir, $LegacyIncludeDir | Out-Null
+    Remove-Item $Work, $DepLibDir, $DepIncludeDir -Recurse -Force -ErrorAction SilentlyContinue
+    New-Item -ItemType Directory -Force -Path $Work, $DepLibDir, $DepIncludeDir | Out-Null
 
     Push-Location "bindings\ffi\circl"
     try {
@@ -552,33 +559,33 @@ function Build-Circl {
         $env:CC = $GccPath
         & go build -p $InnerJobs -buildmode=c-shared -o (Join-Path $Work "libcircl_ffi.dll") .
         if ($LASTEXITCODE -ne 0) { throw "CIRCL Go bridge build failed" }
-        & go build -p $InnerJobs -buildmode=c-shared -o (Join-Path $Work "libcpabe_tkn20.dll") .
-        if ($LASTEXITCODE -ne 0) { throw "CIRCL v6.1 compatibility DLL build failed" }
+
+
     } finally {
         Pop-Location
     }
 
     Copy-Item (Join-Path $Work "libcircl_ffi.dll") $OutDll -Force
-    Copy-Item (Join-Path $Work "libcpabe_tkn20.dll") $CompatDll -Force
+
     Copy-Item "bindings\ffi\circl\include\circl_ffi.h" $Header -Force
     Copy-Item "bindings\ffi\circl\include\cpabe_tkn20.h" $CompatHeader -Force
-    Copy-Item "bindings\ffi\circl\include\cpabe_tkn20.h" $LegacyHeader -Force
-    Copy-Item "bindings\ffi\circl\include\circl_ffi.h" $LegacyCanonicalHeader -Force
+
+
     Copy-Item "bindings\ffi\circl\libcircl_ffi.def" (Join-Path $DepLibDir "libcircl_ffi.def") -Force
-    Copy-Item "bindings\ffi\circl\libcpabe_tkn20_compat.def" (Join-Path $DepLibDir "libcpabe_tkn20_compat.def") -Force
+
 
     & lib.exe /NOLOGO "/DEF:$DepLibDir\libcircl_ffi.def" "/OUT:$OutLib" /MACHINE:X64
     if ($LASTEXITCODE -ne 0) { throw "CIRCL MSVC import library generation failed" }
-    & lib.exe /NOLOGO "/DEF:$DepLibDir\libcpabe_tkn20_compat.def" "/OUT:$CompatLib" /MACHINE:X64
-    if ($LASTEXITCODE -ne 0) { throw "CIRCL v6.1 compatibility import library generation failed" }
-    Copy-Item $CompatDll $LegacyDll -Force
-    Copy-Item $CompatLib $LegacyLib -Force
+
+
+
+
 
     Write-DependencyFingerprint "circl" $Fingerprint @(
         "go_cc=$GccMachine",
         "boundary=C-ABI-DLL",
         "consumer_abi=MSVC",
-        "compat=libcpabe_tkn20"
+        "consumer_runtime=libcircl_ffi"
     )
     Remove-Item $Work -Recurse -Force
 }

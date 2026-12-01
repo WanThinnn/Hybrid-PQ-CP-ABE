@@ -32,7 +32,6 @@ def verify(wheel_path: Path):
         if EXTENSION == "dll":
             required.update({
                 lib_prefix + "libcircl_ffi.dll",
-                lib_prefix + "libcpabe_tkn20.dll",
             })
         missing = required - names
         if missing:

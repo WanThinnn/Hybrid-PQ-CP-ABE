@@ -59,8 +59,7 @@ class ReleasePackageTests(unittest.TestCase):
         names += [f"build/deps/{target}/include/{name}" for name in (
             "cryptopp/aes.h", "rabe/rabe_ffi.h", "liboqs/oqs/oqs.h",
             "circl/circl_ffi.h", "circl/cpabe_tkn20.h",
-            "tkn20/cpabe_tkn20.h", "tkn20/circl_ffi.h",
-            "covercrypt/covercrypt_ffi.h")]
+            "covercrypt/covercrypt_ffi.h", "pqc-underskrift/pqc_underskrift_ffi.h")]
         names += ["include/hybrid_pq_cp_abe/hybrid-pq-cp-abe.h", "include/hybrid_pq_cp_abe/version.h",
                   "LICENSE", "NOTICE.md", "README.md", "VERSION"]
         for name in names:
@@ -85,8 +84,8 @@ class ReleasePackageTests(unittest.TestCase):
                 if target == "windows":
                     self.assertTrue((package / "bin/libcircl_ffi.dll").is_file())
                     self.assertTrue((package / "lib/libcircl_ffi.dll").is_file())
-                    self.assertTrue((package / "bin/libcpabe_tkn20.dll").is_file())
-                    self.assertTrue((package / "lib/libcpabe_tkn20.dll").is_file())
+
+
 
     def test_missing_dll_import_library_is_an_error(self):
         with tempfile.TemporaryDirectory() as directory:

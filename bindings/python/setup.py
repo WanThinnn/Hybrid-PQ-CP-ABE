@@ -57,7 +57,6 @@ class PlatformWheel(bdist_wheel):
         if extension == "dll":
             required.extend([
                 PACKAGE / "libcircl_ffi.dll",
-                PACKAGE / "libcpabe_tkn20.dll",
             ])
         for artifact in required:
             if not artifact.is_file() or artifact.stat().st_size == 0:

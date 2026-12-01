@@ -17,7 +17,6 @@ RUNTIMES = {
     "Windows": (
         ROOT / "build/artifacts/windows/libhybrid-pq-cp-abe.dll",
         ROOT / "build/deps/windows/lib/circl/libcircl_ffi.dll",
-        ROOT / "build/deps/windows/lib/circl/libcpabe_tkn20.dll",
     ),
     "Linux": (ROOT / "build/artifacts/linux/libhybrid-pq-cp-abe.so",),
     "Darwin": (ROOT / "build/artifacts/macos/libhybrid-pq-cp-abe.dylib",),

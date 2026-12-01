@@ -103,12 +103,7 @@ class NativeDependencyCacheTests(unittest.TestCase):
                 self.write(f'build/deps/linux/lib/{name}/{library}.{extension}')
             self.write(f'build/deps/linux/include/{name}/{headers[name]}')
             if name == 'circl':
-                for extension in ('a', 'so'):
-                    self.write(f'build/deps/linux/lib/circl/libcpabe_tkn20.{extension}')
-                    self.write(f'build/deps/linux/lib/tkn20/libcpabe_tkn20.{extension}')
                 self.write('build/deps/linux/include/circl/cpabe_tkn20.h')
-                self.write('build/deps/linux/include/tkn20/cpabe_tkn20.h')
-                self.write('build/deps/linux/include/tkn20/circl_ffi.h')
             self.invoke('record', name=name)
         self.write('build/deps/linux/lib/pqc-underskrift/libpqc_underskrift_ffi.a')
         self.write('build/deps/linux/lib/pqc-underskrift/libpqc_underskrift_ffi.so')
@@ -120,7 +115,7 @@ class NativeDependencyCacheTests(unittest.TestCase):
         self.invoke('ready', name='all')
         self.assertEqual(before, ready.stat().st_mtime_ns)
         self.assertEqual(len(json.loads(ready.read_text())['dependencies']), 6)
-        (self.base / 'lib/circl/libcpabe_tkn20.so').unlink()
+        (self.base / 'lib/circl/libcircl_ffi.so').unlink()
         with self.assertRaises(FileNotFoundError):
             self.invoke('ready', name='all')
         self.assertFalse(ready.exists())

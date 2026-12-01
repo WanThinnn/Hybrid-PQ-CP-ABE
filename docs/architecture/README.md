@@ -63,8 +63,8 @@ Existing default functions continue to select AC17. Keys are specific to a schem
 changing the selection does not convert existing keys or ciphertexts.
 
 Starting with v6.2, Windows core builds publish `libcircl_ffi.dll` beside the public library in
-`lib/` and beside the CLI in `build/artifacts/windows/`. `libcpabe_tkn20.dll` remains
-a v6.1 compatibility alias with the same `TKN20_*` ABI. Native release packages also retain the legacy `lib/deps/tkn20/` and `include/tkn20/` paths so existing v6.1 build scripts keep working. Python wheels load the public library and its runtime dependencies from package `_libs/`; source checkouts can use the repository `lib/` fallback or an explicit `HCPABE_NATIVE_LIBRARY` override.
+`lib/` and beside the CLI in `build/artifacts/windows/`. The v6.1 `libcpabe_tkn20` binary aliases
+are no longer built or packaged. The `TKN20_*` ABI remains available from `libcircl_ffi`; `cpabe_tkn20.h` remains only as a source-compatibility include shim. Python wheels load the public library and its runtime dependencies from package `_libs/`; source checkouts can use the repository `lib/` fallback or an explicit `HCPABE_NATIVE_LIBRARY` override.
 
 ```text
 src/hybrid-pq-cp-abe.cpp       Public interface and forwarding

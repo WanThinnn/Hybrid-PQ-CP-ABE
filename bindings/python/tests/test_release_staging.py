@@ -14,7 +14,7 @@ stage = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(stage)
 
 
-def mock_release(include_circl=True, include_legacy=True, include_notices=True):
+def mock_release(include_circl=True, include_notices=True):
     version = stage.release_version()
     name = f"libhybrid-pq-cp-abe_win_x86_64_v{version}.zip"
     archive_root = name[:-4]
@@ -23,8 +23,6 @@ def mock_release(include_circl=True, include_legacy=True, include_notices=True):
         zipfile_out.writestr(f"{archive_root}/lib/libhybrid-pq-cp-abe.dll", b"test native DLL")
         if include_circl:
             zipfile_out.writestr(f"{archive_root}/lib/libcircl_ffi.dll", b"test CIRCL DLL")
-        if include_legacy:
-            zipfile_out.writestr(f"{archive_root}/lib/libcpabe_tkn20.dll", b"test legacy DLL")
         if include_notices:
             for notice in (*stage.REQUIRED_NOTICES, "licenses/rust/example/LICENSE"):
                 zipfile_out.writestr(f"{archive_root}/{notice}", "test notice")
@@ -58,16 +56,15 @@ class ReleaseStagingTests(unittest.TestCase):
             side_effect=lambda url, _: sums if url.endswith("SHA256SUMS.txt") else payload,
         )
 
-    def test_stages_canonical_and_legacy_windows_dlls(self):
+    def test_stages_canonical_windows_dlls(self):
         _, payload, sums = mock_release()
         with self._downloads(payload, sums) as download:
             output = stage.stage("windows", "x86_64")
         self.assertIn("/v9.8.7/", download.call_args.args[0])
         self.assertEqual({f.name for f in output}, {
-            "libhybrid-pq-cp-abe.dll", "libcircl_ffi.dll", "libcpabe_tkn20.dll",
+            "libhybrid-pq-cp-abe.dll", "libcircl_ffi.dll",
         })
         self.assertEqual((self.target / "libcircl_ffi.dll").read_bytes(), b"test CIRCL DLL")
-        self.assertEqual((self.target / "libcpabe_tkn20.dll").read_bytes(), b"test legacy DLL")
         notices = self.target.parents[1] / "release-licenses"
         self.assertEqual((notices / "vendor/cover_crypt/LICENSE.md").read_text(), "test notice")
         self.assertEqual((notices / "licenses/rust/example/LICENSE").read_text(), "test notice")
@@ -89,12 +86,6 @@ class ReleaseStagingTests(unittest.TestCase):
 
     def test_missing_circl_rejected(self):
         _, payload, sums = mock_release(include_circl=False)
-        with self._downloads(payload, sums):
-            with self.assertRaisesRegex(ValueError, "Missing runtime files"):
-                stage.stage("windows", "x86_64")
-
-    def test_missing_v61_alias_rejected(self):
-        _, payload, sums = mock_release(include_legacy=False)
         with self._downloads(payload, sums):
             with self.assertRaisesRegex(ValueError, "Missing runtime files"):
                 stage.stage("windows", "x86_64")

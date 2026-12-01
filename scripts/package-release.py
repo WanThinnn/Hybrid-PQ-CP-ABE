@@ -72,9 +72,10 @@ def required_outputs(target):
                 "liboqs/liboqs.lib", "liboqs/liboqs.dll", "liboqs/liboqs_import.lib",
                 "rabe/librabe_ffi.lib", "rabe/rabe_ffi.dll",
                 "circl/libcircl_ffi.lib", "circl/libcircl_ffi.dll",
-                "circl/libcpabe_tkn20.lib", "circl/libcpabe_tkn20.dll",
-                "tkn20/libcpabe_tkn20.lib", "tkn20/libcpabe_tkn20.dll",
-                "covercrypt/libcovercrypt_ffi.lib"]
+
+
+                "covercrypt/libcovercrypt_ffi.lib",
+                "pqc-underskrift/libpqc_underskrift_ffi.lib"]
     else:
         extension = "dylib" if target == "macos" else "so"
         core = [f"{LIBRARY}.a", f"{LIBRARY}.{extension}", "pq-cp-abe"]
@@ -82,13 +83,11 @@ def required_outputs(target):
             ("cryptopp", "libcryptopp"), ("liboqs", "liboqs"),
             ("rabe", "librabe_ffi"), ("circl", "libcircl_ffi"))
             for ext in ("a", extension)]
+
         deps.extend([
-            f"circl/libcpabe_tkn20.{ext}" for ext in ("a", extension)
+            "covercrypt/libcovercrypt_ffi.a",
+            "pqc-underskrift/libpqc_underskrift_ffi.a",
         ])
-        deps.extend([
-            f"tkn20/libcpabe_tkn20.{ext}" for ext in ("a", extension)
-        ])
-        deps.append("covercrypt/libcovercrypt_ffi.a")
     return core, deps
 
 
@@ -224,8 +223,7 @@ def stage_package(root, package, target):
         require_file(deps / "lib" / name)
     for name in ("cryptopp/aes.h", "rabe/rabe_ffi.h", "liboqs/oqs/oqs.h",
                  "circl/circl_ffi.h", "circl/cpabe_tkn20.h",
-                 "tkn20/cpabe_tkn20.h", "tkn20/circl_ffi.h",
-                 "covercrypt/covercrypt_ffi.h"):
+                 "covercrypt/covercrypt_ffi.h", "pqc-underskrift/pqc_underskrift_ffi.h"):
         require_file(deps / "include" / name)
     package.mkdir(parents=True)
     shutil.copytree(root / "include", package / "include")
@@ -239,14 +237,13 @@ def stage_package(root, package, target):
     if target == "windows":
         for folder in ("lib", "bin"):
             shutil.copy2(deps / "lib/circl/libcircl_ffi.dll", package / folder)
-            shutil.copy2(deps / "lib/circl/libcpabe_tkn20.dll", package / folder)
     copy_project_files(root, package, ("LICENSE", "NOTICE", "README.md", "VERSION"))
     (package / "PACKAGE.md").write_text(
         "# Native library package\n\n"
         "Public and dependency headers are in include/. Add include/liboqs to your include paths when using oqs headers.\n"
-        "The native static/shared libraries are in lib/, the CLI in bin/, and individual dependency libraries in lib/deps/. v6.1 compatibility paths remain under include/tkn20/ and lib/deps/tkn20/.\n"
+        "The native static/shared libraries are in lib/, the CLI in bin/, and individual dependency libraries in lib/deps/.\n"
         "Third-party notices are retained under vendor/ and licenses/, with a consolidated THIRD_PARTY_LICENSES.txt at the package root. Missing license metadata is never relicensed.\n"
-        "On Windows, link libhybrid-pq-cp-abe_dll.lib for the DLL or libhybrid-pq-cp-abe.lib for static use. Keep libcircl_ffi.dll beside the consuming executable. libcpabe_tkn20.dll is also shipped as the v6.1 compatibility alias. The MSVC runtime is required.\n"
+        "On Windows, link libhybrid-pq-cp-abe_dll.lib for the DLL or libhybrid-pq-cp-abe.lib for static use. Keep libcircl_ffi.dll beside the consuming executable. The MSVC runtime is required.\n"
         "On Linux/macOS, static consumers also link the platform system libraries shown in the repository Makefile; shared consumers configure their library search path.\n",
         encoding="utf-8")
 

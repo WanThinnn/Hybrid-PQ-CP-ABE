@@ -161,8 +161,7 @@ def output_paths(base, name):
     if name == 'pqc-underskrift':
         return [*tree(lib), *tree(base / 'include' / dep)]
     if name == 'circl':
-        return [*tree(lib), *tree(base / 'include' / dep),
-                *tree(base / 'lib' / 'tkn20'), *tree(base / 'include' / 'tkn20')]
+        return [*tree(lib), *tree(base / 'include' / dep)]
     if name == 'cryptopp' and (base / 'lib').parent.name == 'windows':
         return [lib / 'libcryptopp.lib', *tree(base / 'include' / dep)]
     return [*tree(lib), *tree(base / 'include' / dep)]
@@ -182,15 +181,9 @@ def snapshot(base, name):
         'covercrypt': ['lib/covercrypt/libcovercrypt_ffi.lib', 'lib/covercrypt/covercrypt_ffi.dll', 'lib/covercrypt/covercrypt_ffi.dll.lib', 'include/covercrypt/covercrypt_ffi.h'] if windows else
                      ['lib/covercrypt/libcovercrypt_ffi.a', f'lib/covercrypt/libcovercrypt_ffi.{extension}', 'include/covercrypt/covercrypt_ffi.h'],
         'circl': ['lib/circl/libcircl_ffi.dll', 'lib/circl/libcircl_ffi.lib',
-                  'lib/circl/libcpabe_tkn20.dll', 'lib/circl/libcpabe_tkn20.lib',
-                  'include/circl/circl_ffi.h', 'include/circl/cpabe_tkn20.h',
-                  'lib/tkn20/libcpabe_tkn20.dll', 'lib/tkn20/libcpabe_tkn20.lib',
-                  'include/tkn20/cpabe_tkn20.h', 'include/tkn20/circl_ffi.h'] if windows else
+                  'include/circl/circl_ffi.h', 'include/circl/cpabe_tkn20.h'] if windows else
                  ['lib/circl/libcircl_ffi.a', f'lib/circl/libcircl_ffi.{extension}',
-                  'lib/circl/libcpabe_tkn20.a', f'lib/circl/libcpabe_tkn20.{extension}',
-                  'include/circl/circl_ffi.h', 'include/circl/cpabe_tkn20.h',
-                  'lib/tkn20/libcpabe_tkn20.a', f'lib/tkn20/libcpabe_tkn20.{extension}',
-                  'include/tkn20/cpabe_tkn20.h', 'include/tkn20/circl_ffi.h'],
+                  'include/circl/circl_ffi.h', 'include/circl/cpabe_tkn20.h'],
         'pqc-underskrift': ['lib/pqc-underskrift/libpqc_underskrift_ffi.lib',
                            'lib/pqc-underskrift/pqc_underskrift_ffi.dll',
                            'lib/pqc-underskrift/pqc_underskrift_ffi.dll.lib',

@@ -17,7 +17,7 @@ if [[ -z "$PLATFORM" ]]; then
 fi
 
 case "$DEPENDENCY" in
-  all|cryptopp|liboqs|rabe|circl|tkn20|covercrypt|covercrypt-test|pqc-underskrift) ;;
+  all|cryptopp|liboqs|rabe|circl|covercrypt|covercrypt-test|pqc-underskrift) ;;
   *) echo "Unknown dependency: $DEPENDENCY" >&2; exit 2 ;;
 esac
 
@@ -385,64 +385,50 @@ build_circl() (
     export CGO_CXXFLAGS="${CGO_CXXFLAGS:--O2 -g} $LINUX_CXX_HARDENING"
     export CGO_LDFLAGS="${CGO_LDFLAGS:-} $LINUX_LD_HARDENING"
   fi
-  fingerprint="$(native_fingerprint circl "circl|$BUILD_VERSION|$PLATFORM|$upstream|$gomod|$gosum|$tknbridge|$ed448bridge|$header|$gover|$ccver|v6.2-canonical+v6.1-aliases")"
+  fingerprint="$(native_fingerprint circl "circl|$BUILD_VERSION|$PLATFORM|$upstream|$gomod|$gosum|$tknbridge|$ed448bridge|$header|$gover|$ccver|v6.2-canonical")"
   outlib="$LIB_DIR/circl/libcircl_ffi.a"
-  local legacy_lib_dir="$LIB_DIR/tkn20"
-  local legacy_include_dir="$INCLUDE_DIR/tkn20"
+
+  # v6.2 migration: remove stale v6.1 binary/layout aliases even on a cache hit.
+  rm -rf "$LIB_DIR/tkn20" "$INCLUDE_DIR/tkn20"
+  rm -f "$LIB_DIR/circl/libcpabe_tkn20.a" \
+        "$LIB_DIR/circl/libcpabe_tkn20.so" \
+        "$LIB_DIR/circl/libcpabe_tkn20.dylib"
 
   local shared_name="libcircl_ffi.so"
-  local compat_shared_name="libcpabe_tkn20.so"
   [[ "$PLATFORM" == "macos" ]] && shared_name="libcircl_ffi.dylib"
-  [[ "$PLATFORM" == "macos" ]] && compat_shared_name="libcpabe_tkn20.dylib"
   if cache_matches circl "$fingerprint" \
       "$outlib" "$LIB_DIR/circl/$shared_name" \
-      "$LIB_DIR/circl/libcpabe_tkn20.a" "$LIB_DIR/circl/$compat_shared_name" \
       "$INCLUDE_DIR/circl/circl_ffi.h" "$INCLUDE_DIR/circl/cpabe_tkn20.h" \
-      "$legacy_lib_dir/libcpabe_tkn20.a" "$legacy_lib_dir/$compat_shared_name" \
-      "$legacy_include_dir/cpabe_tkn20.h" "$legacy_include_dir/circl_ffi.h"; then
+      "$INCLUDE_DIR/circl/cpabe_tkn20.h"; then
     echo "==> CIRCL FFI: cached"
     return
   fi
 
   echo "==> CIRCL FFI ($INNER_JOBS jobs)"
   work="$WORK_DIR/circl"
-  rm -rf "$work" "$INCLUDE_DIR/circl" "$LIB_DIR/circl" "$legacy_include_dir" "$legacy_lib_dir"
-  mkdir -p "$work" "$INCLUDE_DIR/circl" "$LIB_DIR/circl" "$legacy_include_dir" "$legacy_lib_dir"
+  rm -rf "$work" "$INCLUDE_DIR/circl" "$LIB_DIR/circl"
+  mkdir -p "$work" "$INCLUDE_DIR/circl" "$LIB_DIR/circl"
 
   (
     cd bindings/ffi/circl
     CGO_ENABLED=1 CC="$cc" go build -p "$INNER_JOBS" -buildmode=c-archive -o "$work/libcircl_ffi.a" .
   )
   cp "$work/libcircl_ffi.a" "$outlib"
-  cp "$outlib" "$LIB_DIR/circl/libcpabe_tkn20.a"
-  cp "$outlib" "$legacy_lib_dir/libcpabe_tkn20.a"
   cp bindings/ffi/circl/include/circl_ffi.h "$INCLUDE_DIR/circl/circl_ffi.h"
   cp bindings/ffi/circl/include/cpabe_tkn20.h "$INCLUDE_DIR/circl/cpabe_tkn20.h"
-  cp bindings/ffi/circl/include/cpabe_tkn20.h "$legacy_include_dir/cpabe_tkn20.h"
-  cp bindings/ffi/circl/include/circl_ffi.h "$legacy_include_dir/circl_ffi.h"
 
   if [[ "$PLATFORM" == "macos" ]]; then
     (
       cd bindings/ffi/circl
       CGO_ENABLED=1 CC="$cc" go build -p "$INNER_JOBS" -buildmode=c-shared -o "$work/libcircl_ffi.dylib" .
-      # Build the legacy filename separately so its Mach-O install name remains
-      # compatible with consumers that linked against v6.1.
-      CGO_ENABLED=1 CC="$cc" go build -p "$INNER_JOBS" -buildmode=c-shared -o "$work/libcpabe_tkn20.dylib" .
     )
     cp "$work/libcircl_ffi.dylib" "$LIB_DIR/circl/libcircl_ffi.dylib"
-    cp "$work/libcpabe_tkn20.dylib" "$LIB_DIR/circl/libcpabe_tkn20.dylib"
-    cp "$work/libcpabe_tkn20.dylib" "$legacy_lib_dir/libcpabe_tkn20.dylib"
   else
     (
       cd bindings/ffi/circl
       CGO_ENABLED=1 CC="$cc" go build -p "$INNER_JOBS" -buildmode=c-shared -o "$work/libcircl_ffi.so" .
-      # Preserve the legacy shared-object identity instead of only renaming a
-      # canonical binary; this keeps old DT_NEEDED/loader workflows safe.
-      CGO_ENABLED=1 CC="$cc" go build -p "$INNER_JOBS" -buildmode=c-shared -o "$work/libcpabe_tkn20.so" .
     )
     cp "$work/libcircl_ffi.so" "$LIB_DIR/circl/libcircl_ffi.so"
-    cp "$work/libcpabe_tkn20.so" "$LIB_DIR/circl/libcpabe_tkn20.so"
-    cp "$work/libcpabe_tkn20.so" "$legacy_lib_dir/libcpabe_tkn20.so"
   fi
 
   write_fingerprint circl "$fingerprint"
@@ -538,7 +524,6 @@ case "$DEPENDENCY" in
   liboqs) build_liboqs ;;
   rabe) build_rabe ;;
   circl) build_circl ;;
-  tkn20) build_circl ;; # v6.1 build-command compatibility alias
   covercrypt) build_covercrypt ;;
   pqc-underskrift) build_pqc_underskrift ;;
   covercrypt-test) test_covercrypt ;;

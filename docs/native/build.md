@@ -219,7 +219,7 @@ build directly. After install, activate the generated `activate-wasm.sh`
 ```sh
 make deps -j8
 ```
-This builds Crypto++, liboqs, the SDK-owned AC17 CP-ABE bridge, CIRCL, CoverCrypt and the PDF/CMS bridge. liboqs is configured as a minimal ML-KEM + ML-DSA build only: ML-KEM-512/768/1024 and ML-DSA-44/65/87. The `-jN` budget is distributed across the dependency builds without oversubscribing the requested total.
+This builds Crypto++, liboqs, the SDK-owned AC17 CP-ABE bridge (RABE), CIRCL, CoverCrypt, and the `pqc-underskrift` PDF/CMS bridge. liboqs is configured as a minimal ML-KEM + ML-DSA build only: ML-KEM-512/768/1024 and ML-DSA-44/65/87. The `-jN` budget is distributed across the dependency builds without oversubscribing the requested total.
 
 **Dependency output**
 
@@ -229,12 +229,16 @@ build/deps/<platform>/
 │   ├── cryptopp/
 │   ├── liboqs/
 │   ├── rabe/
-│   └── tkn20/
+│   ├── circl/
+│   ├── covercrypt/
+│   └── pqc-underskrift/
 └── lib/
     ├── cryptopp/
     ├── liboqs/
     ├── rabe/
-    └── tkn20/
+    ├── circl/
+    ├── covercrypt/
+    └── pqc-underskrift/
 ```
 Temporary CMake/Cargo/Go/Crypto++ build trees are removed after success. Fingerprint metadata is kept inside each `lib/<dep>/` directory so unchanged dependencies can be skipped on the next build.
 

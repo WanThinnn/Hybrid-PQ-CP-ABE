@@ -406,7 +406,6 @@ test_api
 /bindings/ffi/pqc-underskrift/target/
 /bindings/ffi/rabe/target/
 /bindings/ffi/covercrypt/target/
-/build/deps/*/include/pqc-underskrift/
 demo*
 docs/plan
 

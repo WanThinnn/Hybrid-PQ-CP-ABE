@@ -86,20 +86,16 @@ def download_sdk(destination):
 
 
 def windows_runtime_dll(sdk):
-    """Return the CIRCL/TKN20 runtime name exposed by this packaged SDK."""
+    """Return the canonical CIRCL runtime name exposed by this packaged SDK."""
     library = sdk / 'lib'
     if (library / 'libcircl_ffi.dll').is_file():
         return 'libcircl_ffi.dll'
-    if (library / 'libcpabe_tkn20.dll').is_file():
-        return 'libcpabe_tkn20.dll'
-    raise ValueError('Missing packaged runtime: libcircl_ffi.dll or libcpabe_tkn20.dll')
+    raise ValueError('Missing packaged runtime: libcircl_ffi.dll')
 
 
 def adapt_windows_compilation(compilation, sdk):
-    runtime = windows_runtime_dll(sdk)
-    if runtime == 'libcircl_ffi.dll':
-        return compilation
-    return compilation.replace('libcircl_ffi.dll', runtime)
+    windows_runtime_dll(sdk)
+    return compilation
 
 
 def run_example(sdk, directory, *, clean_env=False, powershell='pwsh'):

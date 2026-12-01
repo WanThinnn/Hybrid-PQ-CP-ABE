@@ -66,8 +66,8 @@ cl app.obj /link /LIBPATH:"%LOCALAPPDATA%\Programs\pq-cp-abe\lib" ^
 
 The static library includes the project and bundled native dependencies;
 `libcircl_ffi.lib` links the CIRCL runtime DLL used by TKN20 and Ed448. The shared-library import library is
-`libhybrid-pq-cp-abe_dll.lib`; its DLL is installed in `bin/`. `libcpabe_tkn20.lib` and
-`libcpabe_tkn20.dll` are also installed as v6.1 compatibility aliases.
+`libhybrid-pq-cp-abe_dll.lib`; its DLL is installed in `bin/`. Starting with v6.2,
+`libcircl_ffi` is the only CIRCL binary/runtime shipped for TKN20 and Ed448.
 
 ```sh
 Usage: pq-cp-abe <command> [options] [arguments]

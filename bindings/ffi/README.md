@@ -27,5 +27,6 @@ with the backend's `serde` + `ac17-cp` features.
 
 Moving one of these modules requires updating its Cargo/Go relative path
 dependencies, CI Go module paths, scripts, vendor fingerprint inputs, release
-packaging, and documentation. Starting with v6.2, the canonical CIRCL artifacts are `libcircl_ffi` and
-`circl_ffi.h`; `libcpabe_tkn20` and `cpabe_tkn20.h` remain v6.1 compatibility aliases.
+packaging, and documentation. Starting with v6.2, the canonical CIRCL binary/runtime is `libcircl_ffi`
+with `circl_ffi.h`. The old `libcpabe_tkn20` binary alias is no longer shipped; `cpabe_tkn20.h`
+remains only as a source-compatibility shim that includes `circl_ffi.h`.

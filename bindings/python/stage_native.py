@@ -82,7 +82,7 @@ def stage(platform_name, arch):
     print(f"Verified SHA-256: {archive_name} ({digest})", flush=True)
 
     core = f"libhybrid-pq-cp-abe.{EXT[platform_name]}"
-    required = [core] + (["libcircl_ffi.dll", "libcpabe_tkn20.dll"]
+    required = [core] + (["libcircl_ffi.dll"]
                          if platform_name == "windows" else [])
     root_name = archive_name.removesuffix(".zip")
     with zipfile.ZipFile(io.BytesIO(raw)) as archive:
