@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Complete runnable self-test of the 33 native C exports.
+"""Complete runnable self-test of the 35 native C exports.
 
 Runs exclusively in TemporaryDirectory. Instrumented calls record which DLL
 symbols Python actually invoked (not merely whether the symbols were declared).
@@ -30,7 +30,8 @@ hybrid_cpabe_decryptBuffer hybrid_cpabe_decryptBuffer_and_verify hybrid_cpabe_de
 hybrid_cpabe_encrypt hybrid_cpabe_encryptBuffer hybrid_cpabe_encryptBuffer_and_sign
 hybrid_cpabe_encryptBuffer_and_sign_with_scheme hybrid_cpabe_encryptBuffer_with_scheme
 hybrid_cpabe_encrypt_and_sign hybrid_cpabe_encrypt_and_sign_with_scheme hybrid_cpabe_encrypt_with_scheme
-hybrid_cpabe_genkeyBuffer_with_scheme hybrid_cpabe_setupBuffer_with_pqc_scheme
+hybrid_cpabe_genkeyBuffer_with_scheme hybrid_cpabe_genkeyBuffer_with_signing hybrid_cpabe_createUserKeysBuffer_with_signing
+hybrid_cpabe_setupBuffer_with_pqc_scheme
 hybrid_cpabe_setupBuffer_with_scheme hybrid_cpabe_setup_with_pqc hybrid_cpabe_setup_with_pqc_scheme
 ml_dsa_87_generate_keypair ml_dsa_87_sign ml_dsa_87_verify setup setup_with_scheme""".split()
 
@@ -74,8 +75,8 @@ def _covercrypt_settings(config_file):
                 os.environ[key] = value
 
 class CompleteNativeSelfTest(unittest.TestCase):
-    def test_all_33_exports(self):
-        self.assertEqual(len(EXPORTS), 33)
+    def test_all_35_exports(self):
+        self.assertEqual(len(EXPORTS), 35)
         for symbol in EXPORTS:
             func = getattr(native, symbol)
             self.assertIsNotNone(func.argtypes, symbol)
@@ -137,6 +138,13 @@ class CompleteNativeSelfTest(unittest.TestCase):
                 key_sk = _read_key(user)
                 buffer_ct = api.call_hybrid_cpabe_encryptBuffer(key_pk, data, policy, scheme=api.CPABE_SCHEME_AC17)
                 self.assertEqual(api.call_hybrid_cpabe_decryptBuffer(key_sk, buffer_ct), data)
+                from .. import PqCpAbe
+                backend = PqCpAbe(scheme=0)
+                with backend.keygen_with_signing(_read_key(msk), "admin it", algorithm=44) as provisioned:
+                    with backend.create_user_keys(provisioned.secret_key, algorithm=44) as client:
+                        self.assertEqual(client.secret_key, provisioned.secret_key)
+                        self.assertNotEqual(client.public_key, provisioned.public_key)
+                        self.assertTrue(client.signer.sign(b"selftest"))
 
                 legacy_pqc = root / "legacy-pqc"
                 legacy_pqc.mkdir()

@@ -35,6 +35,19 @@ class DocumentFacade(unittest.TestCase):
             with self.assertRaises(AbeError):abe.decrypt(second.secret_key,ciphertext)
         with self.assertRaises(ValueError):first.signer.sign(b'closed')
 
+    def test_client_local_user_keys_from_issued_abe_key(self):
+        abe=PqCpAbe(scheme=Scheme.AC17);authority=abe.setup();issued=abe.keygen(authority.master_secret_key,'admin')
+        from pq_cp_abe import UserSigningKeys
+        with abe.create_user_keys(issued,algorithm=44) as first, UserSigningKeys.from_user_key(issued,algorithm=44) as second:
+            self.assertEqual(first.secret_key,issued);self.assertEqual(second.secret_key,issued)
+            self.assertNotEqual(first.public_key,second.public_key)
+            message=b'client-local signer';signature=first.signer.sign(message)
+            self.assertTrue(SignatureKey.verify(message,signature,first.public_key,44))
+            self.assertFalse(SignatureKey.verify(message,signature,second.public_key,44))
+            ciphertext=abe.encrypt(authority.public_key,message,'admin')
+            self.assertEqual(abe.decrypt(first.secret_key,ciphertext),message)
+        with self.assertRaises(ValueError):first.signer.sign(b'closed')
+
     def test_schemes_modes_signer_ownership_and_compatibility(self):
         backends=[PqCpAbe(scheme=Scheme.AC17),PqCpAbe(scheme=Scheme.TKN20)]
         backends += [PqCpAbe(config=CONFIG,mode=mode) for mode in KemMode]

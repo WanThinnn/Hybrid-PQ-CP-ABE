@@ -13,6 +13,10 @@ struct Buffer {
     unsigned char *data = nullptr; size_t size = 0;
     ~Buffer() { freeBuffer(data); }
 };
+struct SigningKey {
+    HCPABESignatureKey *key = nullptr;
+    ~SigningKey() { digital_signature_key_free(key); }
+};
 void require(bool ok, const char *message) { if (!ok) throw std::runtime_error(message); }
 void success(int code) { require(code == 0, getErrorMessage(code)); }
 void same(const Buffer &value, const std::string &expected) {
@@ -157,6 +161,50 @@ void check_scheme(CPABEScheme scheme) {
     }
     std::cout << "PASS scheme " << scheme << ": all AES/ML-DSA combinations, legacy, tamper and failures\n";
 }
+void check_user_key_provisioning(CPABEScheme scheme) {
+    Buffer pk, msk;
+    success(hybrid_cpabe_setupBuffer_with_scheme(&pk.data, &pk.size, &msk.data, &msk.size, scheme));
+    const unsigned char message[] = {9, 8, 7, 6};
+    for (int algorithm : {0, 1, 2, 3, 44, 65, 87}) {
+        Buffer issued, issued_pk, signature;
+        SigningKey issued_signer;
+        success(hybrid_cpabe_genkeyBuffer_with_signing(msk.data, msk.size, "admin it",
+            &issued.data, &issued.size, &issued_pk.data, &issued_pk.size, &issued_signer.key, scheme, algorithm));
+        require(issued.data && issued.size && issued_pk.data && issued_pk.size && issued_signer.key, "provisioner outputs missing");
+        success(digital_signature_sign(issued_signer.key, message, sizeof(message), nullptr, 0, &signature.data, &signature.size));
+        success(digital_signature_verify(algorithm, message, sizeof(message), nullptr, 0,
+            signature.data, signature.size, issued_pk.data, issued_pk.size));
+
+        Buffer copy, client_pk, client_signature, ciphertext, plaintext;
+        SigningKey client_signer;
+        success(hybrid_cpabe_createUserKeysBuffer_with_signing(issued.data, issued.size,
+            &copy.data, &copy.size, &client_pk.data, &client_pk.size, &client_signer.key, algorithm));
+        require(copy.size == issued.size && !std::memcmp(copy.data, issued.data, issued.size), "client ABE copy changed");
+        require(client_pk.size && client_signer.key, "client signer missing");
+        require(client_pk.size != issued_pk.size || std::memcmp(client_pk.data, issued_pk.data, client_pk.size), "client signer reused provisioner signer");
+        success(digital_signature_sign(client_signer.key, message, sizeof(message), nullptr, 0, &client_signature.data, &client_signature.size));
+        success(digital_signature_verify(algorithm, message, sizeof(message), nullptr, 0,
+            client_signature.data, client_signature.size, client_pk.data, client_pk.size));
+        success(hybrid_cpabe_encryptBuffer_with_scheme(pk.data, pk.size, message, sizeof(message), "admin and it",
+            &ciphertext.data, &ciphertext.size, scheme));
+        success(hybrid_cpabe_decryptBuffer(copy.data, copy.size, ciphertext.data, ciphertext.size, &plaintext.data, &plaintext.size));
+        require(plaintext.size == sizeof(message) && !std::memcmp(plaintext.data, message, sizeof(message)), "client ABE key unusable");
+    }
+
+    Buffer invalid_user, invalid_pk;
+    SigningKey invalid_signer;
+    require(hybrid_cpabe_genkeyBuffer_with_signing(msk.data, msk.size, "admin it",
+        &invalid_user.data, &invalid_user.size, &invalid_pk.data, &invalid_pk.size, &invalid_signer.key,
+        scheme, 999) == HCPABE_ERR_INVALID_PARAM, "invalid provisioner algorithm accepted");
+    require(!invalid_user.data && !invalid_user.size && !invalid_pk.data && !invalid_pk.size && !invalid_signer.key,
+        "failed provisioner call returned partial outputs");
+    require(hybrid_cpabe_createUserKeysBuffer_with_signing(nullptr, 0,
+        &invalid_user.data, &invalid_user.size, &invalid_pk.data, &invalid_pk.size, &invalid_signer.key, 87)
+        == HCPABE_ERR_INVALID_PARAM, "empty client ABE key accepted");
+    require(!invalid_user.data && !invalid_user.size && !invalid_pk.data && !invalid_pk.size && !invalid_signer.key,
+        "failed client call returned partial outputs");
+    std::cout << "PASS user-key provisioning scheme " << scheme << ": both flows, all signature selectors and failures\n";
+}
 void check_files(CPABEScheme scheme) {
     const auto prefix = std::string("params-file-") + std::to_string(int(scheme));
     const std::string message("file\0payload\xff", 13);
@@ -203,6 +251,7 @@ int main() {
         require(hybrid_cpabe_covercrypt_ml_kem_parameter_set() == 768, "CoverCrypt provider changed");
         for (auto scheme : {CPABE_SCHEME_AC17, CPABE_SCHEME_TKN20, CPABE_SCHEME_COVERCRYPT}) {
             check_scheme(scheme);
+            check_user_key_provisioning(scheme);
             check_files(scheme);
         }
         std::cout << "PASS parameterized hybrid API\n";

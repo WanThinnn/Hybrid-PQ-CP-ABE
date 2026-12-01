@@ -59,7 +59,7 @@ jobs:
       - name: Download verified native GitHub Release
         run: python bindings/python/stage_native.py --platform ${{ matrix.platform }} --arch ${{ matrix.arch }}
 
-      - name: Test all 33 public C ABI exports and new Python wrappers
+      - name: Test all 35 public C ABI exports and new Python wrappers
         run: python -m unittest discover -s bindings/python/tests -p test_public_exports.py -v
 
       - name: Test modern Python API and legacy compatibility

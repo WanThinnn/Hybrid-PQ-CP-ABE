@@ -19,9 +19,9 @@ class NativeExportsTests(unittest.TestCase):
             with self.subTest(symbol=name):
                 self.assertIsNotNone(getattr(native, name).argtypes)
 
-    def test_all_33_exports_are_exercised(self):
+    def test_all_35_exports_are_exercised(self):
         from pq_cp_abe.selftest import CompleteNativeSelfTest, EXPORTS
-        self.assertEqual(len(EXPORTS), 33)
+        self.assertEqual(len(EXPORTS), 35)
         suite = unittest.defaultTestLoader.loadTestsFromTestCase(CompleteNativeSelfTest)
         result = unittest.TestResult()
         suite.run(result)
