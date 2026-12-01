@@ -3,7 +3,13 @@ ARG VAULT_RUNTIME_BASE=ubuntu:24.04
 FROM ${VAULT_RUNTIME_BASE}
 ARG VAULT_VERSION=2.0.4
 ARG TARGETARCH
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl unzip libstdc++6 && \
+# GitHub-hosted Docker builds may time out reaching Ubuntu mirrors on HTTP/80.
+# Ubuntu 24.04 uses deb822 sources; APT supports HTTPS without curl.
+RUN if [ -f /etc/apt/sources.list.d/ubuntu.sources ]; then \
+        sed -i 's|http://archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g; s|http://security.ubuntu.com/ubuntu|https://security.ubuntu.com/ubuntu|g' /etc/apt/sources.list.d/ubuntu.sources; \
+    fi && \
+    apt-get -o Acquire::Retries=3 -o APT::Update::Error-Mode=any update && \
+    apt-get install -y --no-install-recommends ca-certificates curl unzip libstdc++6 && \
     cd /tmp && \
     curl -fsSLO "https://releases.hashicorp.com/vault/${VAULT_VERSION}/vault_${VAULT_VERSION}_linux_${TARGETARCH}.zip" && \
     curl -fsSLO "https://releases.hashicorp.com/vault/${VAULT_VERSION}/vault_${VAULT_VERSION}_SHA256SUMS" && \
