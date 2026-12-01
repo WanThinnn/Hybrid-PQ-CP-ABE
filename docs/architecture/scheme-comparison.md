@@ -1,10 +1,10 @@
 ---
-title: AC17 vs TKN20 vs CoverCrypt
+title: AC17 (FAME) vs TKN20 vs CoverCrypt
 description: Compare the AC17, TKN20 and CoverCrypt backends in PQ-CP-ABE, their post-quantum modes, policy configuration and benchmark interpretation.
 icon: lucide/scale
 ---
 
-# AC17 vs TKN20 vs CoverCrypt
+# AC17 (FAME) vs TKN20 vs CoverCrypt
 
 PQ-CP-ABE exposes three attribute-based encryption backends through common
 Python, JavaScript/WASM and native interfaces. The main selection question is

@@ -26,7 +26,24 @@ export interface PdfEncryptionOptions {
 export type DocumentEncryptionOptions = Omit<PdfEncryptionOptions,'pdf'> & { format?: DocumentFormatValue } &
   ({ document: Uint8Array; pdf?: never } | { pdf: Uint8Array; document?: never });
 export interface RevisionOptions { index?: number; at?: UnixSeconds; requireCurrentRevision?: boolean; format?: DocumentFormatValue }
-export interface SignatureKey {
+export interface SignatureKeyOptions extends ModuleCreationOptions {
+  native?: NativeModule; algorithm?: SignatureAlgorithmValue; verificationOnly?: boolean;
+}
+export class SignatureKey {
+  readonly native: NativeModule;
+  constructor(native: NativeModule, options?: { algorithm?: SignatureAlgorithmValue; encoded?: Uint8Array;
+    publicKey?: Uint8Array; secretKey?: Uint8Array; parameterSet?: MlDsaParameterValue; verificationOnly?: boolean });
+  static create(options?: SignatureKeyOptions): Promise<SignatureKey>;
+  static fromEncoded(encoded: Uint8Array, options?: ModuleCreationOptions & { native?: NativeModule }): Promise<SignatureKey>;
+  static fromMlDsa(keys: KeyPair & { parameterSet?: MlDsaParameterValue }, options?: ModuleCreationOptions & { native?: NativeModule }): Promise<SignatureKey>;
+  verify(options: Parameters<SignatureApi['verify']>[0]): boolean;
+  verifyDocument(options: Parameters<SignatureApi['verifyDocument']>[0]): SignatureAlgorithmValue;
+  verifyPdf(options: Parameters<SignatureApi['verifyPdf']>[0]): SignatureAlgorithmValue;
+  documentCertificate(document: Uint8Array, options?: { format?: DocumentFormatValue; index?: number }): Uint8Array;
+  pdfCertificate(pdf: Uint8Array, options?: { index?: number }): Uint8Array;
+  verifyCsr(options: Parameters<SignatureApi['verifyCsr']>[0]): void;
+  verifyCertificateChain(options: Parameters<SignatureApi['verifyCertificateChain']>[0]): void;
+  verifyCiphertext(options: Parameters<SignatureApi['verifyCiphertext']>[0]): Uint8Array;
   readonly publicKey: Uint8Array; readonly algorithm: SignatureAlgorithmValue;
   close(): void;
   exportKey(): Uint8Array;
@@ -54,7 +71,11 @@ export interface SignatureKey {
     outputFile:string;format?:DocumentFormatValue}):void;
 }
 /** Paths are in Emscripten's virtual filesystem. Explicitly close native handles. */
-export interface UserProfile {
+export class UserProfile {
+  constructor(native: NativeModule, directory: string);
+  static create(options: ModuleCreationOptions & { native?: NativeModule; directory: string;
+    abeUserKey: Uint8Array; algorithm?: SignatureAlgorithmValue }): Promise<UserProfile>;
+  static load(directory: string, options?: ModuleCreationOptions & { native?: NativeModule }): Promise<UserProfile>;
   readonly publicKey: Uint8Array; readonly algorithm: SignatureAlgorithmValue;
   close(): void;
   sign(message: Uint8Array, options?: { context?: Uint8Array }): Uint8Array;
@@ -207,6 +228,10 @@ export interface PqCpAbeOptions extends CoverCryptOptions { scheme?: SchemeValue
 export type KeygenOptions = { masterSecretKey: Uint8Array; attributes: string };
 export type EncryptOptions = EncryptionOptions & { publicKey: Uint8Array; plaintext: Uint8Array; policy: string };
 export type DecryptOptions = { secretKey: Uint8Array; ciphertext: Uint8Array };
+export interface UserSigningKeys {
+  readonly secretKey: Uint8Array; readonly signer: SignatureKey; readonly publicKey: Uint8Array;
+  close(): void;
+}
 export abstract class BaseCPABE {
   constructor(native: NativeModule);
   readonly native: NativeModule;
@@ -217,9 +242,19 @@ export abstract class BaseCPABE {
   abstract encrypt(options: EncryptOptions): Uint8Array;
   abstract decrypt(options: DecryptOptions): Uint8Array;
   generateSecretKey(options: KeygenOptions): Uint8Array;
+  keygenWithSigning(options: KeygenOptions & { algorithm?: SignatureAlgorithmValue }): UserSigningKeys;
   setupWithSigning(options?: DsaOptions): AuthoritySigningKeys;
   encryptAndSign(options: EncryptOptions & DsaOptions & { signingKey: Uint8Array }): Uint8Array;
   decryptAndVerify(options: DecryptOptions & { verificationKey: Uint8Array }): Uint8Array;
+  encryptAndSignDocument(options: Omit<DocumentEncryptionOptions, 'abePublicKey' | 'scheme' | 'pdf' | 'document'> & {
+    publicKey: Uint8Array; document: Uint8Array; policy: string; signer: SignatureKey }): Uint8Array;
+  decryptAndVerifyDocument(options: DecryptOptions & RevisionOptions & { expectedCertificate: Uint8Array }): Uint8Array;
+  countersignDocument(options: Omit<Parameters<SignatureKey['countersignDocument']>[0], 'abeUserKey' | 'abePublicKey' | 'scheme'> & {
+    publicKey: Uint8Array; secretKey: Uint8Array; signer: SignatureKey }): Uint8Array;
+  updateLegacyCiphertext(options: { ciphertext: Uint8Array; secretKey: Uint8Array; oldVerificationKey: Uint8Array;
+    signer: SignatureKey; certificate: Uint8Array; format?: DocumentFormatValue }): Uint8Array;
+  encryptAndSignDocumentFile(options: Omit<Parameters<SignatureKey['encryptAndSignFile']>[0], 'scheme'> & { signer: SignatureKey }): void;
+  decryptAndVerifyDocumentFile(options: Parameters<SignatureApi['decryptAndVerifyFile']>[0]): void;
 }
 declare class ConcreteCPABE extends BaseCPABE {
   readonly scheme: SchemeValue;

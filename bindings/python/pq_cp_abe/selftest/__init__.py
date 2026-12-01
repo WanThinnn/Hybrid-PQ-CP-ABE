@@ -9,12 +9,19 @@ import contextlib
 import ctypes
 import io
 import os
+import re
 from pathlib import Path
 import tempfile
 import unittest
 
-from . import native, __version__
-from .api import legacy as api, legacy as extended_api
+from .. import native, __version__
+from ..api import legacy as api, legacy as extended_api
+
+
+def _release_version(value):
+    """Compare native prereleases with setuptools' equivalent PEP 440 spelling."""
+    return re.sub(r"-(alpha|beta|rc)(?:[.-]?(\d+))?$",
+                  lambda match: {"alpha": "a", "beta": "b", "rc": "rc"}[match[1]] + (match[2] or "0"), value)
 
 EXPORTS = """aes_gcm_decrypt aes_gcm_encrypt freeBuffer generateSecretKey generateSecretKey_with_scheme
 getErrorMessage getVersion hybrid_cpabe_covercrypt_add_attribute hybrid_cpabe_covercrypt_add_attributeBuffer
@@ -80,7 +87,7 @@ class CompleteNativeSelfTest(unittest.TestCase):
             root = Path(temp)
             with _track_exports() as called:
                 # Utilities / memory release
-                self.assertEqual(extended_api.get_version(), __version__)
+                self.assertEqual(_release_version(extended_api.get_version()), _release_version(__version__))
                 self.assertTrue(extended_api.get_error_message(-5))
                 native.freeBuffer(ctypes.POINTER(ctypes.c_ubyte)())
 

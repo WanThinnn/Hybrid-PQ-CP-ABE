@@ -7,12 +7,12 @@ import time
 import weakref
 from os import fspath
 
-from ._native import get_function
-from .api.functional import _buffer, _outputs
-from .models import Scheme
-from .user_profile import SignatureAlgorithm, DocumentFormat
-from .utils.errors import check_status
-from .utils.validation import data, text
+from .._native import get_function
+from ..api.functional import _buffer, _outputs
+from ..models import Scheme
+from ..user_profile import SignatureAlgorithm, DocumentFormat
+from ..utils.errors import check_status
+from ..utils.validation import data, text
 
 
 @contextmanager
@@ -114,6 +114,16 @@ def decrypt_and_verify_document_file(private_key_file,certificate_file,ciphertex
 
 class SignatureKey:
     """Owned native signing handle. Use a with statement or close explicitly."""
+    # Public-key-only operations never require a live secret-key handle.
+    verify = staticmethod(verify_signature)
+    verify_document = staticmethod(verify_document)
+    verify_pdf = staticmethod(verify_pdf)
+    document_certificate = staticmethod(document_certificate)
+    pdf_certificate = staticmethod(pdf_certificate)
+    verify_csr = staticmethod(verify_csr)
+    verify_certificate_chain = staticmethod(verify_certificate_chain)
+    verify_ciphertext = staticmethod(verify_ciphertext)
+
     def __init__(self, handle, public_key, algorithm):
         self._lock = RLock()
         self._handle = handle

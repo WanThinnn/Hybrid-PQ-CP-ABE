@@ -58,12 +58,7 @@ When adding an attribute, the native runtime reads the mode from
 Use package-level functions when passing the scheme per operation or working
 with files. Native failures raise `AbeError` and its subclasses.
 
-```python
-from pq_cp_abe import Scheme, generate_secret_key, setup
-
-keys = setup(scheme=Scheme.AC17)
-user_key = generate_secret_key(keys.master_secret_key, "admin", scheme=Scheme.AC17)
-```
+See the [functional API reference](https://wanthinnn.github.io/pq-cp-abe/bindings/python/api/#functional-api) for the retained package-level functions.
 
 File operations include `setup_files`, `generate_secret_key_file`,
 `encrypt_file`, and `decrypt_file`. For signed setup, use
@@ -88,3 +83,13 @@ and verification. [CoverCrypt CLI example](https://github.com/WanThinnn/Hybrid-P
 
 Platform wheels bundle the native library. For staging, building, and
 verifying wheels, see the [Python wheel workflow](https://github.com/WanThinnn/Hybrid-PQ-CP-ABE/blob/main/.github/workflows/publish-pypi.yml).
+
+## Object workflow and key ownership
+
+Main Python/JavaScript examples use `PqCpAbe` for ABE configuration and combined
+document encryption, `SignatureKey` for independent signing, and `UserProfile`
+for persisted user credentials. The authority pair from `setup_with_signing` /
+`setupWithSigning` belongs to the server; each user gets a distinct pair through
+`keygen_with_signing` / `keygenWithSigning`, or creates it locally in a profile.
+Signing keys are independent of attributes; enrollment binds identity/rights.
+Old functional APIs remain available in the API reference.

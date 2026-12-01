@@ -14,10 +14,9 @@ module, WASM and Go runtime assets. This example uses the distribution's
 <button id="sign" disabled>Sign PDF locally</button>
 <a id="download" hidden>Download signed PDF</a>
 <script type="module">
-import { createPqCpAbe, SignatureAlgorithm } from '/lib/wasm/loader.mjs';
+import { SignatureKey, SignatureAlgorithm } from '/lib/wasm/loader.mjs';
 
-const sdk = await createPqCpAbe();
-const key = sdk.signatures.generateKey({ algorithm: SignatureAlgorithm.ML_DSA_87 });
+const key = await SignatureKey.create({ algorithm: SignatureAlgorithm.ML_DSA_87 });
 const now = Math.floor(Date.now()/1000);
 const certificate = key.issueCertificate({ subject: 'CN=Local demo',
   notBefore: now-60, notAfter: now+3600 });
@@ -31,7 +30,7 @@ button.onclick = async () => {
   try {
     const pdf = new Uint8Array(await input.files[0].arrayBuffer());
     const signed = key.signDocument(pdf, certificate);
-    sdk.signatures.verifyDocument({ document: signed, expectedCertificate: certificate });
+    key.verifyDocument({ document: signed, expectedCertificate: certificate });
     if (url) URL.revokeObjectURL(url);
     url = URL.createObjectURL(new Blob([signed], {type: 'application/pdf'}));
     link.href = url; link.download = 'signed.pdf'; link.hidden = false;
@@ -49,8 +48,8 @@ persistence explicitly in your application. A WASM profile is in the module's
 virtual filesystem and does not automatically survive a reload. Browser local
 state cannot enforce server-wide replay prevention.
 
-For ABE, use `sdk.setup`, `generateSecretKey`, `encrypt`, `decrypt` or the
-object wrappers. For signed ABE PDFs use `key.encryptAndSignDocument` and
-`sdk.signatures.decryptAndVerifyDocument`. File methods operate in `sdk.native.FS`;
-they do not accept arbitrary browser host paths. See the
-[full JavaScript / TypeScript reference](../../bindings/wasm/api.md).
+For ABE, create a `PqCpAbe` object. Use `abe.encryptAndSignDocument` with a
+`signer` and `abe.decryptAndVerifyDocument` for the combined workflow. Initialize
+the signer with `new SignatureKey(abe.native, ...)` to share that runtime.
+The [JavaScript / TypeScript reference](../../bindings/wasm/api.md) also documents
+the retained functional API separately.

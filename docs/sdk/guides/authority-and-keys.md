@@ -12,12 +12,11 @@ user keys for attributes. Recipients need their user key, not the master key.
 ## Create and issue keys
 
 ```python
-from pq_cp_abe import setup, generate_secret_key, Scheme
+from pq_cp_abe import PqCpAbe, Scheme
 
-authority = setup(scheme=Scheme.AC17)
-user_key = generate_secret_key(
-    authority.master_secret_key, "finance admin", scheme=Scheme.AC17
-)
+abe = PqCpAbe(scheme=Scheme.AC17)
+authority = abe.setup()
+user_key = abe.keygen(authority.master_secret_key, "finance admin")
 ```
 
 The returned values are SDK key buffers. File APIs serialize keys using the
@@ -71,3 +70,53 @@ For managed authority revisions and operational rekey workflows use the
 [Vault authority integration](../../integrations/vault-authority.md).
 Store authority identifiers/revisions alongside application records. Backup
 the keys needed for old ciphertext before rotating or migrating stored data.
+
+
+## JavaScript / TypeScript equivalent
+
+```js
+import { PqCpAbe, Scheme } from '@wanthinnn/pq-cp-abe';
+
+const abe = await PqCpAbe.create({ scheme: Scheme.AC17 });
+const authority = abe.setup();
+const userKey = abe.keygen({ masterSecretKey: authority.masterSecretKey, attributes: 'finance admin' });
+```
+
+## Per-user signing keys
+
+The two ML-DSA keys returned by `setup_with_signing` / `setupWithSigning` belong
+to the server/agency. Never share that private key among users.
+`keygen_with_signing` / `keygenWithSigning` preserve attribute-based ABE issuance
+and also generate a unique, independent signing pair for each user:
+
+```python
+from pq_cp_abe import PqCpAbe, Scheme, SignatureAlgorithm
+
+abe = PqCpAbe(scheme=Scheme.AC17)
+authority = abe.setup_with_signing()
+with abe.keygen_with_signing(authority.master_secret_key, "finance admin",
+                             algorithm=SignatureAlgorithm.ML_DSA_87) as user:
+    abe_user_key = user.secret_key
+    verification_key = user.public_key
+    signature = user.signer.sign(b"user approval")
+```
+
+```js
+import { PqCpAbe, Scheme, SignatureAlgorithm } from '@wanthinnn/pq-cp-abe';
+const abe = await PqCpAbe.create({ scheme: Scheme.AC17 });
+const authority = abe.setupWithSigning();
+const user = abe.keygenWithSigning({ masterSecretKey: authority.masterSecretKey,
+  attributes: 'finance admin', algorithm: SignatureAlgorithm.ML_DSA_87 });
+try {
+  const abeUserKey = user.secretKey, verificationKey = user.publicKey;
+  const signature = user.signer.sign(new TextEncoder().encode('user approval'));
+} finally { user.close(); }
+```
+
+The result owns the signer; closing it frees the signing handle, not arbitrary
+copies of exported bytes. Attributes constrain ABE decryption only. A signature
+is not evidence of the attributes without enrollment/certificate/application
+validation. These calls generate the signing secret in the **calling process**.
+For a secret never seen by the authority, issue the ABE key there, then create a
+`UserProfile` or `SignatureKey` on the user's device and enroll its public key.
+Existing `keygen` still returns only an ABE user key for compatibility.

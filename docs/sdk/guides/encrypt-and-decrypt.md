@@ -10,13 +10,13 @@ controls which user attribute keys can recover it. Ciphertext records its scheme
 and format; decryption detects them automatically.
 
 ```python
-from pq_cp_abe import setup, generate_secret_key, encrypt, decrypt, Scheme
+from pq_cp_abe import PqCpAbe, Scheme
 
-keys = setup(scheme=Scheme.AC17)
-user = generate_secret_key(keys.master_secret_key, "finance admin", scheme=Scheme.AC17)
-encrypted = encrypt(keys.public_key, b"Quarterly report", "finance and admin",
-                    scheme=Scheme.AC17, aes_key_bits=256)
-assert decrypt(user, encrypted) == b"Quarterly report"
+abe = PqCpAbe(scheme=Scheme.AC17)
+authority = abe.setup()
+user = abe.keygen(authority.master_secret_key, "finance admin")
+encrypted = abe.encrypt(authority.public_key, b"Quarterly report", "finance and admin", aes_key_bits=256)
+assert abe.decrypt(user, encrypted) == b"Quarterly report"
 ```
 
 ## Choose a scheme and post-quantum mode
@@ -55,7 +55,29 @@ Preserve the full ciphertext, including its authenticated header. See
 
 ## Authenticate the result
 
+The ML-DSA pair from `abe.setup_with_signing()` / `abe.setupWithSigning()` is
+the server/agency pair. Never distribute its private key to all recipients.
+For user-submitted signed data, use `abe.keygen_with_signing(...)` /
+`abe.keygenWithSigning(...)` to issue the ABE key by attributes plus a distinct
+user signer, or create a profile on the user's device. See
+[per-user signing keys](authority-and-keys.md#per-user-signing-keys) for ownership
+and provisioning rules.
+
 Successful AES-GCM decryption establishes payload integrity, not an author's
 identity. Use [sign and verify](sign-and-verify.md) for signed arbitrary bytes,
 or [PDF signing](../../post-quantum-digital-signature/README.md) when the recovered
 PDF must retain an embedded signature.
+
+
+## JavaScript / TypeScript equivalent
+
+```js
+import { PqCpAbe, Scheme } from '@wanthinnn/pq-cp-abe';
+
+const abe = await PqCpAbe.create({ scheme: Scheme.AC17 });
+const authority = abe.setup();
+const secretKey = abe.keygen({ masterSecretKey: authority.masterSecretKey, attributes: 'finance admin' });
+const plaintext = new TextEncoder().encode('Quarterly report');
+const ciphertext = abe.encrypt({ publicKey: authority.publicKey, plaintext, policy: 'finance and admin', aesKeyBits: 256 });
+console.assert(new TextDecoder().decode(abe.decrypt({ secretKey, ciphertext })) === 'Quarterly report');
+```

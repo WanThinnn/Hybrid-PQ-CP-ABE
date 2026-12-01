@@ -51,7 +51,7 @@ checkout with `VERSION_FILE=VERSION-DEV` until 6.2 is released.
 | CoverCrypt classic, post-quantum, hybridized modes and authority growth | Yes | Yes | Yes |
 | AES-GCM, ML-KEM and raw ML-DSA primitives | Dedicated headers | Functions + primitive classes | Functions + primitive classes |
 | Existing signed ABE payloads | Buffer + file APIs | `encrypt_and_sign` | `encryptAndSign` |
-| Seven signature algorithms and SDK key import/export | Opaque key handles | `SignatureKey` | `sdk.signatures` key handles |
+| Seven signature algorithms and SDK key import/export | Opaque key handles | `SignatureKey` | `SignatureKey` |
 | Embedded PDF/CMS and explicit certificate verification | Yes | Yes | Yes |
 | CSR, certificate issuance and restricted ordered-chain checks | Yes | Yes | Yes |
 | Local user profiles | Native filesystem | Native filesystem | WASM virtual filesystem |
@@ -83,3 +83,13 @@ different legacy/default choices of each interface.
 
 For scheme security assumptions see [Architecture](../architecture/README.md).
 For compilation and packaging see [Native Building](../native/build-from-source.md).
+
+## Object workflow and key ownership
+
+Main Python/JavaScript examples use `PqCpAbe` for ABE configuration and combined
+document encryption, `SignatureKey` for independent signing, and `UserProfile`
+for persisted user credentials. The authority pair from `setup_with_signing` /
+`setupWithSigning` belongs to the server; each user gets a distinct pair through
+`keygen_with_signing` / `keygenWithSigning`, or creates it locally in a profile.
+Signing keys are independent of attributes; enrollment binds identity/rights.
+Old functional APIs remain available in the API reference.

@@ -282,3 +282,32 @@ UserProfile.decrypt_pdf(ciphertext, expected_certificate, *, index=0, at=None, r
 UserProfile.decrypt_and_verify_document(ciphertext, expected_certificate, *, format=DocumentFormat.PDF, index=0, at=None, require_current_revision=True)
 UserProfile.close()
 ```
+
+## Object workflow additions
+
+Main guides use objects: `PqCpAbe` owns scheme/configuration, `SignatureKey` owns
+signing, and `UserProfile` owns persistent user credentials. Functional APIs and
+the older key-level combined methods remain compatible; new combined ABE code
+should use the scheme object rather than passing a scheme into the signer.
+
+| Python object method | Result / contract |
+| --- | --- |
+| `keygen_with_signing(master_secret_key, attributes, *, algorithm=87)` | `UserSigningKeys(secret_key, signer)`; unique user signing pair, independent of server keys |
+| `encrypt_and_sign_document(public_key, document, policy, *, signer, certificate, format=DocumentFormat.PDF, chain=(), aes_key_bits=256)` | Signed PDF inside ABE ciphertext, using the object's scheme |
+| `decrypt_and_verify_document(secret_key, ciphertext, *, expected_certificate, format=DocumentFormat.PDF, index=0, at=None, require_current_revision=True)` | Verified signed document bytes |
+| `countersign_document(public_key, secret_key, ciphertext, policy, *, signer, user_certificate, server_certificate, format=DocumentFormat.PDF, chain=(), aes_key_bits=256, at=None)` | Trusted agency signature appended, then re-encrypted |
+| `update_legacy_ciphertext(ciphertext, secret_key, old_verification_key, *, signer, certificate, format=DocumentFormat.PDF)` | Old payload verified and newly signed document returned |
+| `encrypt_and_sign_document_file(public_key_file, document_file, policy, output_file, *, signer, certificate_file, format=DocumentFormat.PDF, aes_key_bits=256)` | Native file contract; refuses overwrite |
+| `decrypt_and_verify_document_file(private_key_file, ciphertext_file, output_file, *, certificate_file, format=DocumentFormat.PDF, index=0, at=None, require_current_revision=True)` | Verified file output; refuses overwrite |
+
+These methods are inherited by the concrete scheme classes too. They borrow
+the caller's signer and never close it. Use `with abe.keygen_with_signing(...)`
+or close the returned `UserSigningKeys` explicitly. `signer.export()` persists
+the SDK signing secret when needed. `SignatureKey.verify`, `verify_document`,
+`verify_pdf`, `document_certificate`, `pdf_certificate`, `verify_csr`,
+`verify_certificate_chain` and `verify_ciphertext` are static public-key-only
+operations; no private key needs to be generated to verify.
+
+Implementation modules are grouped under `signatures/`, `user_profile/`,
+`_native/`, `cli/` and `selftest/`; root imports remain unchanged. Source-tree
+development imports honor `VERSION_FILE`; installed wheels use package metadata.

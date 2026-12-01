@@ -35,10 +35,12 @@ Python input validation may raise `ValueError`/`TypeError`; JavaScript may raise
 false for an invalid signature; malformed arguments can still raise.
 
 ```python
-from pq_cp_abe import decrypt, AbeError
+from pq_cp_abe import PqCpAbe, Scheme, AbeError
+
+abe = PqCpAbe(scheme=Scheme.AC17)
 
 try:
-    plaintext = decrypt(user_key, ciphertext)  # application-provided buffers
+    plaintext = abe.decrypt(user_key, ciphertext)  # application-provided buffers
 except AbeError as error:
     print(error.code, error.operation)
     raise

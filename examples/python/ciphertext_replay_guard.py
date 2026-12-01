@@ -10,7 +10,7 @@ import sqlite3
 import time
 from contextlib import closing
 
-from pq_cp_abe.signatures import verify_ciphertext
+from pq_cp_abe import SignatureKey
 
 
 def request_metadata(*, tenant, audience, request_id, issued_at, expires_at):
@@ -63,7 +63,7 @@ class ReplayGuard:
             raise ValueError("request outside permitted time window")
         # Invalid signatures/metadata never reserve an ID. Only this verified
         # ciphertext can be returned after the durable uniqueness claim commits.
-        ciphertext = verify_ciphertext(envelope, public_key, algorithm, expected_metadata=metadata)
+        ciphertext = SignatureKey.verify_ciphertext(envelope, public_key, algorithm, expected_metadata=metadata)
         with closing(self._connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
             db.execute("DELETE FROM admitted WHERE retain_until < ?", (now,))

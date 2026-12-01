@@ -16,13 +16,13 @@ existing signed-payload APIs, which return the original unsigned file bytes.
 | Operation | Python | JavaScript (`sdk.signatures`) |
 | --- | --- | --- |
 | Sign a PDF | `key.sign_document(pdf, cert)` | `key.signDocument(pdf, cert)` |
-| Verify a PDF | `verify_document(pdf, cert)` | `verifyDocument({document, expectedCertificate})` |
-| Sign, embed and ABE-encrypt | `key.encrypt_and_sign_document(...)` | `key.encryptAndSignDocument({...})` |
-| Decrypt and verify embedded signature | `decrypt_and_verify_document(...)` | `decryptAndVerifyDocument({...})` |
-| Append agency signature on a trusted server | `key.countersign_document(...)` | `key.countersignDocument({...})` |
+| Verify a PDF | `SignatureKey.verify_document(pdf, cert)` | `signer.verifyDocument({document, expectedCertificate})` |
+| Sign, embed and ABE-encrypt | `abe.encrypt_and_sign_document(..., signer=key)` | `abe.encryptAndSignDocument({..., signer: key})` |
+| Decrypt and verify embedded signature | `abe.decrypt_and_verify_document(...)` | `abe.decryptAndVerifyDocument({...})` |
+| Append agency signature on a trusted server | `abe.countersign_document(..., signer=key)` | `abe.countersignDocument({..., signer: key})` |
 | Sign opaque ciphertext on an untrusted server | `key.sign_ciphertext(...)` | `key.signCiphertext(...)` |
 | Upgrade detached signatures | `key.update_detached(...)` | `key.updateDetached({...})` |
-| Upgrade signed ABE ciphertext | `key.update_legacy_ciphertext(...)` | `key.updateLegacyCiphertext({...})` |
+| Upgrade signed ABE ciphertext | `abe.update_legacy_ciphertext(..., signer=key)` | `abe.updateLegacyCiphertext({..., signer: key})` |
 
 `sign_pdf` / `verify_pdf` and JS `signPdf` / `verifyPdf` are PDF conveniences.
 The document APIs use `DocumentFormat.PDF` explicitly or by default. Future
@@ -101,3 +101,13 @@ revocation, timestamping services and DOCX signing are not provided by these API
 - [Algorithms and key formats](composite-signatures.md)
 - [OpenSSL PKI integration](openssl-pki-integration.md)
 - [Python reference](../bindings/python/api.md), [JavaScript reference](../bindings/wasm/api.md), [C/C++ reference](../native/api.md)
+
+## Object workflow and key ownership
+
+Main Python/JavaScript examples use `PqCpAbe` for ABE configuration and combined
+document encryption, `SignatureKey` for independent signing, and `UserProfile`
+for persisted user credentials. The authority pair from `setup_with_signing` /
+`setupWithSigning` belongs to the server; each user gets a distinct pair through
+`keygen_with_signing` / `keygenWithSigning`, or creates it locally in a profile.
+Signing keys are independent of attributes; enrollment binds identity/rights.
+Old functional APIs remain available in the API reference.

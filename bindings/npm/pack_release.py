@@ -21,7 +21,7 @@ RUNTIME = {
     "lib/wasm/hybrid-pq-cp-abe.wasm", "lib/wasm/circl_ffi.wasm", "lib/wasm/tkn20.wasm",
     "lib/wasm/wasm_exec.js",
     "lib/wasm/api/legacy.mjs", "lib/wasm/api/functional.mjs",
-    "lib/wasm/api/signatures.mjs",
+    "lib/wasm/signatures/index.mjs", "lib/wasm/user_profile/index.mjs", "lib/wasm/user_profile/native-profile.mjs",
     "lib/wasm/runtime/native.mjs", "lib/wasm/runtime/buffers.mjs",
     "lib/wasm/models/enums.mjs", "lib/wasm/utils/errors.mjs", "lib/wasm/utils/validation.mjs",
     "lib/wasm/utils/encoding.mjs", "lib/wasm/pq_cp_abe.mjs", "lib/wasm/abe/index.mjs", "lib/wasm/abe/base.mjs",
@@ -143,6 +143,8 @@ def main():
         )
         subprocess.run(["node", str(entry), version], cwd=consumer, check=True)
         subprocess.run(["node", str(ROOT / "tests/wasm/signatures.mjs"),
+                        str(consumer / "node_modules" / name / "lib/wasm/loader.mjs")], cwd=consumer, check=True)
+        subprocess.run(["node", str(ROOT / "tests/wasm/document-facade.mjs"),
                         str(consumer / "node_modules" / name / "lib/wasm/loader.mjs")], cwd=consumer, check=True)
         command = "pq-cp-abe.cmd" if os.name == "nt" else "pq-cp-abe"
         executable = consumer / "node_modules" / ".bin" / command

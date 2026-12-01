@@ -6,10 +6,10 @@ from os import fspath
 from threading import RLock
 import weakref
 
-from ._native import get_function
-from .api.functional import _buffer, _outputs
-from .utils.errors import check_status
-from .utils.validation import text
+from .._native import get_function
+from ..api.functional import _buffer, _outputs
+from ..utils.errors import check_status
+from ..utils.validation import text
 
 
 class SignatureAlgorithm(IntEnum):
@@ -95,7 +95,7 @@ class UserProfile:
                             *_buffer(ciphertext))
 
     def certificate(self, subject, *, not_before, not_after, is_ca=False):
-        from .signatures import verification_time
+        from ..signatures import verification_time
         with self._lock:
             self._require_open()
             return _outputs("user_profile_certificate", self._handle, text(subject), verification_time(not_before),
@@ -110,15 +110,15 @@ class UserProfile:
         return self.sign_document(pdf, certificate, format=DocumentFormat.PDF, chain=chain)
 
     def sign_document(self, document, certificate, *, format=DocumentFormat.PDF, chain=()):
-        from .signatures import certificate_chain
+        from ..signatures import certificate_chain
         with self._lock, certificate_chain(chain) as certs:
             self._require_open()
             return _outputs("user_profile_sign_document", int(DocumentFormat(format)), self._handle,
                             *_buffer(certificate), *certs, *_buffer(document))
 
     def encrypt_and_sign_document(self, document, certificate, abe_public_key, policy, *, format=DocumentFormat.PDF, chain=(), scheme=0, aes_key_bits=256):
-        from .signatures import certificate_chain
-        from .models import Scheme
+        from ..signatures import certificate_chain
+        from ..models import Scheme
         with self._lock, certificate_chain(chain) as certs:
             self._require_open()
             return _outputs("user_profile_encryptBuffer_and_sign_document_with_params", int(DocumentFormat(format)), self._handle, *_buffer(certificate), *certs,
@@ -129,7 +129,7 @@ class UserProfile:
                                      require_current_revision=require_current_revision)
 
     def decrypt_and_verify_document(self, ciphertext, expected_certificate, *, format=DocumentFormat.PDF,index=0,at=None,require_current_revision=True):
-        from .signatures import verification_time
+        from ..signatures import verification_time
         if not isinstance(index, int) or index < 0:
             raise ValueError("signature index must be nonnegative")
         with self._lock:

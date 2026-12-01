@@ -1,6 +1,59 @@
 // SPDX-License-Identifier: Apache-2.0
 import { AbeError } from '../utils/errors.mjs';
 import { SignatureAlgorithm, DocumentFormat } from '../models/enums.mjs';
+import createNative from '../runtime/native.mjs';
+import { createNativeUserProfile } from '../user_profile/native-profile.mjs';
+const signatureKeys = new WeakSet();
+export const isSignatureKey = value => signatureKeys.has(value);
+
+/** Public class facade. The wrapped native handle stays with its own runtime. */
+export class SignatureKey {
+  #key; #api; #native; #closed = false;
+  constructor(native, { algorithm = 87, encoded, publicKey, secretKey, parameterSet = 87,
+                         verificationOnly = false } = {}) {
+    signatureKeys.add(this);
+    this.#native = native;
+    this.#api = createSignatureApi(native);
+    if (verificationOnly) this.#key = null;
+    else if (encoded !== undefined) this.#key = this.#api.importKey(encoded);
+    else if (publicKey !== undefined || secretKey !== undefined)
+      this.#key = this.#api.importMlDsa({ publicKey, secretKey, parameterSet });
+    else this.#key = this.#api.generateKey({ algorithm });
+  }
+  static async create({ native, moduleOptions = {}, ...options } = {}) {
+    return new this(native ?? await createNative(moduleOptions), options);
+  }
+  static async fromEncoded(encoded, options = {}) { return this.create({ ...options, encoded }); }
+  static async fromMlDsa(keys, options = {}) { return this.create({ ...options, ...keys }); }
+  #open() { if (this.#closed) throw new Error('SignatureKey is closed'); return this.#api; }
+  #signer() { this.#open(); if (!this.#key) throw new Error('Verification-only SignatureKey'); return this.#key; }
+  get publicKey() { return this.#signer().publicKey; }
+  get native() { return this.#native; }
+  get algorithm() { return this.#signer().algorithm; }
+  close() { if (!this.#closed) { this.#key?.close(); this.#closed = true; } }
+  exportKey() { return this.#signer().exportKey(); }
+  sign(message, options) { return this.#signer().sign(message, options); }
+  csr(subject) { return this.#signer().csr(subject); }
+  issueCertificate(options) { return this.#signer().issueCertificate(options); }
+  signDocument(document, certificate, options) { return this.#signer().signDocument(document, certificate, options); }
+  signPdf(pdf, certificate, options) { return this.#signer().signPdf(pdf, certificate, options); }
+  encryptAndSignDocument(options) { return this.#signer().encryptAndSignDocument(options); }
+  encryptAndSignFile(options) { return this.#signer().encryptAndSignFile(options); }
+  signCiphertext(ciphertext, options) { return this.#signer().signCiphertext(ciphertext, options); }
+  countersignDocument(options) { return this.#signer().countersignDocument(options); }
+  updateDetached(options) { return this.#signer().updateDetached(options); }
+  updateLegacyCiphertext(options) { return this.#signer().updateLegacyCiphertext(options); }
+  updateLegacyFile(options) { return this.#signer().updateLegacyFile(options); }
+  verify(options) { return this.#open().verify(options); }
+  verifyDocument(options) { return this.#open().verifyDocument(options); }
+  verifyPdf(options) { return this.#open().verifyPdf(options); }
+  documentCertificate(document, options) { return this.#open().documentCertificate(document, options); }
+  pdfCertificate(pdf, options) { return this.#open().pdfCertificate(pdf, options); }
+  verifyCsr(options) { return this.#open().verifyCsr(options); }
+  verifyCertificateChain(options) { return this.#open().verifyCertificateChain(options); }
+  verifyCiphertext(options) { return this.#open().verifyCiphertext(options); }
+}
+
 
 const output = type => ({ output: type });
 const chain = values => ({ chain: values });
@@ -78,14 +131,23 @@ export function createSignatureApi(native) {
   function free(name, handle) { native.ccall(name, null, ['number'], [handle]); }
   class SignatureKey {
     #handle; #public; #algorithm;
-    constructor(handle, pk, id) { this.#handle = handle; this.#public = pk; this.#algorithm = id; }
+    constructor(handle, pk, id) { this.#handle = handle; this.#public = pk; this.#algorithm = id; signatureKeys.add(this); }
     get publicKey() { this.#open(); return this.#public.slice(); }
+    get native() { return native; }
     get algorithm() { this.#open(); return this.#algorithm; }
     #open() { if (!this.#handle) throw new Error('SignatureKey is closed'); return this.#handle; }
     close() { if (this.#handle) { free('digital_signature_key_free', this.#handle); this.#handle = 0; } }
     exportKey() { return call('digital_signature_export_key', [this.#open(), outBytes()]); }
     sign(message, { context = empty() } = {}) { return call('digital_signature_sign', [this.#open(), bytes(message), bytes(context), outBytes()]); }
     csr(subject) { return call('signature_csr_create', [this.#open(), subject, outBytes()]); }
+    verify(options) { this.#open(); return api.verify(options); }
+    verifyDocument(options) { this.#open(); return api.verifyDocument(options); }
+    verifyPdf(options) { this.#open(); return api.verifyPdf(options); }
+    documentCertificate(document, options) { this.#open(); return api.documentCertificate(document, options); }
+    pdfCertificate(pdf, options) { this.#open(); return api.pdfCertificate(pdf, options); }
+    verifyCsr(options) { this.#open(); return api.verifyCsr(options); }
+    verifyCertificateChain(options) { this.#open(); return api.verifyCertificateChain(options); }
+    verifyCiphertext(options) { this.#open(); return api.verifyCiphertext(options); }
     issueCertificate({ subject, notBefore, notAfter, isCa = false, subjectPublicKey = this.publicKey,
       subjectAlgorithm = this.algorithm, issuerCertificate = empty() }) {
       return call('signature_certificate_issue', [this.#open(), algorithm(subjectAlgorithm), bytes(subjectPublicKey), subject,
@@ -124,47 +186,15 @@ export function createSignatureApi(native) {
       call('hybrid_cpabe_update_signature_document_from_ciphertext',[this.#open(),certificateFile,abePrivateKeyFile,oldVerifyKeyFile,ciphertextFile,outputFile,formatId(format)]);
     }
   }
-  class UserProfile {
-    #handle;
-    constructor(handle) { this.#handle = handle; }
-    #open() { if (!this.#handle) throw new Error('UserProfile is closed'); return this.#handle; }
-    close() { if (this.#handle) { free('user_profile_free', this.#handle); this.#handle = 0; } }
-    get publicKey() { return call('user_profile_public_key', [this.#open(), output('int'), outBytes()])[1]; }
-    get algorithm() { return call('user_profile_public_key', [this.#open(), output('int'), outBytes()])[0]; }
-    sign(message, { context = empty() } = {}) { return call('user_profile_sign', [this.#open(), bytes(message), bytes(context), outBytes()]); }
-    decrypt(ciphertext) { return call('user_profile_decrypt', [this.#open(), bytes(ciphertext), outBytes()]); }
-    decryptAndVerify(ciphertext, serverPublicKey) {
-      return call('user_profile_decrypt_and_verify', [this.#open(), bytes(serverPublicKey), bytes(ciphertext), outBytes()]);
-    }
-    certificate({ subject, notBefore, notAfter, isCa = false }) {
-      return call('user_profile_certificate', [this.#open(), subject, seconds(notBefore), seconds(notAfter), Number(isCa), outBytes()]);
-    }
-    csr(subject) { return call('user_profile_csr', [this.#open(), subject, outBytes()]); }
-    signPdf(pdf, certificate, { certificates = [] } = {}) {
-      return this.signDocument(pdf,certificate,{certificates,format:DocumentFormat.PDF});
-    }
-    signDocument(document,certificate,{format=DocumentFormat.PDF,certificates=[]}={}) {
-      return call('user_profile_sign_document',[formatId(format),this.#open(),bytes(certificate),chain(certificates),bytes(document),outBytes()]);
-    }
-    encryptAndSignDocument({ document,pdf,format=DocumentFormat.PDF,certificate, abePublicKey, policy, scheme = 0, aesKeyBits = 256, certificates = [] }) {
-      return call('user_profile_encryptBuffer_and_sign_document_with_params', [formatId(format),this.#open(), bytes(certificate), chain(certificates), bytes(abePublicKey), scheme,
-        aesKeyBits, bytes(document??pdf), policy, outBytes()]);
-    }
-    decryptPdf(ciphertext, expectedCertificate, { index = 0, at, requireCurrentRevision = true } = {}) {
-      return this.decryptAndVerifyDocument(ciphertext,expectedCertificate,{index,at,requireCurrentRevision,format:DocumentFormat.PDF});
-    }
-    decryptAndVerifyDocument(ciphertext,expectedCertificate,{format=DocumentFormat.PDF,index=0,at,requireCurrentRevision=true}={}) {
-      return call('user_profile_decryptBuffer_and_verify_document', [formatId(format),this.#open(), bytes(ciphertext), bytes(expectedCertificate), indexValue(index), seconds(at),
-        Number(requireCurrentRevision), outBytes()]);
-    }
-  }
+  const UserProfile = createNativeUserProfile({ call, free, output, outBytes, bytes,
+    chain, seconds, indexValue, formatId });
   function verifyDocument({document,pdf,format=DocumentFormat.PDF,expectedCertificate,index=0,at,requireCurrentRevision=true}) {
     return call('document_signature_verify',[formatId(format),bytes(document??pdf),indexValue(index),bytes(expectedCertificate),seconds(at),Number(requireCurrentRevision),output('int')]);
   }
   function decryptAndVerifyDocument({abeUserKey,ciphertext,expectedCertificate,format=DocumentFormat.PDF,index=0,at,requireCurrentRevision=true}) {
     return call('hybrid_cpabe_decryptBuffer_and_verify_document',[formatId(format),bytes(abeUserKey),bytes(ciphertext),bytes(expectedCertificate),indexValue(index),seconds(at),Number(requireCurrentRevision),outBytes()]);
   }
-  return Object.freeze({
+  const api = Object.freeze({
     generateKey({ algorithm: id = 87 } = {}) {
       const [pk, handle] = call('digital_signature_generate_keypair', [algorithm(id), outBytes(), output('handle')]);
       return new SignatureKey(handle, pk, id);
@@ -208,4 +238,5 @@ export function createSignatureApi(native) {
       call('hybrid_cpabe_decrypt_and_verify_document',[privateKeyFile,certificateFile,ciphertextFile,outputFile,formatId(format),indexValue(index),seconds(at),Number(requireCurrentRevision)]);
     },
   });
+  return api;
 }

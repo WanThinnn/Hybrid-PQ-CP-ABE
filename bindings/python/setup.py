@@ -29,6 +29,17 @@ class PlatformDistribution(Distribution):
 
 class CleanBuildPy(build_py):
     def run(self):
+        # Module-to-package moves must not leave obsolete modules in an
+        # incremental wheel build (e.g. signatures.py beside signatures/).
+        source_package = Path(__file__).resolve().parent / "pq_cp_abe"
+        built_package = Path(self.build_lib) / "pq_cp_abe"
+        if built_package.is_dir():
+            build_root = built_package.resolve()
+            for module in built_package.rglob("*.py"):
+                if not module.resolve().is_relative_to(build_root):
+                    raise SetupError(f"Build module escapes package directory: {module}")
+                if not (source_package / module.relative_to(built_package)).is_file():
+                    module.unlink()
         super().run()
         # Do not ship source-tree bytecode from local compileall/test runs.
         for cache in Path(self.build_lib).rglob("__pycache__"):
@@ -94,7 +105,7 @@ class PlatformWheel(bdist_wheel):
         return "py3", "none", platform_tag
 
 
-ROOT_VERSION = Path(__file__).resolve().parents[2] / "VERSION"
+ROOT_VERSION = Path(__file__).resolve().parents[2] / os.environ.get("VERSION_FILE", "VERSION")
 if not ROOT_VERSION.is_file():
     raise SetupError(f"Missing repository VERSION file: {ROOT_VERSION}")
 VERSION = ROOT_VERSION.read_text(encoding="utf-8").strip()

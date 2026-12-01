@@ -5,7 +5,7 @@ import { open, readFile, realpath, rename, stat, unlink } from 'node:fs/promises
 import { join } from 'node:path';
 import { Buffer } from 'node:buffer';
 import { runSelfTest } from './selftest.mjs';
-import { createSignatureApi } from '../../lib/wasm/api/signatures.mjs';
+import { createSignatureApi } from '../../lib/wasm/signatures/index.mjs';
 
 const schemes = new Map([['ac17', 0], ['tkn20', 1], ['covercrypt', 2]]);
 const modes = ['hybridized', 'post_quantum', 'classic'];

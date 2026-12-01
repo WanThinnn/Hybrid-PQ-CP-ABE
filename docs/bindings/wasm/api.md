@@ -183,21 +183,24 @@ This section reproduces the signature interfaces from `loader.d.mts`; the
 existing sections above cover ABE, primitive, file and compatibility interfaces.
 
 ```typescript
-export type SignatureAlgorithmValue = 0 | 1 | 2 | 3 | 44 | 65 | 87;
-export const DocumentFormat: Readonly<{ PDF: 1 }>;
-export type DocumentFormatValue = typeof DocumentFormat[keyof typeof DocumentFormat];
-export type UnixSeconds = number | bigint;
-export interface CertificateOptions {
-  subject: string; notBefore: UnixSeconds; notAfter: UnixSeconds; isCa?: boolean;
+export interface SignatureKeyOptions extends ModuleCreationOptions {
+  native?: NativeModule; algorithm?: SignatureAlgorithmValue; verificationOnly?: boolean;
 }
-export interface PdfEncryptionOptions {
-  pdf: Uint8Array; certificate: Uint8Array; abePublicKey: Uint8Array; policy: string;
-  scheme?: SchemeValue; aesKeyBits?: 128 | 192 | 256; certificates?: Uint8Array[];
-}
-export type DocumentEncryptionOptions = Omit<PdfEncryptionOptions,'pdf'> & { format?: DocumentFormatValue } &
-  ({ document: Uint8Array; pdf?: never } | { pdf: Uint8Array; document?: never });
-export interface RevisionOptions { index?: number; at?: UnixSeconds; requireCurrentRevision?: boolean; format?: DocumentFormatValue }
-export interface SignatureKey {
+export class SignatureKey {
+  readonly native: NativeModule;
+  constructor(native: NativeModule, options?: { algorithm?: SignatureAlgorithmValue; encoded?: Uint8Array;
+    publicKey?: Uint8Array; secretKey?: Uint8Array; parameterSet?: MlDsaParameterValue; verificationOnly?: boolean });
+  static create(options?: SignatureKeyOptions): Promise<SignatureKey>;
+  static fromEncoded(encoded: Uint8Array, options?: ModuleCreationOptions & { native?: NativeModule }): Promise<SignatureKey>;
+  static fromMlDsa(keys: KeyPair & { parameterSet?: MlDsaParameterValue }, options?: ModuleCreationOptions & { native?: NativeModule }): Promise<SignatureKey>;
+  verify(options: Parameters<SignatureApi['verify']>[0]): boolean;
+  verifyDocument(options: Parameters<SignatureApi['verifyDocument']>[0]): SignatureAlgorithmValue;
+  verifyPdf(options: Parameters<SignatureApi['verifyPdf']>[0]): SignatureAlgorithmValue;
+  documentCertificate(document: Uint8Array, options?: { format?: DocumentFormatValue; index?: number }): Uint8Array;
+  pdfCertificate(pdf: Uint8Array, options?: { index?: number }): Uint8Array;
+  verifyCsr(options: Parameters<SignatureApi['verifyCsr']>[0]): void;
+  verifyCertificateChain(options: Parameters<SignatureApi['verifyCertificateChain']>[0]): void;
+  verifyCiphertext(options: Parameters<SignatureApi['verifyCiphertext']>[0]): Uint8Array;
   readonly publicKey: Uint8Array; readonly algorithm: SignatureAlgorithmValue;
   close(): void;
   exportKey(): Uint8Array;
@@ -225,7 +228,11 @@ export interface SignatureKey {
     outputFile:string;format?:DocumentFormatValue}):void;
 }
 /** Paths are in Emscripten's virtual filesystem. Explicitly close native handles. */
-export interface UserProfile {
+export class UserProfile {
+  constructor(native: NativeModule, directory: string);
+  static create(options: ModuleCreationOptions & { native?: NativeModule; directory: string;
+    abeUserKey: Uint8Array; algorithm?: SignatureAlgorithmValue }): Promise<UserProfile>;
+  static load(directory: string, options?: ModuleCreationOptions & { native?: NativeModule }): Promise<UserProfile>;
   readonly publicKey: Uint8Array; readonly algorithm: SignatureAlgorithmValue;
   close(): void;
   sign(message: Uint8Array, options?: { context?: Uint8Array }): Uint8Array;
@@ -262,3 +269,38 @@ export interface SignatureApi {
     format?:DocumentFormatValue;index?:number;at?:UnixSeconds;requireCurrentRevision?:boolean}):void;
 }
 ```
+
+## Preferred object workflows
+
+Import `PqCpAbe`, `SignatureKey` and `UserProfile` from the package root.
+`await PqCpAbe.create(...)` initializes the ABE runtime. Reuse it with
+`new SignatureKey(abe.native, {algorithm})`, or use `SignatureKey.create(...)`
+for independent signing. `fromEncoded` and `fromMlDsa` are asynchronous factories
+with optional `{native}` for sharing. Operations are synchronous after creation.
+
+`abe.keygenWithSigning({masterSecretKey, attributes, algorithm?})` returns owned
+`UserSigningKeys` with `secretKey`, `signer`, `publicKey` and `close()`. These are
+unique per-user signing keys, not the server pair from `setupWithSigning`.
+`SignatureKey.create({verificationOnly:true})` initializes only a verifier,
+without generating signing keys. Explicit expected public keys/certificates
+remain mandatory; an instance does not silently establish trust in itself.
+
+| Facade method | Important option fields |
+| --- | --- |
+| `encryptAndSignDocument` | `publicKey`, `document`, `policy`, `signer`, `certificate`, `format?`, `certificates?`, `aesKeyBits?` |
+| `decryptAndVerifyDocument` | `secretKey`, `ciphertext`, `expectedCertificate`, `index?`, `at?`, `requireCurrentRevision?`, `format?` |
+| `countersignDocument` | `publicKey`, `secretKey`, `ciphertext`, `policy`, `signer`, `userCertificate`, `serverCertificate`, optional document/encryption options |
+| `updateLegacyCiphertext` | `secretKey`, `ciphertext`, `oldVerificationKey`, `signer`, `certificate`, `format?` |
+| `encryptAndSignDocumentFile` | `signer`, `publicKeyFile`, `certificateFile`, `documentFile`, `policy`, `outputFile`, optional format/AES size |
+| `decryptAndVerifyDocumentFile` | `privateKeyFile`, `certificateFile`, `ciphertextFile`, `outputFile`, optional revision/format options |
+
+The facade fixes `scheme` to its own configuration. Buffer operations can use
+a signer in another runtime because native handles never cross that boundary.
+File operations require `signer.native === abe.native`, since paths are in the
+runtime's virtual filesystem. `UserProfile.create({native, directory, abeUserKey,
+algorithm?})` and `UserProfile.load(directory,{native})` preserve existing profile
+semantics. Key/profile objects must be closed explicitly in `finally`.
+
+Functional `createPqCpAbe` and `sdk.signatures` entry points remain supported
+for compatibility and functional equivalents. Source modules are organized in
+`signatures/` and `user_profile/`, and both directories ship in npm/WASM packages.

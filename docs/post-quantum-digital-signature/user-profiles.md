@@ -103,8 +103,8 @@ length is required. There is no native struct/pointer serialization.
 match `signing.key`; `signing-public.key` must match the stored public key. The
 format provides no independent identity binding or authenticated association
 between the ABE key and signing key. Filesystem access controls protect that
-association. Public direct import/export of standalone signature handles and
-standard seed/PKCS#8 interchange remain separate future work.
+association. Standalone signing handles support SDK-format import/export. Standard
+seed/PKCS#8 interchange remains outside the implemented scope.
 
 ## Server trust modes and recipient workflow
 

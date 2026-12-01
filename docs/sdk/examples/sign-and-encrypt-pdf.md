@@ -12,29 +12,27 @@ replace it with a CA-issued DER leaf certificate for the same signing key.
 ```python
 from pathlib import Path
 import time
-from pq_cp_abe import (Scheme, SignatureKey, SignatureAlgorithm, DocumentFormat,
-                      setup, generate_secret_key, decrypt_and_verify_document,
-                      verify_document)
+from pq_cp_abe import PqCpAbe, Scheme, SignatureKey, SignatureAlgorithm, DocumentFormat
 
-authority = setup(scheme=Scheme.AC17)
-user_key = generate_secret_key(authority.master_secret_key, "finance admin", scheme=Scheme.AC17)
+abe = PqCpAbe(scheme=Scheme.AC17)
+authority = abe.setup()
 now = int(time.time())
-
-with SignatureKey.generate(SignatureAlgorithm.ML_DSA_87) as signer:
-    certificate = signer.issue_certificate("CN=Finance approver",
-                                           not_before=now-60, not_after=now+3600)
-    encrypted = signer.encrypt_and_sign_document(
-        Path("input.pdf").read_bytes(), certificate, authority.public_key,
-        "finance and admin", format=DocumentFormat.PDF, scheme=Scheme.AC17)
+with abe.keygen_with_signing(authority.master_secret_key, "finance admin",
+                             algorithm=SignatureAlgorithm.ML_DSA_87) as user:
+    certificate = user.signer.issue_certificate("CN=Finance approver",
+                                               not_before=now-60, not_after=now+3600)
+    encrypted = abe.encrypt_and_sign_document(authority.public_key,
+        Path("input.pdf").read_bytes(), "finance and admin", signer=user.signer,
+        certificate=certificate, format=DocumentFormat.PDF)
     Path("report.ct").write_bytes(encrypted)
-    signed_pdf = decrypt_and_verify_document(user_key, encrypted, certificate,
-                                             format=DocumentFormat.PDF)
-    assert verify_document(signed_pdf, certificate) == SignatureAlgorithm.ML_DSA_87
+    signed_pdf = abe.decrypt_and_verify_document(user.secret_key, encrypted,
+                                                 expected_certificate=certificate)
+    assert SignatureKey.verify_document(signed_pdf, certificate) == SignatureAlgorithm.ML_DSA_87
     Path("signed-report.pdf").write_bytes(signed_pdf)
 ```
 
 `signed-report.pdf` includes the CMS signature. To keep the same signing identity
-across restarts, store `signer.export()` securely and load it with
+across restarts, store `user.signer.export()` securely and load it with
 `SignatureKey.from_encoded(...)`, or use a
 [user profile](user-profiles.md). Exported keys are unencrypted SDK secret data.
 
@@ -51,3 +49,25 @@ pq-cp-abe document_verify signer.der signed-report.pdf
 The CLI example assumes the ABE files from [Encrypt files](encrypt-files.md).
 Use a fresh destination: document file helpers refuse overwrite. See the
 [PDF guide](../../post-quantum-digital-signature/README.md) for revision and trust rules.
+
+
+## JavaScript / TypeScript equivalent
+
+```js
+import { PqCpAbe, Scheme, SignatureAlgorithm } from '@wanthinnn/pq-cp-abe';
+import { readFile, writeFile } from 'node:fs/promises';
+const abe = await PqCpAbe.create({ scheme: Scheme.AC17 });
+const authority = abe.setup();
+const user = abe.keygenWithSigning({ masterSecretKey: authority.masterSecretKey,
+  attributes: 'finance admin', algorithm: SignatureAlgorithm.ML_DSA_87 });
+try {
+  const now = Math.floor(Date.now()/1000);
+  const certificate = user.signer.issueCertificate({ subject: 'CN=Finance approver', notBefore: now-60, notAfter: now+3600 });
+  const ciphertext = abe.encryptAndSignDocument({ publicKey: authority.publicKey,
+    document: new Uint8Array(await readFile('input.pdf')), policy: 'finance and admin', signer: user.signer, certificate });
+  await writeFile('report.ct', ciphertext);
+  const document = abe.decryptAndVerifyDocument({ secretKey: user.secretKey, ciphertext, expectedCertificate: certificate });
+  user.signer.verifyDocument({ document, expectedCertificate: certificate });
+  await writeFile('signed-report.pdf', document);
+} finally { user.close(); }
+```

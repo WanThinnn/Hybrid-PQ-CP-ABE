@@ -5,3 +5,6 @@ from .enums import MlDsaParameterSet as MlDsaParameterSet, MlKemParameterSet as 
 from .keys import AuthorityKeys as AuthorityKeys, AuthoritySigningKeys as AuthoritySigningKeys
 from .keys import KeyPair as KeyPair, KemEncapsulation as KemEncapsulation
 __all__ = ["Scheme", "KemMode", "MlDsaParameterSet", "MlKemParameterSet", "AuthorityKeys", "AuthoritySigningKeys", "KeyPair", "KemEncapsulation"]
+
+from .user_keys import UserSigningKeys as UserSigningKeys
+__all__ += ["UserSigningKeys"]

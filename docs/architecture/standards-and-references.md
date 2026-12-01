@@ -38,9 +38,9 @@ has not completed a clause-by-clause conformance or interoperability assessment.
 
 ## Mapping the SDK backends
 
-**AC17.** TS 103 532 §4.2.3 specifies CP-FAME-KEM and KP-FAME-KEM;
+**AC17 (FAME).** TS 103 532 §4.2.3 specifies CP-FAME-KEM and KP-FAME-KEM;
 Annex E cites Agrawal–Chase's 2017 FAME paper. The vendored
-[AC17 implementation](../../vendor/rabe/src/schemes/ac17/mod.rs) identifies the
+[AC17 (FAME) implementation](../../vendor/rabe/src/schemes/ac17/mod.rs) identifies the
 same paper. The SDK exposes the CP-ABE branch. This supports a shared algorithm
 family, not a claim that its group/hash choices, key encoding, ciphertext format
 or protocols implement the ETSI profile.

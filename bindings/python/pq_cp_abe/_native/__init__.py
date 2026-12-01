@@ -6,7 +6,7 @@ import os
 import platform
 from pathlib import Path
 
-_PACKAGE_DIR = Path(__file__).resolve().parent
+_PACKAGE_DIR = Path(__file__).resolve().parents[1]
 _SYSTEM = platform.system()
 _LIBRARY_NAMES = {
     "Windows": "libhybrid-pq-cp-abe.dll",

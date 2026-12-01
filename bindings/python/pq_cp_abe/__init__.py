@@ -2,12 +2,16 @@
 """Hybrid-PQ-CP-ABE Python bindings."""
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
+import os
 
 _project_dir = Path(__file__).resolve().parent.parent
 _root_version = _project_dir.parents[1] / "VERSION"
 if (_project_dir / "pyproject.toml").is_file() and _root_version.is_file():
     # Ignore stale egg-info or another installed copy when importing from source.
-    __version__ = _root_version.read_text(encoding="utf-8").strip()
+    _version_source = Path(os.environ.get("VERSION_FILE", "VERSION"))
+    if not _version_source.is_absolute():
+        _version_source = _project_dir.parents[1] / _version_source
+    __version__ = _version_source.read_text(encoding="utf-8").strip()
 else:
     try:
         __version__ = version("pq-cp-abe")
@@ -129,7 +133,8 @@ from .primitives import AesGcm, MlDsa, MlKem
 __all__ += ["BaseCPABE", "AC17CPABE", "TKN20CPABE", "CoverCryptABE", "PqCpAbe", "AesGcm", "MlDsa", "MlKem"]
 
 from .user_profile import UserProfile, SignatureAlgorithm, DocumentFormat
-__all__ += ["UserProfile", "SignatureAlgorithm", "DocumentFormat"]
+from .models.user_keys import UserSigningKeys
+__all__ += ["UserProfile", "SignatureAlgorithm", "DocumentFormat", "UserSigningKeys"]
 from .signatures import SignatureKey, verify_signature, verify_pdf, pdf_certificate, verify_certificate_chain, verify_ciphertext, decrypt_pdf, verify_csr
 __all__ += ["SignatureKey", "verify_signature", "verify_pdf", "pdf_certificate", "verify_certificate_chain", "verify_ciphertext", "decrypt_pdf", "verify_csr"]
 from .signatures import verify_document, document_certificate, decrypt_and_verify_document, decrypt_and_verify_document_file

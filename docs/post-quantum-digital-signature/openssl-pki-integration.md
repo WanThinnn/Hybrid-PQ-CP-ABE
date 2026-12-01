@@ -38,10 +38,10 @@ certificate helper.
 
 ## Prerequisites
 
-This example was exercised on Windows with:
+This example was run on Windows using the following commands. You can use the same commands on macOS and Linux, just adjusted for Bash syntax instead of Command Prompt or PowerShell:
 
 ```text
-OpenSSL 4.1.0
+OpenSSL >= 3.6
 pq-cp-abe native CLI
 ```
 
@@ -50,7 +50,7 @@ Run the commands from the repository root, then enter `test-chain`.
 The test document used here is:
 
 ```text
-[home]\Downloads\2025-544.pdf
+[home]\Downloads\document.pdf
 ```
 
 Create an isolated working directory:
@@ -66,7 +66,9 @@ The native executable is therefore referenced as:
 ..\build\artifacts\windows\pq-cp-abe.exe
 ```
 
-## 1. Use the existing CyberFortress ML-DSA-87 Root CA
+## 1. Use the existing ML-DSA-87 Root CA
+
+You may create a Root CA using any name for this test. Example: pq-CyberFortress-RootCA
 
 This test reuses the existing Root CA in `test-chain`:
 
@@ -288,8 +290,8 @@ Use the SDK only for the actual document signature:
   --format pdf ^
   leaf_sk.key ^
   leaf.cert.der ^
-  "[home]\Downloads\2025-544.pdf" ^
-  "[home]\Downloads\2025-544-mldsa87-chain-signed.pdf"
+  "[home]\Downloads\document.pdf" ^
+  "[home]\Downloads\document-mldsa87-chain-signed.pdf"
 ```
 
 The SDK uses:
@@ -309,7 +311,7 @@ Verify the signed PDF:
 ..\build\artifacts\windows\pq-cp-abe.exe document_verify ^
   --format pdf ^
   leaf.cert.der ^
-  "[home]\Downloads\2025-544-mldsa87-chain-signed.pdf"
+  "[home]\Downloads\document-mldsa87-chain-signed.pdf"
 ```
 
 Observed result:
@@ -354,7 +356,7 @@ openssl verify -CAfile pq-CyberFortress-RootCA.crt -untrusted cf-intermediate.ce
 or:
 
 ```cmd
-..\build\artifacts\windows\pq-cp-abe.exe document_verify --format pdf leaf.cert.der "[home]\Downloads\2025-544-mldsa87-chain-signed.pdf"
+..\build\artifacts\windows\pq-cp-abe.exe document_verify --format pdf leaf.cert.der "[home]\Downloads\document-mldsa87-chain-signed.pdf"
 ```
 
 ## Responsibility summary
@@ -455,8 +457,9 @@ leaf.cert.pem: OK
 From `test-chain`, point the SDK at the policy configuration:
 
 ```cmd
-set HCPABE_COVERCRYPT_CONFIG=D:\Documents\ABE\Hybrid-CP-ABE-Library\test-chain\covercrypt-demo.json
+set HCPABE_COVERCRYPT_CONFIG=<path>\test-chain\covercrypt-demo.json
 ```
+For quick testing, download `covercrypt-demo.json` from [here](https://github.com/WanThinnn/Hybrid-PQ-CP-ABE/blob/main/scripts/covercrypt-demo.json)
 
 When using a Git Bash shell instead of `cmd.exe`:
 
@@ -527,7 +530,7 @@ Wrote signed-encrypted.ct
 The operation is conceptually:
 
 ```text
-2025-544.pdf
+document.pdf
     |
     | ML-DSA-87 + leaf X.509 certificate
     v

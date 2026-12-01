@@ -60,18 +60,11 @@ For a runnable complete example, see the [npm quick-start README](../../../bindi
 
 Use `setupWithSigning({mlDsaParameterSet})` to generate additional ML-DSA signing/verification material, `encryptAndSign` to sign during encryption, and `decryptAndVerify` to validate before returning plaintext. **Signing-key setup does not sign the ABE public/master keys.**
 
-### Functional API
+### Functional equivalent
 
-Use `instance.api` for functional methods on the same WASM runtime.
-
-~~~js
-import { PqCpAbe, Scheme } from '@wanthinnn/pq-cp-abe';
-
-const { api } = await PqCpAbe.create();
-console.log(api.getVersion());
-const authority = api.setup({ scheme: Scheme.AC17 });
-console.log(authority.publicKey.length);
-~~~
+The package retains `instance.api` and standalone factories for compatibility.
+See the [functional API reference](api.md#exports-and-factories); main examples
+use the class interface.
 
 - All binary inputs/outputs in modern JavaScript methods use `Uint8Array`. The published package includes `loader.d.mts` for TypeScript.
 - Errors from native calls become `AbeError` or a subclass, such as `PolicyMismatchError` and `SignatureInvalidError`. Incorrect JS inputs can raise `TypeError` or `RangeError`.

@@ -1,6 +1,6 @@
 ---
 title: Post-Quantum CP-ABE SDK
-description: A CP-ABE SDK for Python, JavaScript/WASM and C/C++, with CoverCrypt post-quantum attribute-based encryption, classical AC17/TKN20 and optional ML-DSA signatures.
+description: A CP-ABE SDK for Python, JavaScript/WASM and C/C++, with CoverCrypt post-quantum attribute-based encryption, classical AC17 (FAME)/TKN20 and optional ML-DSA signatures.
 icon: lucide/house
 ---
 
@@ -48,7 +48,7 @@ In **ciphertext-policy ABE (CP-ABE)**, the sender sets the policy and a trusted 
 
 ### :lucide-shield-check: Post-quantum with CoverCrypt
 
-For **post-quantum CP-ABE**, choose **CoverCrypt**, the SDK's post-quantum ABE backend, with **ML-KEM-768** in hybridized or post-quantum mode. AC17 and TKN20 remain classical; ML-DSA adds signatures independently.
+For **post-quantum CP-ABE**, choose **CoverCrypt**, the SDK's post-quantum ABE backend, with **ML-KEM-768** in hybridized or post-quantum mode. AC17 (FAME) and TKN20 remain classical; ML-DSA adds signatures independently.
 
 [:lucide-arrow-right: Compare schemes and PQ modes](architecture/scheme-comparison.md)
 
@@ -106,7 +106,7 @@ For **post-quantum CP-ABE**, choose **CoverCrypt**, the SDK's post-quantum ABE b
 
     ---
 
-    Understand AC17, TKN20, CoverCrypt, access policies, hybrid encryption, and PQC modes.
+    Understand AC17 (FAME), TKN20, CoverCrypt, access policies, hybrid encryption, and PQC modes.
 
     [:lucide-arrow-right: Architecture](architecture/README.md)
 
@@ -136,7 +136,7 @@ For **post-quantum CP-ABE**, choose **CoverCrypt**, the SDK's post-quantum ABE b
 
     ---
 
-    Compare AC17, TKN20 and CoverCrypt, then interpret the published benchmark for your workload.
+    Compare AC17 (FAME), TKN20 and CoverCrypt, then interpret the published benchmark for your workload.
 
     [:lucide-arrow-right: Scheme comparison](architecture/scheme-comparison.md)
 
@@ -168,7 +168,7 @@ For **post-quantum CP-ABE**, choose **CoverCrypt**, the SDK's post-quantum ABE b
 
 <div class="pq-security-note" markdown>
 
-:lucide-info: **Security model:** AC17 and TKN20 remain classical ABE schemes. ML-DSA signatures do not make their key encapsulation post-quantum. CoverCrypt provides the post-quantum confidentiality path when configured with the applicable ML-KEM mode.
+:lucide-info: **Security model:** AC17 (FAME) and TKN20 remain classical ABE schemes. ML-DSA signatures do not make their key encapsulation post-quantum. CoverCrypt provides the post-quantum confidentiality path when configured with the applicable ML-KEM mode.
 
 </div>
 

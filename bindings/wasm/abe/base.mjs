@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import createNative from '../runtime/native.mjs';
 import { wrapModule } from '../api/functional.mjs';
+import { SignatureKey, isSignatureKey } from '../signatures/index.mjs';
 
 /** Scheme objects keep configuration and a runtime reference, never keys. */
 export class BaseCPABE {
@@ -21,9 +22,35 @@ export class BaseCPABE {
   encrypt() { throw new TypeError('Implement encrypt'); }
   decrypt() { throw new TypeError('Implement decrypt'); }
   generateSecretKey(options) { return this.keygen(options); }
+  keygenWithSigning({ algorithm = 87, ...options }) {
+    const secretKey = this.keygen(options);
+    const signer = new SignatureKey(this.native, { algorithm });
+    return Object.freeze({ secretKey, signer, get publicKey() { return signer.publicKey; }, close() { signer.close(); } });
+  }
   setupWithSigning(options) { return this.api.setupWithSigning({ ...options, scheme: this.scheme }); }
   encryptAndSign(options) { return this.api.encryptAndSign({ ...options, scheme: this.scheme }); }
   decryptAndVerify(options) { return this.api.decryptAndVerify(options); }
+  encryptAndSignDocument({ publicKey, document, policy, signer, ...options }) {
+    if (!isSignatureKey(signer)) throw new TypeError('signer must be a SignatureKey');
+    return signer.encryptAndSignDocument({ ...options, document, policy, abePublicKey: publicKey, scheme: this.scheme });
+  }
+  decryptAndVerifyDocument({ secretKey, ...options }) {
+    return this.api.signatures.decryptAndVerifyDocument({ ...options, abeUserKey: secretKey });
+  }
+  countersignDocument({ publicKey, secretKey, signer, ...options }) {
+    if (!isSignatureKey(signer)) throw new TypeError('signer must be a SignatureKey');
+    return signer.countersignDocument({ ...options, abePublicKey: publicKey, abeUserKey: secretKey, scheme: this.scheme });
+  }
+  updateLegacyCiphertext({ secretKey, signer, certificate, ...options }) {
+    if (!isSignatureKey(signer)) throw new TypeError('signer must be a SignatureKey');
+    return signer.updateLegacyCiphertext({ ...options, abeUserKey: secretKey, newCertificate: certificate });
+  }
+  encryptAndSignDocumentFile({ signer, ...options }) {
+    if (!isSignatureKey(signer)) throw new TypeError('signer must be a SignatureKey');
+    if (signer.native !== this.native) throw new TypeError('File operations require signer and ABE to share a runtime');
+    return signer.encryptAndSignFile({ ...options, scheme: this.scheme });
+  }
+  decryptAndVerifyDocumentFile(options) { return this.api.signatures.decryptAndVerifyFile(options); }
 }
 
 export class FunctionalCPABE extends BaseCPABE {

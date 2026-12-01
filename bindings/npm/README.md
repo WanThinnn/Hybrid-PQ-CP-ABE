@@ -50,3 +50,13 @@ npx @wanthinnn/pq-cp-abe --test
 The CLI uses **host file paths**. JavaScript file APIs use the **WASM virtual filesystem** instead; see the [CLI and build guide](https://github.com/WanThinnn/Hybrid-PQ-CP-ABE/blob/main/docs/bindings/wasm/cli.md).
 
 For native build and architecture details, see [WASM toolchain](https://github.com/WanThinnn/Hybrid-PQ-CP-ABE/blob/main/bindings/wasm/README.md) and the [release workflow](https://github.com/WanThinnn/Hybrid-PQ-CP-ABE/blob/main/.github/workflows/publish-npm.yml).
+
+## Object workflow and key ownership
+
+Main Python/JavaScript examples use `PqCpAbe` for ABE configuration and combined
+document encryption, `SignatureKey` for independent signing, and `UserProfile`
+for persisted user credentials. The authority pair from `setup_with_signing` /
+`setupWithSigning` belongs to the server; each user gets a distinct pair through
+`keygen_with_signing` / `keygenWithSigning`, or creates it locally in a profile.
+Signing keys are independent of attributes; enrollment binds identity/rights.
+Old functional APIs remain available in the API reference.

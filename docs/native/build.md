@@ -9,7 +9,7 @@ icon: lucide/hammer
     This library integrates the following cryptographic primitives and dependencies:
 
     - [CryptoPP Library](https://github.com/weidai11/cryptopp)
-    - [CP-ABE AC17 Scheme](https://eprint.iacr.org/2017/807) (via the SDK bridge in `bindings/ffi/rabe` and [RABE](https://github.com/WanThinnn/rabe))
+    - [CP-ABE AC17 (FAME) Scheme](https://eprint.iacr.org/2017/807) (via the SDK bridge in `bindings/ffi/rabe` and [RABE](https://github.com/WanThinnn/rabe))
     - [CP-ABE TKN20 Scheme](https://eprint.iacr.org/2019/966) (via [Cloudflare CIRCL](https://github.com/cloudflare/circl/tree/main/abe))
     - [Open Quantum Safe Library](https://github.com/open-quantum-safe/liboqs) (Open Quantum Safe - used for optional ML-DSA-87 signatures)
     - [HashiCorp Vault Secrets Engine](../../plugins/vault/README.md) (optional Go plugin for Enterprise Cryptography-as-a-Service)

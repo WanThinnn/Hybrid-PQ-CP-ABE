@@ -11,16 +11,17 @@ key is generated locally for this user, independently of the authority.
 ```python
 from pathlib import Path
 import time
-from pq_cp_abe import (Scheme, setup, generate_secret_key, UserProfile,
-                      SignatureAlgorithm, verify_signature)
+from pq_cp_abe import (Scheme, PqCpAbe, UserProfile,
+                      SignatureAlgorithm, SignatureKey)
 
-authority = setup(scheme=Scheme.AC17)
-user_key = generate_secret_key(authority.master_secret_key, "finance admin", scheme=Scheme.AC17)
+abe = PqCpAbe(scheme=Scheme.AC17)
+authority = abe.setup()
+user_key = abe.keygen(authority.master_secret_key, "finance admin")
 with UserProfile.create("finance-user", user_key, SignatureAlgorithm.ML_DSA_87) as profile:
     csr = profile.csr("CN=Finance approver")
     Path("finance-user.csr").write_bytes(csr)
     signature = profile.sign(b"approval", context=b"approval-v1")
-    assert verify_signature(b"approval", signature, profile.public_key,
+    assert SignatureKey.verify(b"approval", signature, profile.public_key,
                             profile.algorithm, context=b"approval-v1")
 
 # Later, in the same user's protected environment:
@@ -39,3 +40,26 @@ files. Secret files are unencrypted; no extra wrapping key is generated.
 Creation protects the directory with Windows ACLs or POSIX modes. Protect
 backups and transferred copies too. See the complete
 [profile contract](../../post-quantum-digital-signature/user-profiles.md).
+
+
+## JavaScript / TypeScript equivalent
+
+```js
+import { PqCpAbe, UserProfile, SignatureKey, Scheme, SignatureAlgorithm } from '@wanthinnn/pq-cp-abe';
+import { readFile } from 'node:fs/promises';
+const abe = await PqCpAbe.create({ scheme: Scheme.AC17 });
+const authority = abe.setup();
+const abeUserKey = abe.keygen({ masterSecretKey: authority.masterSecretKey, attributes: 'finance admin' });
+const profile = await UserProfile.create({ native: abe.native, directory: '/finance-user', abeUserKey,
+  algorithm: SignatureAlgorithm.ML_DSA_87 });
+try {
+  const now = Math.floor(Date.now()/1000);
+  const certificate = profile.certificate({ subject: 'CN=Finance approver', notBefore: now-60, notAfter: now+3600 });
+  const document = profile.signDocument(new Uint8Array(await readFile('input.pdf')), certificate);
+  const verifier = new SignatureKey(abe.native, { verificationOnly: true });
+  try { verifier.verifyDocument({ document, expectedCertificate: certificate }); }
+  finally { verifier.close(); }
+} finally { profile.close(); }
+const reloaded = await UserProfile.load('/finance-user', { native: abe.native });
+reloaded.close();
+```

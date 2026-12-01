@@ -32,7 +32,7 @@ To generate static HTML, replace `--no-browser -p 8080` with
 
 `pdoc` imports/inspects the package, reads signatures, type hints, module and class docstrings, and renders navigable HTML. It is the quickest choice for **SDK API documentation without a large documentation site**.
 
-**Important for this repository:** importing `pq_cp_abe` loads `_native.py`, which requires a compatible native DLL/SO/DYLIB. Run pdoc in an environment where the wheel/native library works. Do not assume docs generation works on machines that only have the Python source.
+**Important for this repository:** importing `pq_cp_abe` loads `_native/__init__.py`, which requires a compatible native DLL/SO/DYLIB. Run pdoc in an environment where the wheel/native library works. Do not assume docs generation works on machines that only have the Python source.
 
 ## For a complete documentation website: MkDocs + mkdocstrings
 
