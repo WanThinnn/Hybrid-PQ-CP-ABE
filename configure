@@ -146,7 +146,13 @@ check_wasm() {
             missing=1
         fi
     fi
-    if ! python3 "$ROOT/scripts/check-python-toolchain.py"; then missing=1; fi
+    python_check="$ROOT/scripts/check-python-toolchain.py"
+    if [ "$WASM_WINDOWS" = 1 ]; then
+        # Native Windows Python needs a native path, especially for MSYS2
+        # temporary directories containing spaces.
+        python_check=$(cygpath -w "$python_check")
+    fi
+    if ! python3 "$python_check"; then missing=1; fi
     if [ "$missing" = 1 ]; then
         echo 'Run ./configure --wasm --install to install missing tools, then activate build/tools/activate-wasm.sh (MSYS2/Unix) or activate-wasm.cmd (cmd).'
         return 1

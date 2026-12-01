@@ -23,6 +23,12 @@ class ConfigureTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="wasm configure ") as directory:
             path = Path(directory)
             (path / "configure").write_bytes((ROOT / "configure").read_bytes())
+            # Exercise the native-Python path handoff without depending on
+            # Python packaging modules installed on the CI runner.
+            checks = path / "scripts"
+            checks.mkdir()
+            (checks / "check-python-toolchain.py").write_text(
+                'print("[OK] Python toolchain fixture")\n', encoding="utf-8", newline="\n")
             module = path / "bindings/ffi/circl"
             module.mkdir(parents=True)
             (module / "go.mod").write_bytes((ROOT / "bindings/ffi/circl/go.mod").read_bytes())
@@ -158,7 +164,7 @@ case "$name" in
   uname)
     if [ "${1:-}" = -m ]; then echo "${CONFIGURE_TEST_ARCH:-x86_64}"
     else echo "${CONFIGURE_TEST_OS:-Linux}"; fi ;;
-  go) echo "go version go${CONFIGURE_TEST_GO:-1.24.0} test/amd64" ;;
+  go) echo "go version go${CONFIGURE_TEST_GO:-1.25.0} test/amd64" ;;
   make) echo "GNU Make ${CONFIGURE_TEST_MAKE:-4.4}" ;;
   emcc|em++) echo "emcc Emscripten ${CONFIGURE_TEST_EMSDK:-7.0.0}" ;;
   node) echo "v${CONFIGURE_TEST_NODE:-18.0.0}" ;;
@@ -196,6 +202,9 @@ esac
             auto.mkdir(parents=True)
             (auto / "go").write_text('#!/bin/sh\necho "go version go9.99.0 test/amd64"\n', newline="\n")
             (auto / "go").chmod(0o755)
+            go_mod = (ROOT / "bindings/ffi/circl/go.mod").read_text(encoding="utf-8")
+            wasm_go = next(line.split()[1] for line in go_mod.splitlines() if line.startswith("go "))
+            env["CONFIGURE_TEST_GO"] = wasm_go
             env["CONFIGURE_TEST_EMSDK"] = "3.1.6"
             for system in ("Linux", "Darwin"):
                 with self.subTest(system=system):
@@ -209,9 +218,6 @@ esac
             self.assertIn("requires Linux/WSL, macOS, or Windows MSYS2", result.stderr)
 
             env["CONFIGURE_TEST_OS"] = "Linux"
-            go_mod = (ROOT / "bindings/ffi/circl/go.mod").read_text(encoding="utf-8")
-            wasm_go = next(line.split()[1] for line in go_mod.splitlines() if line.startswith("go "))
-            env["CONFIGURE_TEST_GO"] = wasm_go
             result = self.run_configure("--wasm", env=env)
             self.assertEqual(result.returncode, 1)
             self.assertIn("Emscripten SDK >= 7.0.0", result.stdout)
@@ -246,8 +252,8 @@ esac
             env["CONFIGURE_TEST_GO"] = "1.23.9"
             result = self.run_configure(env=env)
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-            self.assertIn("Go >= 1.24", result.stdout)
-            env["CONFIGURE_TEST_GO"] = "1.24.0"
+            self.assertIn(f"Go >= {wasm_go}", result.stdout)
+            env["CONFIGURE_TEST_GO"] = wasm_go
             env["CONFIGURE_TEST_MAKE"] = "3.81"
             result = self.run_configure(env=env)
             self.assertEqual(result.returncode, 1)
@@ -258,6 +264,9 @@ esac
         with tempfile.TemporaryDirectory(prefix="configure fixture ") as directory:
             path = Path(directory)
             (path / "configure").write_bytes((ROOT / "configure").read_bytes())
+            module = path / "bindings/ffi/circl"
+            module.mkdir(parents=True)
+            (module / "go.mod").write_bytes((ROOT / "bindings/ffi/circl/go.mod").read_bytes())
             commands = path / "bin"
             commands.mkdir()
             stub = """#!/bin/sh
@@ -265,7 +274,7 @@ name=${0##*/}
 case "$name" in
   uname) echo "${CONFIGURE_TEST_OS:-Linux}" ;;
   id) echo 0 ;;
-  go) echo 'go version go1.24.0 test/amd64' ;;
+  go) echo 'go version go1.25.0 test/amd64' ;;
   make) echo 'GNU Make 4.4' ;;
   xcode-select) echo /test/CommandLineTools ;;
   apt-get|brew)
