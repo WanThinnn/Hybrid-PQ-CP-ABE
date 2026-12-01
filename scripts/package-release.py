@@ -27,7 +27,7 @@ TARGETS = (("linux", "x86_64"), ("windows", "x86_64"),
 VAULT_TARGETS = (("linux", "x86_64"),)
 WASM_FILES = ("loader.mjs", "api.mjs", "loader.d.mts", "hybrid-pq-cp-abe.mjs", "hybrid-pq-cp-abe.wasm",
               "circl_ffi.wasm", "tkn20.wasm", "wasm_exec.js", f"{LIBRARY}.a",
-              "api/legacy.mjs", "api/functional.mjs", "signatures/index.mjs", "user_profile/index.mjs", "user_profile/native-profile.mjs", "runtime/native.mjs", "runtime/buffers.mjs",
+              "api/legacy.mjs", "api/functional.mjs", "signatures/index.mjs", "signatures/formats.mjs", "user_profile/index.mjs", "user_profile/native-profile.mjs", "runtime/native.mjs", "runtime/buffers.mjs",
               "models/enums.mjs", "utils/errors.mjs", "utils/validation.mjs", "utils/encoding.mjs",
               "pq_cp_abe.mjs", "abe/index.mjs", "abe/base.mjs", "abe/ac17.mjs", "abe/tkn20.mjs", "abe/covercrypt.mjs",
               "primitives/index.mjs", "primitives/aes_gcm.mjs", "primitives/ml_dsa.mjs", "primitives/ml_kem.mjs",

@@ -435,7 +435,10 @@ See [build/README.md](../../build/README.md) for the output layout. Keep logs un
 - `make test -j8`: Incrementally build and run the tests.
 - `make tests -j8`: Run native and security tests on Windows, Linux and macOS,
   including PKCS#8/PFX, offline CRLs, RFC 9879 vectors and OpenSSL interoperability.
-  Uses prebuilt artifacts from `make`; requires Python, Node.js and OpenSSL 3.6+.
+  Uses prebuilt artifacts from `make`; requires Python and Node.js. OpenSSL is
+  optional: without PBMAC1 and ML-DSA support, its interoperability tests report
+  `[SKIP]` while SDK/RFC and other tests continue. `configure` reports this status.
+  Release CI sets `HCPABE_REQUIRE_OPENSSL_TESTS=1` to require full interoperability.
   `make test -j8` runs the same suite.
 - `make install`: Install the CLI, public headers, and native static/shared libraries to the system. On Windows, the default prefix is `%LOCALAPPDATA%\Programs\pq-cp-abe` with `bin/`, `include/`, and `lib/` subdirectories.
 - `make vault -j8`: Build the Vault plugin on Linux against the current shared core.

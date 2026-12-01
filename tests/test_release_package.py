@@ -23,6 +23,35 @@ NPM_SPEC.loader.exec_module(NPM)
 
 
 class ReleasePackageTests(unittest.TestCase):
+    def test_wasm_manifest_contains_all_shipped_binding_modules(self):
+        source = ROOT / "bindings/wasm"
+        modules = {path.relative_to(source).as_posix() for path in source.rglob("*.mjs")}
+        modules -= {"cli.mjs", "selftest.mjs"}
+        self.assertFalse(modules - set(PACKAGE.WASM_FILES),
+                         f"Missing WASM release modules: {sorted(modules - set(PACKAGE.WASM_FILES))}")
+
+    def test_wasm_archive_preserves_every_runtime_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            inputs = [f"lib/wasm/{name}" for name in PACKAGE.WASM_FILES]
+            inputs += ["include/hybrid_pq_cp_abe/version.h", "LICENSE", "NOTICE.md", "VERSION",
+                       "bindings/wasm/README.md", "bindings/ffi/circl/go.mod",
+                       "go/LICENSE", "go/PATENTS"]
+            for name in inputs:
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(f"fixture:{name}".encode())
+            package = root / "package"
+            with patch.object(PACKAGE.subprocess, "check_output", return_value=str(root / "go")), \
+                    patch.object(PACKAGE, "stage_emscripten_notices"):
+                PACKAGE.stage_wasm_package(root, package)
+            archive = root / "package.zip"
+            PACKAGE.write_archive(package, archive)
+            with zipfile.ZipFile(archive) as zipped:
+                for name in PACKAGE.WASM_FILES:
+                    self.assertEqual(zipped.read(f"package/lib/wasm/{name}"),
+                                     (root / "lib/wasm" / name).read_bytes())
+
     def test_rust_missing_license_blocks_packaging_before_go_collection(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

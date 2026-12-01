@@ -27,6 +27,7 @@ class ConfigureTests(unittest.TestCase):
             # Python packaging modules installed on the CI runner.
             checks = path / "scripts"
             checks.mkdir()
+            shutil.copyfile(ROOT / "scripts/check-openssl.py", checks / "check-openssl.py")
             (checks / "check-python-toolchain.py").write_text(
                 'print("[OK] Python toolchain fixture")\n', encoding="utf-8", newline="\n")
             module = path / "bindings/ffi/circl"

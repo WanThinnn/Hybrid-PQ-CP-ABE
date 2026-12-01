@@ -153,6 +153,9 @@ check_wasm() {
         python_check=$(cygpath -w "$python_check")
     fi
     if ! python3 "$python_check"; then missing=1; fi
+    openssl_check="$ROOT/scripts/check-openssl.py"
+    if [ "$WASM_WINDOWS" = 1 ]; then openssl_check=$(cygpath -w "$openssl_check"); fi
+    if have python3; then python3 "$openssl_check" || return 1; fi
     if [ "$missing" = 1 ]; then
         echo 'Run ./configure --wasm --install to install missing tools, then activate build/tools/activate-wasm.sh (MSYS2/Unix) or activate-wasm.cmd (cmd).'
         return 1
@@ -375,6 +378,7 @@ fi
 if go_ok; then echo "[OK] Go for CIRCL: $(go_selected_version) ($(command -v go))";
 else echo "[MISSING] Go >= $(go_required_version) for bindings/ffi/circl (selected module toolchain unavailable)"; missing=1; fi
 if ! python3 "$ROOT/scripts/check-python-toolchain.py"; then missing=1; fi
+if have python3; then python3 "$ROOT/scripts/check-openssl.py" || exit 1; fi
 if [ "$missing" = 1 ]; then
     echo 'Run ./configure --install to install missing tools.'
     exit 1
@@ -495,6 +499,8 @@ if ($Python) {
     else {
         Write-Host "[INFO] Selected native Python: $SelectedPython"
         & $SelectedPython (Join-Path $Root 'scripts/check-python-toolchain.py')
+        if ($LASTEXITCODE -ne 0) { $Missing = $true }
+        & $SelectedPython (Join-Path $Root 'scripts/check-openssl.py')
         if ($LASTEXITCODE -ne 0) { $Missing = $true }
     }
 } else {

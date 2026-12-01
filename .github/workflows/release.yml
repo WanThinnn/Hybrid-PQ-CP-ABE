@@ -59,6 +59,8 @@ jobs:
           python tests/test_workflow_compatibility.py
           python tests/test_password_file_readers.py
           python tests/test_unified_test_target.py
+          python tests/test_optional_openssl.py
+          python tests/test_release_package.py
 
       - name: Generate and validate third-party license bundle
         run: bash scripts/gen-third-party-licenses.sh --all
@@ -179,6 +181,8 @@ jobs:
         run: |
           # Keep MSVC link.exe ahead of the unrelated MSYS utility of that name.
           $env:PATH = (Split-Path (Get-Command cl.exe).Source) + ';' + $env:PATH
+          & python tests/test_windows_header_install.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/windows/test-dependency-hashes.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & make deps -j4
@@ -234,16 +238,14 @@ jobs:
 
       - name: Check OpenSSL PBMAC1 support
         shell: bash
-        run: |
-          openssl version
-          help_text="$(openssl pkcs12 -help 2>&1)"
-          if [[ "$help_text" != *"-pbmac1_pbkdf2"* ]]; then
-            echo 'OpenSSL with PBMAC1 support is required for interoperability tests.' >&2
-            exit 1
-          fi
+        env:
+          HCPABE_REQUIRE_OPENSSL_TESTS: '1'
+        run: python scripts/check-openssl.py
 
       - name: Run unified native and security tests on every platform
         shell: bash
+        env:
+          HCPABE_REQUIRE_OPENSSL_TESTS: '1'
         run: make tests -j4
 
       - name: Test Markdown C17 example against the packaged SDK

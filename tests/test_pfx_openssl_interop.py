@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Focused RFC 9879 and real OpenSSL interoperability, not SDK-only round trips."""
 import base64
+import importlib.util
 import hashlib
 import hmac
 import json
@@ -11,6 +12,9 @@ import sys
 from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
+_spec = importlib.util.spec_from_file_location("openssl_check", ROOT / "scripts/check-openssl.py")
+openssl_check = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(openssl_check)
 
 
 def nodes(encoded):
@@ -88,7 +92,10 @@ def main():
             raise AssertionError(f"Unexpected exit {result.returncode}: {args}\n{result.stdout.decode(errors='replace')}\n{result.stderr.decode(errors='replace')}")
         return result.stdout + result.stderr
 
-    print(run("openssl", "version").decode().strip())
+    openssl, detail = openssl_check.probe_openssl()
+    openssl_check.report_openssl(openssl, detail)
+    if not openssl and openssl_check.require_openssl():
+        raise RuntimeError("HCPABE_REQUIRE_OPENSSL_TESTS=1 requires OpenSSL interoperability tests")
     with TemporaryDirectory(prefix="pbmac1-") as directory:
         root = Path(directory)
         password_file = root / "password"
@@ -101,8 +108,8 @@ def main():
             fixture = root / f"a{index}.p12"
             fixture.write_bytes(data)
             run(helper, "verify-mac", fixture, password_file, success=index == 1)
-            if index == 1:
-                run("openssl", "pkcs12", "-in", fixture, "-info", "-noout", "-passin", f"file:{password_file}")
+            if index == 1 and openssl:
+                run(openssl, "pkcs12", "-in", fixture, "-info", "-noout", "-passin", f"file:{password_file}")
         print("PASS RFC Appendix A: A.1 verified; unsupported A.2/A.3 and invalid A.4/A.5/A.6 rejected")
 
         for label, password in [("ascii", b"interop"), ("unicode", "p\u00e4ss-\U0001f512".encode("utf-8"))]:
@@ -112,23 +119,24 @@ def main():
             data = (out / "sdk.p12").read_bytes()
             pfx, mac_data, digest_info, alg, parameters, kdf, params = inspect_export(data, password, 600000)
             inspect_export((out / "sdk-custom.p12").read_bytes(), password, 700000)
-            for filename in ("sdk.p12", "sdk-custom.p12"):
-                info = run("openssl", "pkcs12", "-in", out / filename, "-info", "-noout", "-passin", f"file:{password_file}")
-                assert b"PBMAC1" in info.upper()
-                print(f"PASS OpenSSL verified SDK {label}/{filename}: PBMAC1")
-            run("openssl", "pkey", "-inform", "DER", "-in", out / "key.der", "-out", out / "key.pem")
-            public = run("openssl", "pkey", "-in", out / "key.pem", "-pubout", "-outform", "DER")
-            run("openssl", "x509", "-inform", "DER", "-in", out / "cert.der", "-out", out / "cert.pem")
-            for kind, options in [("pbmac1", ["-pbmac1_pbkdf2", "-pbmac1_pbkdf2_md", "SHA256"]),
-                                  ("legacy-sha256", []), ("legacy-sha1", ["-macalg", "SHA1"])]:
-                p12 = out / f"openssl-{kind}.p12"
-                run("openssl", "pkcs12", "-export", "-inkey", out / "key.pem", "-in", out / "cert.pem", "-out", p12,
-                    "-passout", f"file:{password_file}", *options)
-                restored = out / f"restored-{kind}"
-                run(helper, "import", p12, password_file, restored)
-                assert (restored / "cert.der").read_bytes() == (out / "cert.der").read_bytes()
-                restored_public = run("openssl", "pkey", "-inform", "DER", "-in", restored / "key.der", "-pubout", "-outform", "DER")
-                assert restored_public == public
+            if openssl:
+                for filename in ("sdk.p12", "sdk-custom.p12"):
+                    info = run(openssl, "pkcs12", "-in", out / filename, "-info", "-noout", "-passin", f"file:{password_file}")
+                    assert b"PBMAC1" in info.upper()
+                    print(f"PASS OpenSSL verified SDK {label}/{filename}: PBMAC1")
+                run(openssl, "pkey", "-inform", "DER", "-in", out / "key.der", "-out", out / "key.pem")
+                public = run(openssl, "pkey", "-in", out / "key.pem", "-pubout", "-outform", "DER")
+                run(openssl, "x509", "-inform", "DER", "-in", out / "cert.der", "-out", out / "cert.pem")
+                for kind, options in [("pbmac1", ["-pbmac1_pbkdf2", "-pbmac1_pbkdf2_md", "SHA256"]),
+                                      ("legacy-sha256", []), ("legacy-sha1", ["-macalg", "SHA1"])]:
+                    p12 = out / f"openssl-{kind}.p12"
+                    run(openssl, "pkcs12", "-export", "-inkey", out / "key.pem", "-in", out / "cert.pem", "-out", p12,
+                        "-passout", f"file:{password_file}", *options)
+                    restored = out / f"restored-{kind}"
+                    run(helper, "import", p12, password_file, restored)
+                    assert (restored / "cert.der").read_bytes() == (out / "cert.der").read_bytes()
+                    restored_public = run(openssl, "pkey", "-inform", "DER", "-in", restored / "key.der", "-pubout", "-outform", "DER")
+                    assert restored_public == public
             # The outer fields are ignored for PBMAC1, even when incompatible with legacy KDF policy.
             ignored = der(0x30, b"".join(v[2] for v in pfx[:2]) + der(0x30, mac_data[0][2] + der(4, b"") + der(2, b"\0")))
             ignored_file = out / "ignored-outer.p12"
@@ -169,7 +177,8 @@ def main():
             run(helper, "import", out / "sdk.p12", password_file, out / "wrong-import", success=False)
             password_file.write_bytes(b"\xef\xbb\xbfsecret")
             run(helper, "export", root / f"bom-{label}", password_file, success=False)
-        print(f"PASS {count} subprocess checks: real SDK PFX export/OpenSSL verification, reverse import, legacy MACs, Unicode and rejection cases")
+        status = "passed" if openssl else "SKIPPED"
+        print(f"PASS {count} subprocess checks: SDK PFX, RFC vectors, Unicode and rejection cases; OpenSSL interoperability: {status}")
 
 
 if __name__ == "__main__":

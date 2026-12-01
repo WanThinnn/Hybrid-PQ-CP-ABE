@@ -181,7 +181,28 @@ function Build-CryptoPPStatic {
     if (-not (Test-Path $Built)) { throw "cryptlib.lib not found after Crypto++ build: $Built" }
 
     Copy-Item $Built $CryptoLib -Force
-    Get-ChildItem "vendor\cryptopp" -Filter "*.h" | Copy-Item -Destination $DepIncludeDir -Force
+    # Install headers one-by-one. Avoid pipeline Copy-Item here: on GitHub
+    # Windows runners it can fail with a generic UnauthorizedAccessException
+    # and hide which source/destination caused the failure.
+    foreach ($Header in Get-ChildItem "vendor\cryptopp" -Filter "*.h" -File) {
+        $Target = Join-Path $DepIncludeDir $Header.Name
+        $Copied = $false
+        for ($Attempt = 1; $Attempt -le 5 -and -not $Copied; $Attempt++) {
+            try {
+                if (Test-Path $Target) {
+                    $TargetItem = Get-Item -LiteralPath $Target -Force
+                    if ($TargetItem.IsReadOnly) { $TargetItem.IsReadOnly = $false }
+                }
+                Copy-Item -LiteralPath $Header.FullName -Destination $Target -Force -ErrorAction Stop
+                $Copied = $true
+            } catch {
+                if ($Attempt -eq 5) {
+                    throw "Cannot install Crypto++ header '$($Header.FullName)' to '$Target' after $Attempt attempts: $($_.Exception.Message)"
+                }
+                Start-Sleep -Milliseconds (100 * $Attempt)
+            }
+        }
+    }
 
     Write-DependencyFingerprint "cryptopp" $Fingerprint
     Remove-Item $Work -Recurse -Force

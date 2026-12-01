@@ -226,9 +226,14 @@ The normal build prepares the PFX harness alongside the SDK; the test command
 does not build or clean artifacts. It runs the native suite, Python security
 acceptance, CLI password tests, JS source/ABI checks and the RFC/OpenSSL PFX suite.
 `make test` is an equivalent alias. `make test-pfx-interop` remains available to
-run only the prebuilt PFX harness. These tests require Python, Node.js and OpenSSL 3.6+
-with ML-DSA and PBMAC1 support, verify SDK PFX MACs with OpenSSL without
-`-nomacver`, and import OpenSSL PBMAC1 and legacy MAC PFX files. They cover
+run only the prebuilt PFX harness. Python and Node.js are required. OpenSSL is
+optional for everyone cloning the repository: `configure` checks its availability;
+missing OpenSSL or missing ML-DSA/PBMAC1 support produces an explicit `[SKIP]`
+for interoperability tests, while SDK/RFC tests and the remaining suite continue.
+With a capable OpenSSL (3.6+), tests verify SDK PFX MACs without `-nomacver`
+and import OpenSSL PBMAC1 and legacy MAC PFX files. Release CI sets
+`HCPABE_REQUIRE_OPENSSL_TESTS=1` so these external checks cannot be skipped.
+Tests cover
 Unicode, wrong passwords, tampering, ignored outer parameters and missing
 keyLength. Re-run after changing the source; SDK-only round trips are not a
 substitute for this external check.
