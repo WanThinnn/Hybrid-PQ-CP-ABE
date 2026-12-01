@@ -146,6 +146,8 @@ def main():
                         str(consumer / "node_modules" / name / "lib/wasm/loader.mjs")], cwd=consumer, check=True)
         subprocess.run(["node", str(ROOT / "tests/wasm/document-facade.mjs"),
                         str(consumer / "node_modules" / name / "lib/wasm/loader.mjs")], cwd=consumer, check=True)
+        subprocess.run(["node", str(ROOT / "tests/wasm/user-keys.mjs"),
+                        str(consumer / "node_modules" / name / "lib/wasm/loader.mjs")], cwd=consumer, check=True)
         command = "pq-cp-abe.cmd" if os.name == "nt" else "pq-cp-abe"
         executable = consumer / "node_modules" / ".bin" / command
         subprocess.run([str(executable), "--test"], cwd=consumer, check=True)

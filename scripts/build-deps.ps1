@@ -681,10 +681,8 @@ function Build-All {
 
     Remove-Item $WorkDir -Recurse -Force -ErrorAction SilentlyContinue
 
-    # Migrate/clean the legacy layout. Keep only the stable consumer surface.
-    Get-ChildItem $DepsDir -Force | Where-Object {
-        $_.Name -notin @("include", "lib")
-    } | Remove-Item -Recurse -Force
+    # Normal builds own only .work and known dependency outputs. Preserve other
+    # directories here; deleting the whole cache belongs to explicit clean-deps.
 
     Write-ReadyMarker
     Show-Outputs

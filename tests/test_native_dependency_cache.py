@@ -142,6 +142,10 @@ class NativeDependencyCacheTests(unittest.TestCase):
                 patch.dict(os.environ, {'CARGO_HOME': str(self.root / '.cargo')}, clear=True):
             original = fingerprint()
             self.assertEqual(original, fingerprint())
+            notice = self.write('bindings/ffi/rabe/THIRD_PARTY_LICENSES.txt', b'generated notices v1')
+            self.assertEqual(original, fingerprint())
+            notice.write_bytes(b'generated notices v2')
+            self.assertEqual(original, fingerprint())
             self.write('vendor/rabe/adhoc.cpp.copied', b'generated marker')
             self.assertEqual(original, fingerprint())
             old_stat = source.stat()

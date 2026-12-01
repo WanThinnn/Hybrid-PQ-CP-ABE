@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['docs/**', 'scripts/check-doc-examples.py', 'tests/test_doc_examples.py', '.github/workflows/docs-examples.yml']
+    paths: ['docs/**', 'include/hybrid_pq_cp_abe/**', 'plugins/vault/docs/**', 'scripts/check-doc-examples.py', 'tests/test_doc_examples.py', '.github/workflows/docs-examples.yml']
   pull_request:
-    paths: ['docs/**', 'scripts/check-doc-examples.py', 'tests/test_doc_examples.py', '.github/workflows/docs-examples.yml']
+    paths: ['docs/**', 'include/hybrid_pq_cp_abe/**', 'plugins/vault/docs/**', 'scripts/check-doc-examples.py', 'tests/test_doc_examples.py', '.github/workflows/docs-examples.yml']
   schedule:
     - cron: '30 2 * * 1'
 
@@ -42,14 +42,29 @@ jobs:
         env:
           MSYS_ROOT: ${{ steps.msys2.outputs.msys2-location }}
         run: '"$env:MSYS_ROOT\mingw64\bin" >> $env:GITHUB_PATH'
-      - name: Run Markdown example against verified stable SDK in a clean process
+      - name: Check whether the stable SDK matches these docs
+        id: stable
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          expected="v$(tr -d '\r\n' < VERSION)"
+          latest="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
+          if [[ "$latest" == "$expected" ]]; then
+            echo "matches=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "matches=false" >> "$GITHUB_OUTPUT"
+            echo "Prebuilt integration not run: docs require $expected; latest stable is $latest. Fresh-build documentation checks run in release.yml." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Run Markdown example against verified matching stable SDK in a clean process
+        if: steps.stable.outputs.matches == 'true'
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python scripts/check-doc-examples.py --latest --clean-env
       - name: Test extraction and archive validation
         run: python -m unittest discover -s tests -p test_doc_examples.py -v
       - name: Check Windows PowerShell 5.1 as well
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && steps.stable.outputs.matches == 'true'
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python scripts/check-doc-examples.py --latest --clean-env --powershell powershell

@@ -259,7 +259,7 @@ def docker_service(version, runtime_base, artifact=None, raft=False):
     plugin = artifact / 'vault-plugin-abe'
     library = artifact / 'libhybrid-pq-cp-abe.so'
     if not plugin.is_file() or not library.is_file():
-        raise RuntimeError('Build on Linux first: make vault')
+        raise RuntimeError('Build the native SDK and plugin on Linux first: make && make vault')
     if plugin.read_bytes()[:4] != b'\x7fELF':
         raise RuntimeError('Vault Docker service requires the Linux ELF plugin, not a Windows executable')
     base_id = hashlib.sha256(runtime_base.encode()).hexdigest()[:8]

@@ -28,17 +28,17 @@ def blocks(text, language):
 def extract_examples(root=ROOT):
     sources = [(root / name).read_text(encoding='utf-8') for name in
                ('docs/native/api.md', 'docs/bindings/download.md')]
-    code = [blocks(text, 'c')[0] for text in sources]
+    code = [blocks(text, 'cpp')[0] for text in sources]
     if code[0] != code[1]:
-        raise ValueError('Download and Native API C examples differ')
+        raise ValueError('Download and Native API C++ examples differ')
     for text in sources:
-        if '-std=c17' not in text:
-            raise ValueError('The native examples must explicitly select C17')
-    commands = [re.findall(r'^(?:gcc|clang) -std=[^\n]+', source, re.M) for source in sources]
+        if '-std=c++17' not in text:
+            raise ValueError('The native examples must explicitly select C++17')
+    commands = [re.findall(r'^(?:g\+\+|clang\+\+) -std=[^\n]+', source, re.M) for source in sources]
     if commands[0] != commands[1]:
         raise ValueError('Download and Native API compiler commands differ')
-    if not commands[0] or any(not re.match(r'^(?:gcc|clang) -std=c17(?:\s|$)', command) for command in commands[0]):
-        raise ValueError('Every documented native compiler command must select C17')
+    if not commands[0] or any(not re.match(r'^(?:g\+\+|clang\+\+) -std=c\+\+17(?:\s|$)', command) for command in commands[0]):
+        raise ValueError('Every documented native compiler command must select C++17')
     return code[0], sources[0]
 
 
@@ -103,7 +103,7 @@ def run_example(sdk, directory, *, clean_env=False, powershell='pwsh'):
     sdk = sdk.resolve()
     work = directory / 'example'
     work.mkdir()
-    (work / 'demo.c').write_text(code, encoding='utf-8')
+    (work / 'demo.cpp').write_text(code, encoding='utf-8')
     system = platform.system()
     env = os.environ.copy()
     if clean_env:
@@ -114,12 +114,12 @@ def run_example(sdk, directory, *, clean_env=False, powershell='pwsh'):
     env.pop('PSModulePath', None)
     if system == 'Windows':
         shell = shutil.which(powershell)
-        compiler = shutil.which('gcc')
+        compiler = shutil.which('g++')
         if not shell or not compiler:
-            raise RuntimeError('PowerShell and Windows GCC must be available on PATH')
+            raise RuntimeError('PowerShell and Windows G++ must be available on PATH')
         section = text.split('### Compile and run on Windows', 1)[1].split('### Compile and run on Linux', 1)[0]
         snippets = blocks(section, 'powershell')
-        compilation = next(block for block in snippets if block.lstrip().startswith('gcc -std='))
+        compilation = next(block for block in snippets if block.lstrip().startswith('g++ -std='))
         execution = next(block for block in snippets if block.lstrip().startswith('Set-Content'))
         core_runtime = 'libhybrid-pq-cp-abe.dll'
         if not (sdk / 'lib' / core_runtime).is_file():
@@ -152,7 +152,7 @@ def run_example(sdk, directory, *, clean_env=False, powershell='pwsh'):
         raise RuntimeError(f'Example exited {result.returncode}:\n{result.stderr}')
     if (work / 'message.txt').read_bytes() != (work / 'recovered.txt').read_bytes():
         raise AssertionError('Recovered plaintext differs from input')
-    print(f'PASS: Markdown C17 example on {system}/{platform.machine()}, clean_env={clean_env}')
+    print(f'PASS: Markdown C++17 example on {system}/{platform.machine()}, clean_env={clean_env}')
 
 
 def main():

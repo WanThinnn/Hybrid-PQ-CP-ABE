@@ -18,6 +18,7 @@ permissions:
 
 env:
   MACOS12_BACKFILL_TAG: v6.0.2
+  VERSION_FILE: VERSION
 
 jobs:
   wheels:
@@ -59,7 +60,7 @@ jobs:
       - name: Download verified native GitHub Release
         run: python bindings/python/stage_native.py --platform ${{ matrix.platform }} --arch ${{ matrix.arch }}
 
-      - name: Test all 35 public C ABI exports and new Python wrappers
+      - name: Test current C ABI declarations and the 35-export legacy baseline
         run: python -m unittest discover -s bindings/python/tests -p test_public_exports.py -v
 
       - name: Test modern Python API and legacy compatibility
@@ -67,6 +68,15 @@ jobs:
 
       - name: Test Python object API
         run: python -m unittest discover -s bindings/python/tests -p test_oop.py -v
+
+      - name: Test 6.2 signing, profiles and embedded document facade
+        env:
+          PYTHONPATH: bindings/python
+        shell: bash
+        run: |
+          python -m unittest discover -s bindings/python/tests -p test_pdf_signatures.py -v
+          python -m unittest discover -s bindings/python/tests -p test_user_profile.py -v
+          python -m unittest discover -s bindings/python/tests -p test_document_facade.py -v
 
       - name: Test 6.1 CLI
         run: python -m unittest discover -s bindings/python/tests -p test_cli_61.py -v

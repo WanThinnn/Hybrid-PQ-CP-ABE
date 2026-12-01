@@ -14,6 +14,7 @@ import platform
 import shlex
 import shutil
 import subprocess
+import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -53,7 +54,8 @@ def tree(path, source=False):
             # Crypto++ MSBuild appends to this generated marker in the vendor
             # directory even with OutDir/IntDir redirected. It is not source.
             if source and (item.suffix in OUTPUT_SUFFIXES or
-                           name in {'.git', 'CMakeCache.txt', 'adhoc.cpp.copied'}):
+                           name in {'.git', 'CMakeCache.txt', 'adhoc.cpp.copied',
+                                    'THIRD_PARTY_LICENSES.txt'}):
                 continue
             if not source and name.startswith('.'):
                 continue
@@ -232,7 +234,8 @@ def main():
     elif args.action == 'check':
         try:
             verify(base, args.name, args.context)
-        except (OSError, ValueError, KeyError, TypeError):
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            print(f"Dependency cache miss ({args.platform}/{args.name}): {exc}", file=sys.stderr)
             # Invalidate readiness before a repair starts, including single-dep builds.
             (base / 'lib' / '.ready').unlink(missing_ok=True)
             raise SystemExit(1)

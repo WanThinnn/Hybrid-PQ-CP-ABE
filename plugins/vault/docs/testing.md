@@ -15,6 +15,14 @@ From the repository root in your Linux environment (including a chosen WSL distr
 make test-vault -j8 VERSION_FILE=VERSION-DEV
 ```
 
+First run `make -j8 VERSION_FILE=VERSION-DEV` and `make vault
+VERSION_FILE=VERSION-DEV` once. Subsequent `make vault` calls skip plugin building
+when inputs/artifact hashes match. `make test-vault` never builds the native SDK
+or plugin: missing/stale artifacts produce an error requesting an explicit build.
+Keep the same version selection for all commands, preferably with
+`export VERSION_FILE=VERSION-DEV`. Go test may compile its own test executables;
+it does not rebuild SDK dependencies or the deployed plugin.
+
 To exercise the same HTTP suite on **real single-node Raft storage** with
 Vault's default entry/request size limits, after building the Linux plugin:
 
@@ -84,7 +92,8 @@ requires `publish=true`, `version_file=VERSION` and source matching tag
 `v<VERSION>`; the existing GitHub Release must already exist. No release is
 published by the local commands below or by a verification-only workflow run.
 
-CI builds dependencies, runs `make test-vault`, packages the selected version,
+CI explicitly builds dependencies, the shared core and plugin, runs the prebuilt
+`make test-vault` target, packages the selected version,
 then tests the extracted archive in a fresh Raft service. The package includes
 the selected version under its `VERSION` filename and the complete `docs/`
 folder. The source repository's `VERSION` is never rewritten for a dev build.

@@ -11,6 +11,9 @@ on:
 permissions:
   contents: read
 
+env:
+  VERSION_FILE: VERSION
+
 jobs:
   pack:
     runs-on: ubuntu-24.04
@@ -26,6 +29,10 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
 
       - name: Download the WASM release ZIP
         id: release

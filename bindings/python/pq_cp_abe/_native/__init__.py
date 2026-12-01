@@ -226,6 +226,8 @@ _workflow_shapes = {
 }
 
 _parameterized_exports = {
+    "hybrid_cpabe_covercrypt_add_attributeBuffer_with_mode": [c_ubyte_p, c_size_t,
+        c_char_p, c_char_p, c_char_p, ctypes.c_int, _out_buf, _out_len, _out_buf, _out_len],
     "hybrid_cpabe_genkeyBuffer_with_signing": [c_ubyte_p, c_size_t, c_char_p,
         _out_buf, _out_len, _out_buf, _out_len, POINTER(ctypes.c_void_p), ctypes.c_int, ctypes.c_int],
     "hybrid_cpabe_createUserKeysBuffer_with_signing": [c_ubyte_p, c_size_t,

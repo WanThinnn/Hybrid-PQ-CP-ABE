@@ -372,10 +372,10 @@ pdf-deps:
 endif
 
 ifeq ($(PLATFORM),linux)
-vault: shared
+vault:
 	VERSION_FILE="$(abspath $(VERSION_FILE))" go run scripts/build-vault.go
 
-test-vault: shared
+test-vault:
 	VERSION_FILE="$(abspath $(VERSION_FILE))" go run scripts/build-vault.go -test
 	VERSION_FILE="$(abspath $(VERSION_FILE))" python3 plugins/vault/tests/test_vault.py --docker --raft
 

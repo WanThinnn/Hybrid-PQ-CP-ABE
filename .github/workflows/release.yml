@@ -10,6 +10,9 @@ on:
 permissions:
   contents: read
 
+env:
+  VERSION_FILE: VERSION
+
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
@@ -28,6 +31,15 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Check release tag matches VERSION
+        shell: bash
+        run: |
+          expected="v$(tr -d '\r\n' < VERSION)"
+          if [[ "$GITHUB_REF_TYPE" == "tag" && "$GITHUB_REF_NAME" != "$expected" ]]; then
+            echo "Release tag $GITHUB_REF_NAME differs from $expected." >&2
+            exit 1
+          fi
+
       - uses: actions/setup-go@v7
         with:
           go-version-file: bindings/ffi/circl/go.mod
@@ -38,8 +50,19 @@ jobs:
           rustup toolchain install stable --profile minimal
           rustup default stable
 
+      - name: Validate workflow wiring without builds or publishing
+        run: |
+          python -m pip install PyYAML
+          python tests/test_workflow_compatibility.py
+
       - name: Generate and validate third-party license bundle
-        run: bash scripts/gen-third-party-licenses.sh THIRD_PARTY_LICENSES.txt
+        run: bash scripts/gen-third-party-licenses.sh --all
+
+      - name: Test license metadata and dependency cache regressions
+        run: |
+          python tests/test_license_metadata.py
+          python tests/test_license_generator.py
+          python tests/test_native_dependency_cache.py
 
       - uses: actions/upload-artifact@v7
         with:
@@ -180,6 +203,13 @@ jobs:
           python -m unittest discover -s tests -p test_version_header.py -v
           python scripts/package-release.py --platform ${{ matrix.platform }} --arch ${{ matrix.arch }}
 
+      - name: Test 6.2 native and Python signature workflows
+        shell: bash
+        env:
+          SDK_PLATFORM: ${{ matrix.platform }}
+        run: |
+          python scripts/test-native-signatures.py --platform "$SDK_PLATFORM"
+
       - name: Test Markdown C17 example against the packaged SDK
         shell: bash
         env:
@@ -232,6 +262,11 @@ jobs:
           go-version-file: bindings/ffi/circl/go.mod
           cache-dependency-path: bindings/ffi/circl/go.sum
 
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
       - name: Install Emscripten and Rust toolchains
         run: |
           git clone --depth 1 --branch "$EMSDK_VERSION" https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
@@ -243,6 +278,7 @@ jobs:
         run: |
           source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
           make wasm -j4
+          make wasm-test
           python -m unittest discover -s tests -p test_release_package.py
           python scripts/package-release.py --wasm
 

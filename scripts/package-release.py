@@ -332,6 +332,8 @@ def verify_wasm_runtime(root, archive, version):
                        cwd=package, check=True)
         subprocess.run(["node", str(root / "tests/wasm/document-facade.mjs"), str(loader)],
                          cwd=package, check=True)
+        subprocess.run(["node", str(root / "tests/wasm/user-keys.mjs"), str(loader)],
+                         cwd=package, check=True)
 
 
 def verify_vault_runtime(root, archive):

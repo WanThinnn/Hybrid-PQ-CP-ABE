@@ -16,6 +16,7 @@ From the repository root on Linux (Ubuntu, Kali, Mint, etc.), using the normal n
 
 ```sh
 make deps -j8
+make -j8
 make vault -j8
 make test-vault -j8
 make clean-vault
@@ -24,18 +25,24 @@ make clean-vault
 For development, select the version without changing the public `VERSION`:
 
 ```sh
-make test-vault -j8 VERSION_FILE=VERSION-DEV
+export VERSION_FILE=VERSION-DEV
+make -j8
+make vault
+make test-vault
 ```
 
 The same version selection reaches the native core, Go tests and HTTP tests.
 For release verification use `VERSION_FILE=VERSION`.
 
-`make vault` incrementally builds the shared core and then the Go plugin on
-Linux itself. Go must satisfy `vault-plugin-abe/go.mod` (Go's automatic
+`make vault` uses the prebuilt shared core and incrementally builds only the Go
+plugin on Linux. It never invokes the native dependency/core build. Run `make`
+first. Unchanged headers/library, plugin sources, toolchain and configuration
+reuse the plugin without replacing its artifacts. Go must satisfy
+`vault-plugin-abe/go.mod` (Go's automatic
 toolchain download can provide it). The plugin uses CGO and the same public
 header/library output as other consumers. Docker is not part of compilation.
-`make deps` is needed after modifying dependency sources; a missing ready marker
-also triggers it automatically, following the main project's existing rules.
+`make` validates native dependencies when needed. Vault commands themselves
+do not invoke the native builder, regenerate headers or replace dependencies.
 `make clean-vault` removes only `build/artifacts/linux/vault/`; native core,
 dependency output and Go caches are retained. `make clean-deps` removes the
 native dependency output for the current platform.
@@ -44,6 +51,7 @@ On Windows, enter your chosen Linux/WSL distribution first, then run the same
 commands from its shell. The Makefile does not select or launch a distribution:
 
 ```sh
+make
 make vault
 make test-vault
 ```
@@ -71,7 +79,8 @@ the same library's `freeBuffer` function.
 
 ## Test with Vault running in Docker
 
-`make test-vault` first runs backend tests with real native cryptography, then
+`make test-vault` validates matching prebuilt artifacts, runs backend tests with
+real native cryptography, then
 starts an isolated Vault development service in Docker, registers the already
 built Linux plugin and tests its HTTP endpoints against single-node Raft with
 default entry/request limits. The runtime image contains

@@ -517,10 +517,8 @@ run_all() {
   rm -rf "$WORK_DIR"
   (( status == 0 )) || return "$status"
 
-  # Migrate/clean legacy dependency build layout. Only the stable consumer
-  # surface remains at build/deps/<platform>/{include,lib}.
-  find "$DEPS_DIR" -mindepth 1 -maxdepth 1 \
-    ! -name include ! -name lib -exec rm -rf {} +
+  # Do not sweep unknown directories from the dependency cache on normal make.
+  # Only this invocation's .work tree is disposable; clean-deps is explicit.
 
   write_ready_marker
   print_outputs

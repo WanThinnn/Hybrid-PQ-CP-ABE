@@ -101,8 +101,18 @@ jobs:
       - name: Build native dependencies
         run: make deps -j4
 
-      - name: Build and test Vault plugin
-        run: make test-vault -j4 VERSION_FILE="$VERSION_FILE"
+      - name: Test incremental Vault build helper with synthetic artifacts
+        run: |
+          go test -buildvcs=false scripts/build-vault.go scripts/build-vault_test.go
+          python tests/test_vault_make_targets.py
+
+      - name: Build native SDK and Vault plugin
+        run: |
+          make shared -j4 VERSION_FILE="$VERSION_FILE"
+          make vault VERSION_FILE="$VERSION_FILE"
+
+      - name: Test prebuilt Vault artifacts
+        run: make test-vault VERSION_FILE="$VERSION_FILE"
 
       - name: Package and verify Vault archive
         shell: bash

@@ -40,9 +40,9 @@ This example uses the current native API to create an AC17 authority, issue a ke
 `admin`, and encrypt a file under that policy. Run it in a fresh working
 directory. Setup writes `authority_pk.key` and `authority_msk.key`.
 
-Save as `demo.c`.
+Save as `demo.cpp`.
 
-```c
+```cpp
 #include <stdio.h>
 #include "hybrid_pq_cp_abe/hybrid-pq-cp-abe.h"
 
@@ -88,19 +88,19 @@ If you see the command help, the SDK's ready-made CLI works. You can use it
 immediately by following the [CLI examples](../native/cli.md). No compiler is needed
 for this option.
 
-#### 2. Compile demo.c if you want to use the C API
+#### 2. Compile demo.cpp if you want to use the native API
 
-To turn your own C source into an executable, you need a C compiler. This
-example uses **Windows GCC**. Check that it is available in PowerShell:
+To turn the C++ example into an executable, you need a C++ compiler. This
+example uses **MinGW-w64 G++**. Check that it is available in PowerShell:
 
 ```powershell
-gcc --version
+g++ --version
 ```
 
-If `gcc` is not found, follow the [Windows C compiler setup](../native/build.md#windows-c-compiler-setup),
+If `g++` is not found, follow the [Windows C++ compiler setup](../native/build.md#windows-c-compiler-setup),
 then return here. If you only want to use the bundled CLI, skip this step.
 
-Create a fresh example folder and save the C code above as `demo.c` inside it:
+Create a fresh example folder and save the C++ code above as `demo.cpp` inside it:
 
 ```powershell
 New-Item -ItemType Directory -Path "$env:USERPROFILE\Downloads\pq-cp-abe-demo"
@@ -110,7 +110,7 @@ Set-Location "$env:USERPROFILE\Downloads\pq-cp-abe-demo"
 Compile the example and copy the two runtime files next to it:
 
 ```powershell
-g++ -std=c++17 -DUSE_DLL "-I$SDK/include" demo.c "$SDK/lib/libhybrid-pq-cp-abe_dll.lib" -o demo.exe
+g++ -std=c++17 -DUSE_DLL "-I$SDK/include" demo.cpp "$SDK/lib/libhybrid-pq-cp-abe_dll.lib" -o demo.exe
 if ($LASTEXITCODE -ne 0) { throw "Compilation failed" }
 Copy-Item "$SDK\lib\libhybrid-pq-cp-abe.dll" .
 Copy-Item "$SDK\lib\libcircl_ffi.dll" .
@@ -135,12 +135,12 @@ ordinary CMD (`demo.exe`) or Git Bash (`./demo.exe`).
 
 ### Compile and run on Linux / macOS
 
-Use GCC on Linux or Apple Clang from the Xcode Command Line Tools on macOS.
+Use G++ on Linux or Apple Clang++ from the Xcode Command Line Tools on macOS.
 `SDK` is a shell variable holding the **full path to the extracted SDK folder**,
 which contains both `include/` and `lib/`. Replace `vX.Y.Z` with your downloaded
 version. Keep these commands in one terminal session.
 
-Create a fresh working folder, then save the C example above as `demo.c` there:
+Create a fresh working folder, then save the C++ example above as `demo.cpp` there:
 
 ```sh
 mkdir -p "$HOME/Downloads/pq-cp-abe-demo"
@@ -153,7 +153,7 @@ Select the extracted Linux x86-64 package and compile against its `.so`:
 
 ```sh
 SDK="$HOME/Downloads/libhybrid-pq-cp-abe_linux_x86_64_vX.Y.Z"
-gcc -std=c17 -Wall -Wextra -I"$SDK/include" demo.c -L"$SDK/lib" -lhybrid-pq-cp-abe -o demo
+g++ -std=c++17 -Wall -Wextra -I"$SDK/include" demo.cpp -L"$SDK/lib" -lhybrid-pq-cp-abe -o demo
 printf '%s\n' 'hello from the native SDK' > message.txt
 LD_LIBRARY_PATH="$SDK/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" ./demo
 cmp message.txt recovered.txt
@@ -171,7 +171,7 @@ is missing, install the Xcode Command Line Tools with `xcode-select --install`.
 ```sh
 SDK="$HOME/Downloads/libhybrid-pq-cp-abe_macos_arm64_vX.Y.Z"
 # On Intel, use the extracted macos_x86_64 folder instead.
-clang -std=c17 -Wall -Wextra -I"$SDK/include" demo.c -L"$SDK/lib" -lhybrid-pq-cp-abe -Wl,-rpath,"$SDK/lib" -o demo
+clang++ -std=c++17 -Wall -Wextra -I"$SDK/include" demo.cpp -L"$SDK/lib" -lhybrid-pq-cp-abe -Wl,-rpath,"$SDK/lib" -o demo
 printf '%s\n' 'hello from the native SDK' > message.txt
 ./demo
 cmp message.txt recovered.txt

@@ -279,50 +279,50 @@ files are build/link inputs, not runtime files. For shell-specific examples, see
 [running the Windows file-encryption example](api.md#compile-and-run-on-windows)
 and [running the prebuilt CLI](cli.md#run-a-prebuilt-cli-on-windows).
 
-### Windows C compiler setup
+### Windows C++ compiler setup
 
 This section concerns **applications using the prebuilt SDK**, not rebuilding
 the SDK itself. A normal PowerShell, CMD, Git Bash or MSYS2 shell can compile a
-C application when a suitable compiler is available. The shell does not decide
+C++ application when a suitable compiler is available. The shell does not decide
 which compiler you must use.
 
 For the [PowerShell example](api.md#compile-and-run-on-windows), make Windows
-GCC available as `gcc`. If necessary, install a native Windows GCC toolchain
+G++ available as `g++`. If necessary, install a native Windows MinGW-w64 toolchain
 following [MSYS2's installation instructions](https://www.msys2.org/). Use a
-64-bit Windows compiler, not a Linux/WSL compiler or the MSYS `/usr/bin/gcc`.
+64-bit Windows compiler, not a Linux/WSL compiler or the MSYS `/usr/bin/g++`.
 
 If you already have the tested MINGW64 compiler in `C:\msys64\mingw64\bin`,
 add it to **this PowerShell session** and check its version:
 
 ```powershell
 $env:Path = "C:\msys64\mingw64\bin;$env:Path"
-gcc --version
+g++ --version
 ```
 
 Adjust that directory if your compiler is installed elsewhere. MSYS2 also
 provides other [compiler environments](https://www.msys2.org/docs/environments/);
 the concrete compatibility checks below used MINGW64.
 
-#### Tested C application compatibility
+#### Tested C++ application compatibility
 
 The downloaded **Windows v6.1.0 SDK** was tested with the documentation's
-`demo.c`, the packaged headers, `libhybrid-pq-cp-abe_dll.lib`, and its two runtime
+`demo.cpp`, the packaged headers, `libhybrid-pq-cp-abe_dll.lib`, and its two runtime
 DLLs. Every successful check compiled the application, ran AC17 setup, key
 generation, encryption and decryption, and compared the recovered file byte for
 byte. The library itself was not rebuilt.
 
 | Shell | Compiler | Compile and file round trip |
 | --- | --- | --- |
-| Ordinary CMD | MSYS2 MinGW-w64 GCC 15.2.0 | Passed |
-| Windows PowerShell 5.1 | Same GCC | Passed |
-| PowerShell 7 | Same GCC | Passed |
-| Git Bash | Same GCC, compiler directory first in `PATH` | Passed |
-| MSYS2 MINGW64 Bash | Same GCC | Passed |
+| Ordinary CMD | MSYS2 MinGW-w64 G++ 15.2.0 | Passed |
+| Windows PowerShell 5.1 | Same G++ | Passed |
+| PowerShell 7 | Same G++ | Passed |
+| Git Bash | Same G++, compiler directory first in `PATH` | Passed |
+| MSYS2 MINGW64 Bash | Same G++ | Passed |
 | CMD with the MSVC developer environment initialized | MSVC x64 | Passed |
 
-GCC linked directly to the SDK's existing DLL import `.lib`; generating a
-different import library was not necessary for this C example. These checks
-cover the public **C API with shared-library linking**. They do not establish
+G++ linked directly to the SDK's existing DLL import `.lib`; generating a
+different import library was not necessary for this C++ example. These checks
+cover the public **native API with shared-library linking**. They do not establish
 compatibility with the SDK's static C++ archive or every third-party compiler.
 
 For Git Bash, put the compiler directory first **inside the shell** before
@@ -330,13 +330,13 @@ compiling, so Git's bundled tools do not take precedence:
 
 ```sh
 export PATH="/c/msys64/mingw64/bin:$PATH"
-gcc --version
+g++ --version
 ```
 
-With the SDK path assigned to `SDK`, the corresponding C compilation command is:
+With the SDK path assigned to `SDK`, the corresponding C++ compilation command is:
 
 ```sh
-g++ -std=c++17 -DUSE_DLL -I"$SDK/include" demo.c "$SDK/lib/libhybrid-pq-cp-abe_dll.lib" -o demo.exe
+g++ -std=c++17 -DUSE_DLL -I"$SDK/include" demo.cpp "$SDK/lib/libhybrid-pq-cp-abe_dll.lib" -o demo.exe
 ```
 
 Use a Bash SDK path such as `/c/Users/alex/Downloads/...`, and keep the two
