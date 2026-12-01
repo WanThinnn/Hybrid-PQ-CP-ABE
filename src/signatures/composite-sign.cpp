@@ -221,27 +221,69 @@ namespace signature_keys
 
 extern "C"
 {
-    int digital_signature_export_key(const HCPABESignatureKey *key,unsigned char **encoded,size_t *encoded_len) {
-        if(!pqc::output(encoded,encoded_len) || !key) return HCPABE_ERR_INVALID_PARAM;
-        try {
-            auto data=signature_keys::encode(*key); auto output=pqc::allocate(data.size());
-            if(!output) return HCPABE_ERR_MEMORY;
-            std::memcpy(output.get(),data.data(),data.size()); *encoded_len=data.size(); *encoded=output.release(); return 0;
-        } catch(const std::bad_alloc &) { return HCPABE_ERR_MEMORY; } catch(...) { return HCPABE_ERR_INVALID_KEY; }
+    int digital_signature_export_key(const HCPABESignatureKey *key, unsigned char **encoded, size_t *encoded_len)
+    {
+        if (!pqc::output(encoded, encoded_len) || !key)
+            return HCPABE_ERR_INVALID_PARAM;
+        try
+        {
+            auto data = signature_keys::encode(*key);
+            auto output = pqc::allocate(data.size());
+            if (!output)
+                return HCPABE_ERR_MEMORY;
+            std::memcpy(output.get(), data.data(), data.size());
+            *encoded_len = data.size();
+            *encoded = output.release();
+            return 0;
+        }
+        catch (const std::bad_alloc &)
+        {
+            return HCPABE_ERR_MEMORY;
+        }
+        catch (...)
+        {
+            return HCPABE_ERR_INVALID_KEY;
+        }
     }
-    int digital_signature_import_key(const unsigned char *encoded,size_t encoded_len,HCPABESignatureKey **key) {
-        if(!key) return HCPABE_ERR_INVALID_PARAM; *key=nullptr;
-        if(!encoded || encoded_len>16384) return HCPABE_ERR_INVALID_KEY;
-        try { auto result=signature_keys::decode(encoded,encoded_len); *key=result.release(); return 0; }
-        catch(const std::bad_alloc &) { return HCPABE_ERR_MEMORY; } catch(...) { return HCPABE_ERR_INVALID_KEY; }
+    int digital_signature_import_key(const unsigned char *encoded, size_t encoded_len, HCPABESignatureKey **key)
+    {
+        if (!key)
+            return HCPABE_ERR_INVALID_PARAM;
+        *key = nullptr;
+        if (!encoded || encoded_len > 16384)
+            return HCPABE_ERR_INVALID_KEY;
+        try
+        {
+            auto result = signature_keys::decode(encoded, encoded_len);
+            *key = result.release();
+            return 0;
+        }
+        catch (const std::bad_alloc &)
+        {
+            return HCPABE_ERR_MEMORY;
+        }
+        catch (...)
+        {
+            return HCPABE_ERR_INVALID_KEY;
+        }
     }
-    int digital_signature_key_public(const HCPABESignatureKey *key,int *algorithm,unsigned char **pk,size_t *pk_len) {
-        const bool ok=pqc::output(pk,pk_len); if(algorithm) *algorithm=-1;
-        if(!ok || !key || !algorithm || reinterpret_cast<void *>(algorithm)==reinterpret_cast<void *>(pk) ||
-            reinterpret_cast<void *>(algorithm)==reinterpret_cast<void *>(pk_len)) return HCPABE_ERR_INVALID_PARAM;
-        const auto &data=signature_keys::public_key(*key); auto result=pqc::allocate(data.size());
-        if(!result) return HCPABE_ERR_MEMORY; std::memcpy(result.get(),data.data(),data.size());
-        *algorithm=signature_keys::algorithm(*key); *pk_len=data.size(); *pk=result.release(); return 0;
+    int digital_signature_key_public(const HCPABESignatureKey *key, int *algorithm, unsigned char **pk, size_t *pk_len)
+    {
+        const bool ok = pqc::output(pk, pk_len);
+        if (algorithm)
+            *algorithm = -1;
+        if (!ok || !key || !algorithm || reinterpret_cast<void *>(algorithm) == reinterpret_cast<void *>(pk) ||
+            reinterpret_cast<void *>(algorithm) == reinterpret_cast<void *>(pk_len))
+            return HCPABE_ERR_INVALID_PARAM;
+        const auto &data = signature_keys::public_key(*key);
+        auto result = pqc::allocate(data.size());
+        if (!result)
+            return HCPABE_ERR_MEMORY;
+        std::memcpy(result.get(), data.data(), data.size());
+        *algorithm = signature_keys::algorithm(*key);
+        *pk_len = data.size();
+        *pk = result.release();
+        return 0;
     }
     int digital_signature_generate_keypair(int algorithm, unsigned char **pk, size_t *pk_len,
                                            HCPABESignatureKey **key)

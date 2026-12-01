@@ -3,5 +3,5 @@
 
 namespace hcpabe_cli
 {
-int runSignatureCommand(int argc, char *argv[]);
+    int runSignatureCommand(int argc, char *argv[]);
 } // namespace hcpabe_cli

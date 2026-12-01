@@ -6,8 +6,8 @@
 
 namespace hcpabe_cli
 {
-void printUsage();
-bool printCommandHelp(const std::string &name);
-int invalidCommandArguments(const std::string &name);
-void printCovercryptHelp(std::ostream &out);
+    void printUsage();
+    bool printCommandHelp(const std::string &name);
+    int invalidCommandArguments(const std::string &name);
+    void printCovercryptHelp(std::ostream &out);
 } // namespace hcpabe_cli

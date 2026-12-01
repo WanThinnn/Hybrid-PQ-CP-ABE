@@ -7,6 +7,6 @@
 
 namespace hcpabe_cli
 {
-bool isBufferCommand(const std::string &name);
-int runBufferCommand(const CommandContext &context);
+    bool isBufferCommand(const std::string &name);
+    int runBufferCommand(const CommandContext &context);
 } // namespace hcpabe_cli

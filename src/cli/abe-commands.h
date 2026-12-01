@@ -7,6 +7,6 @@
 
 namespace hcpabe_cli
 {
-bool isAbeCommand(const std::string &name);
-int runAbeCommand(const CommandContext &context);
+    bool isAbeCommand(const std::string &name);
+    int runAbeCommand(const CommandContext &context);
 } // namespace hcpabe_cli

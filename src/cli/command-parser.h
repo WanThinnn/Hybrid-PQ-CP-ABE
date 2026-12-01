@@ -8,18 +8,18 @@
 
 namespace hcpabe_cli
 {
-struct CommandContext
-{
-    std::vector<std::string> args;
-    bool legacyPqc = false;
-    std::string signingOption;
-    int aesBits = 256;
-    int mlDsa = 87;
-    bool explicitAes = false;
-    bool explicitDsa = false;
-    CPABEScheme scheme = CPABE_SCHEME_AC17;
-    bool useSignature = false;
-};
+    struct CommandContext
+    {
+        std::vector<std::string> args;
+        bool legacyPqc = false;
+        std::string signingOption;
+        int aesBits = 256;
+        int mlDsa = 87;
+        bool explicitAes = false;
+        bool explicitDsa = false;
+        CPABEScheme scheme = CPABE_SCHEME_AC17;
+        bool useSignature = false;
+    };
 
-int run(int argc, char *argv[]);
+    int run(int argc, char *argv[]);
 } // namespace hcpabe_cli
