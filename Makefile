@@ -497,11 +497,14 @@ $(COVERCRYPT_TEST): $(COVERCRYPT_TEST_SRC) $(PROJECT_HEADERS) $(STATIC_LIB) $(CO
 
 $(STATIC_LIBS_GCC): | $(DEPS_READY)
 
-$(CORE_OBJ_DIR)/%.o: %.cpp $(COMMON_HEADERS) Makefile $(DEPS_READY)
+# GCC/Clang emit exact per-translation-unit dependencies via -MMD -MP.
+# Keep dependency staging order-only so cache validation never makes every
+# object stale, and let the generated .d files decide which headers matter.
+$(CORE_OBJ_DIR)/%.o: %.cpp Makefile | $(DEPS_READY)
 	@mkdir -p $(CORE_OBJ_DIR)
 	$(CXX) $(CXXFLAGS) -c "$<" -o "$@"
 
-$(MAIN_OBJ_DIR)/%.o: %.cpp $(COMMON_HEADERS) $(CLI_HEADERS) Makefile $(DEPS_READY)
+$(MAIN_OBJ_DIR)/%.o: %.cpp Makefile | $(DEPS_READY)
 	@mkdir -p $(MAIN_OBJ_DIR)
 	$(CXX) $(CXXFLAGS) $(CLI_CXXFLAGS) -c "$<" -o "$@"
 
