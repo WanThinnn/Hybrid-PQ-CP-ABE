@@ -244,9 +244,17 @@ FORCE_VERSION:
 $(VERSION_HEADER): $(VERSION_FILE) scripts/generate-version-header.py FORCE_VERSION
 	@$(VERSION_PYTHON) scripts/generate-version-header.py "$(VERSION_FILE)" "$@"
 
-.PHONY: all clean deps clean-deps pdf-deps executable install shared static benchmark-bridge help test test-composite tests abi-info vault test-vault clean-vault
+.PHONY: all clean deps clean-deps pdf-deps executable install python-install shared static benchmark-bridge help test test-composite test-signature-hardening tests abi-info vault test-vault clean-vault
 
-all: static shared executable
+# Install the editable Python bindings from locally built native binaries only.
+# The active Python environment determines where the package is installed.
+PYTHON ?= $(VERSION_PYTHON)
+python-install:
+	@$(PYTHON) bindings/python/stage_local.py
+	$(PYTHON) -m pip install --no-index --no-deps --no-build-isolation --editable ./bindings/python
+
+# Build test executables with the SDK; test targets run prebuilt artifacts only.
+all: static shared executable $(COVERCRYPT_TEST) $(PARAMS_TEST) $(SIGNATURE_LEGACY_TEST)
 	@echo "================================================================"
 	@echo " Native build complete"
 	@echo " Platform : $(PLATFORM)"
@@ -273,12 +281,13 @@ endif
 tests: test
 test: test-signature-hardening
 
-test-composite: shared
+test-composite:
+	@$(VERSION_PYTHON) scripts/check-build-artifacts.py "$(SHARED_LIB)"
 	$(VERSION_PYTHON) tests/test_composite_signature.py "$(SHARED_LIB)"
 
 # Focused acceptance for signature integration; no benchmark/fuzzing.
-.PHONY: test-signature-hardening
-test-signature-hardening: shared $(SIGNATURE_LEGACY_TEST)
+test-signature-hardening:
+	@$(VERSION_PYTHON) scripts/check-build-artifacts.py "$(SHARED_LIB)" "$(SIGNATURE_LEGACY_TEST)"
 	"$(SIGNATURE_LEGACY_TEST)" vendor/pqc-underskrift/tests/fixtures/sample.pdf tests/fixtures/covercrypt-legacy.json
 	$(VERSION_PYTHON) tests/test_signature_abi.py "$(SHARED_LIB)"
 	$(VERSION_PYTHON) tests/test_pdf_signature_negative.py "$(SHARED_LIB)"
@@ -288,18 +297,19 @@ help:
 	@echo "================================================================"
 	@echo "             Hybrid CP-ABE Library Makefile"
 	@echo "================================================================"
-	@echo "  make -j8             Incremental parallel build"
+	@echo "  make -j8             Incremental parallel build (SDK and native test executables)"
 	@echo "  make deps -j8        Build/check 6 native dependencies in parallel"
 	@echo "  make pdf-deps        Build/check pqc-underskrift alone (external-composite)"
 	@echo "  make clean-deps      Remove dependency build cache"
 	@echo "  make static          Build only the static library"
 	@echo "  make shared          Build only the shared library"
 	@echo "  make executable      Build only the CLI"
-	@echo "  make install         Install the CLI, public headers, and native libraries (PREFIX=...)"
+	@echo "  make install         Install prebuilt CLI, headers, and libraries only (PREFIX=...)"
+	@echo "  make python-install  Install editable Python SDK from local native build (PYTHON=...)"
 	@echo "  make benchmark-bridge Build the benchmark-only primitive bridge"
-	@echo "  make test -j8        Build incrementally and run tests"
+	@echo "  make test -j8        Run tests using prebuilt artifacts only"
 	@echo "  make test-composite  Check native Composite signing and RFC 10073 vectors"
-	@echo "  make tests -j8       Alias for make test -j8"
+	@echo "  make tests -j8       Alias for make test -j8 (no build)"
 	@echo "  make vault -j8       Build Vault on Linux against the current shared core"
 	@echo "  make test-vault -j8  Test Linux build and Vault HTTP service in Docker"
 	@echo "  make clean-vault     Remove only Linux Vault plugin build output"
@@ -457,7 +467,8 @@ $(SHARED_LIB): $(SHARED_OBJS) $(WIN_STATIC_DEPS) $(CIRCL_IMPORT_LIB) $(CIRCL_DLL
 
 executable: $(EXEC) $(PUBLISHED_CIRCL_DLL) $(PUBLISHED_CIRCL_COMPAT_DLL)
 
-install: $(EXEC) static shared $(CIRCL_DLL) $(CIRCL_IMPORT_LIB) $(CIRCL_COMPAT_DLL) $(CIRCL_COMPAT_IMPORT_LIB)
+# Install prebuilt artifacts only. Use `make` first if any are missing.
+install:
 	@powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/install-cli.ps1 -Executable "$(EXEC)" -Runtime "$(CIRCL_DLL)" -LegacyRuntime "$(CIRCL_COMPAT_DLL)" -IncludeDirectory "$(INC_DIR)" -StaticLibrary "$(LIB_DIR)/libhybrid-pq-cp-abe.lib" -SharedLibrary "$(LIB_DIR)/libhybrid-pq-cp-abe.dll" -SharedImportLibrary "$(LIB_DIR)/libhybrid-pq-cp-abe_dll.lib" -RuntimeImportLibrary "$(CIRCL_IMPORT_LIB)" -LegacyRuntimeImportLibrary "$(CIRCL_COMPAT_IMPORT_LIB)" $(if $(strip $(PREFIX)),-Prefix "$(PREFIX)") $(if $(filter 0,$(UPDATE_PATH)),-SkipPathUpdate)
 
 benchmark-bridge:
@@ -486,7 +497,8 @@ $(PARAMS_TEST): $(PARAMS_TEST_SRC) $(PROJECT_HEADERS) $(STATIC_LIB) $(CIRCL_IMPO
 $(SIGNATURE_LEGACY_TEST): $(SIGNATURE_LEGACY_SRC) $(PROJECT_HEADERS) $(STATIC_LIB) $(CIRCL_IMPORT_LIB) $(CIRCL_DLL) | $(BUILD_DIR) $(MAIN_OBJ_DIR)
 	$(CXX) $(CXXFLAGS) /Fo"$(subst /,\,$(MAIN_OBJ_DIR))\\" /Fe:"$(subst /,\,$@)" $(SIGNATURE_LEGACY_SRC) $(LDFLAGS) "$(subst /,\,$(STATIC_LIB))" "$(subst /,\,$(CIRCL_IMPORT_LIB))" $(WIN_SYSTEM_LIBS)
 
-test: $(EXEC) $(COVERCRYPT_TEST) $(PARAMS_TEST) $(PUBLISHED_CIRCL_DLL) $(PUBLISHED_CIRCL_COMPAT_DLL)
+test:
+	@$(VERSION_PYTHON) scripts/check-build-artifacts.py "$(EXEC)" "$(COVERCRYPT_TEST)" "$(PARAMS_TEST)" "$(SHARED_LIB)" "$(CIRCL_DLL)" "$(CIRCL_COMPAT_DLL)"
 	@python tests/run_native_tests.py "$(EXEC)" "$(COVERCRYPT_TEST)" "$(PARAMS_TEST)"
 
 else
@@ -558,7 +570,12 @@ executable: $(EXEC)
 PREFIX ?= /usr/local
 bindir ?= $(PREFIX)/bin
 
-install: $(EXEC) static shared
+# Installation must not trigger dependency builds (especially under sudo).
+install:
+	@test -f "$(EXEC)" || { echo "Missing executable: $(EXEC). Run 'make' first." >&2; exit 1; }
+	@test -f "$(STATIC_LIB)" || { echo "Missing static library: $(STATIC_LIB). Run 'make' first." >&2; exit 1; }
+	@test -f "$(SHARED_LIB)" || { echo "Missing shared library: $(SHARED_LIB). Run 'make' first." >&2; exit 1; }
+	@test -n "$(wildcard $(INC_DIR)/hybrid_pq_cp_abe/*.h)" || { echo "Missing public headers. Run 'make' first." >&2; exit 1; }
 	install -d "$(DESTDIR)$(bindir)" "$(DESTDIR)$(PREFIX)/include/hybrid_pq_cp_abe" "$(DESTDIR)$(PREFIX)/lib"
 	install -m 755 "$(EXEC)" "$(DESTDIR)$(bindir)/pq-cp-abe"
 	install -m 644 $(wildcard $(INC_DIR)/hybrid_pq_cp_abe/*.h) "$(DESTDIR)$(PREFIX)/include/hybrid_pq_cp_abe/"
@@ -600,7 +617,8 @@ $(SIGNATURE_LEGACY_TEST): $(SIGNATURE_LEGACY_SRC) $(PROJECT_HEADERS) $(STATIC_LI
 	@mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) $(SIGNATURE_LEGACY_SRC) $(STATIC_LIB) -o "$@" $(LDFLAGS)
 
-test: $(EXEC) $(COVERCRYPT_TEST) $(PARAMS_TEST)
+test:
+	@$(VERSION_PYTHON) scripts/check-build-artifacts.py "$(EXEC)" "$(COVERCRYPT_TEST)" "$(PARAMS_TEST)" "$(SHARED_LIB)"
 	@python3 tests/run_native_tests.py "$(EXEC)" "$(COVERCRYPT_TEST)" "$(PARAMS_TEST)"
 
 -include $(DEPFILES)

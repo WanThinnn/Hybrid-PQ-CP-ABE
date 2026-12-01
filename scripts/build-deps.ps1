@@ -343,11 +343,11 @@ function Build-Rabe {
     $RabeHeader = Join-Path $DepIncludeDir "rabe_ffi.h"
 
     if (Test-DependencyCache "rabe" $Fingerprint @($OutLib, (Join-Path $DepLibDir 'rabe_ffi.dll'), $RabeHeader)) {
-        Write-Host "==> SDK AC17 CP-ABE FFI: cached"
+        Write-Host "==> AC17 FFI: cached"
         return
     }
 
-    Write-Host "==> SDK AC17 CP-ABE FFI ($InnerJobs jobs, target=$RustTarget)"
+    Write-Host "==> AC17 FFI ($InnerJobs jobs, target=$RustTarget)"
     Remove-Item $Work, $DepLibDir, $DepIncludeDir -Recurse -Force -ErrorAction SilentlyContinue
     New-Item -ItemType Directory -Force -Path $DepLibDir, $DepIncludeDir | Out-Null
 
@@ -378,7 +378,7 @@ function Build-Rabe {
         $env:CARGO_PROFILE_RELEASE_LTO = $OldLto
         $env:CARGO_PROFILE_RELEASE_PANIC = $OldPanic
     }
-    if ($LASTEXITCODE -ne 0) { throw "SDK AC17 CP-ABE FFI build failed" }
+    if ($LASTEXITCODE -ne 0) { throw "AC17 FFI build failed" }
 
     $Release = Join-Path $Work "$RustTarget\release"
     $BuiltLib = Join-Path $Release "rabe_ffi.lib"

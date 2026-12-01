@@ -93,7 +93,9 @@ publish: $(MODULE) $(SDK_FILES) | $(READY)
 	@for directory in api abe primitives runtime models utils signatures user_profile; do mkdir -p $(LIB_DIR)/$$directory; install -m 644 bindings/wasm/$$directory/*.mjs $(LIB_DIR)/$$directory/; done
 	@rm -f $(LIB_DIR)/api/signatures.mjs
 
-test: all
+# Run tests against prebuilt, published artifacts only; no compilation.
+test:
+	@python3 scripts/check-build-artifacts.py "$(MODULE)" "$(STATIC)" "$(LIB_DIR)/hybrid-pq-cp-abe.mjs" "$(LIB_DIR)/hybrid-pq-cp-abe.wasm" "$(LIB_DIR)/circl_ffi.wasm" "$(LIB_DIR)/tkn20.wasm" "$(LIB_DIR)/wasm_exec.js" "$(LIB_DIR)/loader.mjs" "$(LIB_DIR)/api.mjs" "$(LIB_DIR)/pq_cp_abe.mjs" "$(LIB_DIR)/signatures/index.mjs"
 	node tests/wasm/smoke.mjs
 	node tests/wasm/modern-api.mjs
 	node tests/wasm/oop.mjs

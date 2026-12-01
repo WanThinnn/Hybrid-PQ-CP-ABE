@@ -89,7 +89,7 @@ plaintext = abe.decrypt_and_verify(user_key, keys.verification_key, ciphertext)
 assert plaintext == b"Signed document"
 ~~~
 
-`setup_with_signing()` generates an **additional server/agency** signing/verification keypair; it does not sign the generated ABE keys. Use `decrypt_and_verify` to obtain verified plaintext. Plain `decrypt` is **not** a substitute for signature verification on signed ciphertext.
+`setup_with_signing()` generates an **additional server/agency** signing/verification keypair; it does not sign the generated ABE keys. The matching `encrypt_and_sign()` / `decrypt_and_verify()` pair is the **authority/server signed-payload workflow**, not the default Data Owner identity flow. Use `SignatureKey` or `UserProfile` when the Data Owner should control its own signing identity. Use `decrypt_and_verify` to obtain verified plaintext. Plain `decrypt` is **not** a substitute for signature verification on signed ciphertext.
 
 For user-submitted signed PDFs, use `abe.keygen_with_signing(...)` and pass
 `user.signer` to `abe.encrypt_and_sign_document(...)`. The agency signing secret

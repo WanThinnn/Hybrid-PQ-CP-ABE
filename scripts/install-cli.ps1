@@ -13,6 +13,20 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+# Validate everything before creating directories or copying any files.
+$requiredArtifacts = @(
+    $Executable, $Runtime, $LegacyRuntime, $StaticLibrary, $SharedLibrary,
+    $SharedImportLibrary, $RuntimeImportLibrary, $LegacyRuntimeImportLibrary
+)
+foreach ($artifact in $requiredArtifacts) {
+    if (-not (Test-Path -LiteralPath $artifact -PathType Leaf)) {
+        throw "Missing build artifact: $artifact. Run 'make' first."
+    }
+}
+if (-not (Test-Path -LiteralPath $IncludeDirectory -PathType Container) -or
+    -not (Get-ChildItem -LiteralPath $IncludeDirectory -Filter '*.h' -Recurse -File | Select-Object -First 1)) {
+    throw "Missing public headers in $IncludeDirectory. Run 'make' first."
+}
 $prefixPath = [IO.Path]::GetFullPath($Prefix)
 $bin = Join-Path $prefixPath 'bin'
 $include = Join-Path $prefixPath 'include'

@@ -201,7 +201,7 @@ signature; `require_current_revision=True` requires final revision coverage.
 ordered intermediates and anchor, with no general path discovery/revocation.
 
 See [PDF signing](../../post-quantum-digital-signature/README.md),
-[examples](../../sdk/examples/sign-and-encrypt-pdf.md) and
+[PDF workflow guide](../../post-quantum-digital-signature/README.md) and
 [errors](../../sdk/reference/errors.md). File document operations refuse overwrite.
 
 ### Functional equivalent and low-level key/profile call signatures { #complete-signatureprofile-call-signatures }

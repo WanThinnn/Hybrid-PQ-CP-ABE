@@ -1,4 +1,4 @@
-# SDK AC17 CP-ABE FFI
+# AC17 FFI
 
 SDK-owned Rust/C bridge to the MIT-licensed RABE backend in `vendor/rabe`.
 This crate exposes **AC17 CP-ABE only**. The backend is a Cargo path dependency

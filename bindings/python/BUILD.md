@@ -25,11 +25,16 @@ adds tools that are missing or too old.
 ### **Linux / macOS**
 
 Use the same Unix shell for setup, activation, the native build and Python
-commands. **Check only:**
+commands. **Check and activate tools in the current Bash/Zsh terminal:**
 
 ```sh
-./configure
+. ./scripts/configure-env.sh
 ```
+
+Alternatively, `./configure` performs a check in a child process and cannot change
+the calling terminal's environment. The sourced wrapper keeps the selected Go,
+Rust and build-tool paths in the current shell after a successful check and also
+validates Python >= 3.10, pip, setuptools >= 77 and wheel.
 
 **If the check passes in this configured shell, skip to Build the native runtime.**
 If setup is needed, install missing tools and generate activation:
@@ -104,6 +109,23 @@ Use `make test -j8` to run the native test suite when needed. It is separate fro
 building or installing the Python package.
 
 ## Install the local Python source
+
+From the repository root, install the Python bindings into the active Python
+interpreter or virtual environment using the locally built native artifacts:
+
+```sh
+make python-install
+```
+
+This is an editable installation from `bindings/python`, not a PyPI download.
+It stages the freshly built platform-native library in `pq_cp_abe/_libs/` so
+an older staged GitHub Release binary cannot take precedence. It does not
+compile the native library; missing artifacts produce an error asking you to
+run `make` first. Pip runs with `--no-index --no-deps --no-build-isolation`,
+so Python, pip, setuptools (>=77) and wheel must already be installed in the
+selected environment. Use `make python-install PYTHON=/path/to/python` to
+select a different interpreter. Do not use `sudo`: activate a virtual
+environment or use a Python environment you can install into.
 
 After the native runtime is built, installing this editable Python wrapper and
 running it do not require the x64 Native Tools terminal. You can use ordinary

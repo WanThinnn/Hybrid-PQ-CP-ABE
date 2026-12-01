@@ -28,6 +28,123 @@ existing signed-payload APIs, which return the original unsigned file bytes.
 The document APIs use `DocumentFormat.PDF` explicitly or by default. Future
 formats need their own adapters; filenames do not select a signature format.
 
+## Complete sign-and-encrypt PDF workflow
+
+Assume the TA has already provisioned:
+
+- `abe_public_key` to the Data Owner.
+- `recipient_key` to a recipient whose attributes satisfy the policy.
+
+The Data Owner creates its signing identity locally, embeds a CMS signature, and
+encrypts the signed PDF under the ABE policy:
+
+```python
+from pathlib import Path
+import time
+
+from pq_cp_abe import (
+    PqCpAbe,
+    Scheme,
+    SignatureKey,
+    SignatureAlgorithm,
+)
+
+abe = PqCpAbe(scheme=Scheme.AC17)
+policy = "finance and admin"
+original_pdf = Path("input.pdf").read_bytes()
+now = int(time.time())
+
+with SignatureKey.generate(
+    SignatureAlgorithm.ML_DSA_87
+) as signer:
+    certificate = signer.issue_certificate(
+        "CN=Finance approver",
+        not_before=now - 60,
+        not_after=now + 3600,
+    )
+
+    ciphertext = abe.encrypt_and_sign_document(
+        abe_public_key,
+        original_pdf,
+        policy,
+        signer=signer,
+        certificate=certificate,
+    )
+
+    Path("report.ct").write_bytes(ciphertext)
+
+    signed_pdf = abe.decrypt_and_verify_document(
+        recipient_key,
+        ciphertext,
+        expected_certificate=certificate,
+    )
+
+    SignatureKey.verify_document(
+        signed_pdf,
+        certificate,
+    )
+
+    Path("signed-report.pdf").write_bytes(signed_pdf)
+```
+
+`signed-report.pdf` contains the embedded CMS signature. The self-issued
+certificate above is only for a local demo; production systems should use their
+real enrollment/trust model.
+
+JavaScript / TypeScript uses the same object flow:
+
+```js
+const signer = await SignatureKey.create({
+  algorithm: SignatureAlgorithm.ML_DSA_87,
+  native: abe.native,
+});
+
+try {
+  const now = Math.floor(Date.now() / 1000);
+  const certificate = signer.issueCertificate({
+    subject: 'CN=Finance approver',
+    notBefore: now - 60,
+    notAfter: now + 3600,
+  });
+
+  const ciphertext = abe.encryptAndSignDocument({
+    publicKey: abePublicKey,
+    document,
+    policy: 'finance and admin',
+    signer,
+    certificate,
+  });
+
+  const signedPdf = abe.decryptAndVerifyDocument({
+    secretKey: recipientKey,
+    ciphertext,
+    expectedCertificate: certificate,
+  });
+
+  signer.verifyDocument({
+    document: signedPdf,
+    expectedCertificate: certificate,
+  });
+} finally {
+  signer.close();
+}
+```
+
+### CLI equivalent
+
+If you already have the ABE public/user key files and a signer certificate, the
+native/Python/Node CLI uses the same document workflow:
+
+```sh
+pq-cp-abe signature_keygen mldsa87 signing.key signing.pub
+pq-cp-abe signature_cert signing.key "CN=Finance approver" signer.der
+pq-cp-abe document_encrypt --scheme ac17 finance_pk.key signing.key signer.der input.pdf "finance and admin" report.ct
+pq-cp-abe document_decrypt admin.key signer.der report.ct signed-report.pdf
+pq-cp-abe document_verify signer.der signed-report.pdf
+```
+
+Document file helpers refuse overwrite, so use a fresh destination.
+
 ## What is signed
 
 The PDF adapter prepares ByteRange and CMS SignedAttrs, then the SDK signs the
@@ -80,6 +197,85 @@ message differs. Migration verifies the old signature, then uses a supplied new
 signing key and matching certificate to create a new embedded signature. It is
 a new signing action, not preservation of the original CMS signing time.
 
+### Detached-signature migration
+
+If an older workflow produced a detached signature over the original PDF bytes,
+verify that exact old signature/context and then create a new embedded PDF
+signature:
+
+```python
+old_context = b"old-approval-v1"
+old_signature = old_signer.sign(original_pdf, context=old_context)
+
+upgraded_pdf = new_signer.update_detached(
+    original_pdf,
+    old_signature,
+    old_signer.public_key,
+    old_signer.algorithm,
+    new_certificate,
+    old_context=old_context,
+)
+
+SignatureKey.verify_document(
+    upgraded_pdf,
+    new_certificate,
+)
+```
+
+### Legacy signed-ciphertext migration
+
+For the older signed-payload format, verify/decrypt the old ciphertext first and
+create a new embedded document signature with the supplied signer:
+
+```python
+migrated_pdf = abe.update_legacy_ciphertext(
+    old_ciphertext,
+    recipient_key,
+    old_verification_key,
+    signer=new_signer,
+    certificate=new_certificate,
+)
+
+SignatureKey.verify_document(
+    migrated_pdf,
+    new_certificate,
+)
+```
+
+JavaScript / TypeScript:
+
+```js
+const upgradedPdf = newSigner.updateDetached({
+  pdf: originalPdf,
+  oldSignature,
+  oldPublicKey: oldSigner.publicKey,
+  oldAlgorithm: oldSigner.algorithm,
+  newCertificate,
+  oldContext,
+});
+
+newSigner.verifyDocument({
+  document: upgradedPdf,
+  expectedCertificate: newCertificate,
+});
+
+const migratedPdf = abe.updateLegacyCiphertext({
+  secretKey: recipientKey,
+  ciphertext: oldCiphertext,
+  oldVerificationKey,
+  signer: newSigner,
+  certificate: newCertificate,
+});
+
+newSigner.verifyDocument({
+  document: migratedPdf,
+  expectedCertificate: newCertificate,
+});
+```
+
+`update_legacy_ciphertext` returns document bytes with the new embedded signature;
+it does not return a newly ABE-encrypted ciphertext.
+
 The adapter supports approval signatures and rejects certification/field-lock
 restrictions whose modification policy is not implemented. Current file helpers
 are bounded-buffer operations, not streaming PDF signing. New document output
@@ -95,9 +291,9 @@ revocation, timestamping services and DOCX signing are not provided by these API
 
 ## Continue
 
-- [Complete sign-and-encrypt PDF example](../sdk/examples/sign-and-encrypt-pdf.md)
-- [User profiles](user-profiles.md)
-- [Trusted/untrusted servers and migration](../sdk/examples/servers-and-migration.md)
+
+- [User profiles and server trust modes](user-profiles.md)
+
 - [Algorithms and key formats](composite-signatures.md)
 - [OpenSSL PKI integration](openssl-pki-integration.md)
 - [Python reference](../bindings/python/api.md), [JavaScript reference](../bindings/wasm/api.md), [C/C++ reference](../native/api.md)

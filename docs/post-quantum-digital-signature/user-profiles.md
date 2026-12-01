@@ -5,8 +5,9 @@ icon: lucide/contact-round
 
 # User profiles
 
-See the [complete profile example](../sdk/examples/user-profiles.md) and
-[PDF signing guide](README.md) for the document workflow.
+This page keeps profile semantics and runnable profile/server workflows together
+so you do not need to jump between a guide and a separate example page. See the
+[PDF signing guide](README.md) for document-format details.
 
 A user profile manages an ABE user decryption key and an independently generated
 user signing keypair. The authority/server signing pair created by setup is
@@ -126,6 +127,98 @@ provisioning route; do not call both expecting them to share a signing identity.
 Both routes generate secrets in the calling process. Attributes authorize ABE
 decryption; certificate enrollment/application checks establish signing identity.
 
+## Persisted profile workflow
+
+The shorter snippets above show the profile API in isolation. A typical user-side
+flow is:
+
+1. Receive an ABE user key from the TA.
+2. Create the profile locally so the signing identity is generated on the user's device.
+3. Enroll the profile's public key/CSR.
+4. Reopen the same profile later to sign or decrypt.
+
+Continuing from the Python `abe_user_key` above:
+
+```python
+from pathlib import Path
+import time
+
+with UserProfile.create(
+    "finance-user",
+    abe_user_key,
+    SignatureAlgorithm.ML_DSA_87,
+) as profile:
+    csr = profile.csr("CN=Finance approver")
+    Path("finance-user.csr").write_bytes(csr)
+
+    approval = profile.sign(
+        b"approval",
+        context=b"approval-v1",
+    )
+
+    assert SignatureKey.verify(
+        b"approval",
+        approval,
+        profile.public_key,
+        profile.algorithm,
+        context=b"approval-v1",
+    )
+
+# Later, in the same user's protected environment:
+with UserProfile("finance-user") as profile:
+    now = int(time.time())
+    certificate = profile.certificate(
+        "CN=Local demo",
+        not_before=now - 60,
+        not_after=now + 3600,
+    )
+
+    signed_pdf = profile.sign_document(
+        Path("input.pdf").read_bytes(),
+        certificate,
+    )
+
+    Path("profile-signed.pdf").write_bytes(signed_pdf)
+```
+
+JavaScript / TypeScript uses the same profile lifecycle:
+
+```js
+const profile = await UserProfile.create({
+  native: abe.native,
+  directory: '/finance-user',
+  abeUserKey,
+  algorithm: SignatureAlgorithm.ML_DSA_87,
+});
+
+try {
+  const now = Math.floor(Date.now() / 1000);
+  const certificate = profile.certificate({
+    subject: 'CN=Finance approver',
+    notBefore: now - 60,
+    notAfter: now + 3600,
+  });
+
+  const signedPdf = profile.signDocument(
+    new Uint8Array(await readFile('input.pdf')),
+    certificate,
+  );
+
+  await writeFile('profile-signed.pdf', signedPdf);
+} finally {
+  profile.close();
+}
+
+const reloaded = await UserProfile.load('/finance-user', {
+  native: abe.native,
+});
+reloaded.close();
+```
+
+The local demo certificate above is not a production identity system. In
+production, enroll the profile's CSR/public key through the actual CA or
+application trust process.
+
 ## Private signing format v1
 
 `signing.key` uses the SDK-specific `HCPASK01` format, not RFC seed serialization
@@ -147,12 +240,50 @@ seed/PKCS#8 interchange remains outside the implemented scope.
 Both server trust modes are implemented and covered by the native/WASM signature
 workflow tests.
 
+Use these snippets with an owner-signed `encrypted` PDF ciphertext and trusted
+certificates already established by the application. `abe_public_key` is the
+public ABE key, `trusted_server_key` belongs only to the explicitly authorized
+trusted server, and `recipient_key` belongs to the final recipient.
+
 ### Trusted server
 
 A trusted server must hold an ABE user key that satisfies the ciphertext policy.
 It decrypts the user's ciphertext, verifies the user's embedded PDF signature,
 adds the server/agency PDF signature as a later PDF revision, and re-encrypts the
 updated document under the requested ABE public key and policy.
+
+Python:
+
+```python
+countersigned = abe.countersign_document(
+    abe_public_key,
+    trusted_server_key,
+    encrypted,
+    "finance and admin",
+    signer=server_signer,
+    user_certificate=owner_cert,
+    server_certificate=server_cert,
+)
+
+final_pdf = abe.decrypt_and_verify_document(
+    recipient_key,
+    countersigned,
+    expected_certificate=server_cert,
+    index=1,
+)
+
+SignatureKey.verify_document(
+    final_pdf,
+    owner_cert,
+    index=0,
+    require_current_revision=False,
+)
+SignatureKey.verify_document(
+    final_pdf,
+    server_cert,
+    index=1,
+)
+```
 
 The native orchestration API is
 `hybrid_cpabe_countersignBuffer_document_with_params`. The resulting PDF keeps
@@ -167,6 +298,34 @@ versioned `HCPACT01` envelope. Recipients first verify that outer server signatu
 with `hybrid_cpabe_verifyBuffer_ciphertext`, recover the original ciphertext, and
 only then perform ABE decryption and verify the user's embedded PDF signature.
 
+Python:
+
+```python
+metadata = b"request-id:example-001"
+
+envelope = server_signer.sign_ciphertext(
+    encrypted,
+    metadata=metadata,
+)
+
+recovered_ciphertext = SignatureKey.verify_ciphertext(
+    envelope,
+    server_signer.public_key,
+    server_signer.algorithm,
+    expected_metadata=metadata,
+)
+
+recovered_pdf = abe.decrypt_and_verify_document(
+    recipient_key,
+    recovered_ciphertext,
+    expected_certificate=owner_cert,
+    index=0,
+)
+```
+
+The recipient verifies the server envelope first. Only after that succeeds does
+it pass the recovered ciphertext to ABE decryption and inner PDF verification.
+
 Signing ciphertext authenticates the ciphertext envelope and its bound metadata;
 it does not claim that the server saw or approved the plaintext PDF.
 
@@ -178,6 +337,53 @@ recipient can verify both PDF revisions independently: the original user's
 signature and the later server signature. For an untrusted-server flow, the
 recipient verifies the outer ciphertext signature first, then decrypts and
 verifies the inner user PDF signature.
+
+### JavaScript / TypeScript
+
+The same two trust modes use the same object boundaries:
+
+```js
+const countersigned = abe.countersignDocument({
+  publicKey: abePublicKey,
+  secretKey: trustedServerKey,
+  ciphertext: encrypted,
+  policy: 'finance and admin',
+  signer: serverSigner,
+  userCertificate: ownerCertificate,
+  serverCertificate,
+});
+
+const finalPdf = abe.decryptAndVerifyDocument({
+  secretKey: recipientKey,
+  ciphertext: countersigned,
+  expectedCertificate: serverCertificate,
+  index: 1,
+});
+
+serverSigner.verifyDocument({
+  document: finalPdf,
+  expectedCertificate: ownerCertificate,
+  index: 0,
+  requireCurrentRevision: false,
+});
+
+const metadata = new TextEncoder().encode('request-id:example-001');
+const envelope = serverSigner.signCiphertext(encrypted, { metadata });
+
+const recoveredCiphertext = serverSigner.verifyCiphertext({
+  envelope,
+  serverPublicKey: serverSigner.publicKey,
+  algorithm: serverSigner.algorithm,
+  expectedMetadata: metadata,
+});
+
+abe.decryptAndVerifyDocument({
+  secretKey: recipientKey,
+  ciphertext: recoveredCiphertext,
+  expectedCertificate: ownerCertificate,
+  index: 0,
+});
+```
 
 The user-profile ABE/document APIs and the server trust-mode workflows are also
 exposed through the current Python/WASM surfaces. `user_profile_decrypt_and_verify`

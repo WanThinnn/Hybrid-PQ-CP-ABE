@@ -278,11 +278,11 @@ build_rabe() (
   local shared_name="librabe_ffi.so"
   [[ "$PLATFORM" == "macos" ]] && shared_name="librabe_ffi.dylib"
   if cache_matches rabe "$fingerprint" "$outlib" "$LIB_DIR/rabe/$shared_name" "$INCLUDE_DIR/rabe/rabe_ffi.h"; then
-    echo "==> SDK AC17 CP-ABE FFI: cached"
+    echo "==> AC17 FFI: cached"
     return
   fi
 
-  echo "==> SDK AC17 CP-ABE FFI ($INNER_JOBS jobs)"
+  echo "==> AC17 FFI ($INNER_JOBS jobs)"
   work="$WORK_DIR/rabe-target"
   rm -rf "$work" "$INCLUDE_DIR/rabe" "$LIB_DIR/rabe"
   mkdir -p "$INCLUDE_DIR/rabe" "$LIB_DIR/rabe"

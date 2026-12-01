@@ -1,5 +1,5 @@
 ---
-title: Download
+title: Download SDK
 description: Download the prebuilt PQ-CP-ABE native SDK for Windows, Linux or macOS.
 icon: lucide/download
 ---

@@ -58,7 +58,7 @@ For a runnable complete example, see the [npm quick-start README](../../../bindi
 
 ### Optional ML-DSA signing
 
-Use `setupWithSigning({mlDsaParameterSet})` to generate additional ML-DSA signing/verification material, `encryptAndSign` to sign during encryption, and `decryptAndVerify` to validate before returning plaintext. **Signing-key setup does not sign the ABE public/master keys.**
+Use `setupWithSigning({mlDsaParameterSet})` to generate additional ML-DSA signing/verification material, `encryptAndSign` to sign during encryption, and `decryptAndVerify` to validate before returning plaintext. Together these are the **authority/server signed-payload workflow**: a service or agency signs under its own identity while encrypting for ABE recipients. They are not the default choice for a Data Owner that should control its own signing identity. **Signing-key setup does not sign the ABE public/master keys.**
 
 For user signing, `abe.keygenWithSigning({masterSecretKey, attributes, algorithm})`
 returns a distinct signer and ABE user key. Pass the signer into
@@ -87,6 +87,74 @@ console.log(bytes.length);
 ~~~
 
 The npm command-line launcher uses Node.js to explicitly bridge files on the real host filesystem. See the [CLI guide](cli.md).
+
+## Browser example — sign a PDF locally
+
+Serve the matching WASM distribution over HTTP(S), preserving the relative
+module, WASM and Go runtime assets. This example uses the distribution's
+`/lib/wasm/loader.mjs`; it does not require a bare npm import in the browser.
+
+```html
+<input id="pdf" type="file" accept="application/pdf">
+<button id="sign" disabled>Sign PDF locally</button>
+<a id="download" hidden>Download signed PDF</a>
+
+<script type="module">
+import {
+  SignatureKey,
+  SignatureAlgorithm,
+} from '/lib/wasm/loader.mjs';
+
+const key = await SignatureKey.create({
+  algorithm: SignatureAlgorithm.ML_DSA_87,
+});
+
+const now = Math.floor(Date.now() / 1000);
+const certificate = key.issueCertificate({
+  subject: 'CN=Local demo',
+  notBefore: now - 60,
+  notAfter: now + 3600,
+});
+
+const input = document.querySelector('#pdf');
+const button = document.querySelector('#sign');
+const link = document.querySelector('#download');
+let url;
+
+button.disabled = false;
+
+button.onclick = async () => {
+  if (!input.files[0]) return;
+
+  const pdf = new Uint8Array(await input.files[0].arrayBuffer());
+  const signed = key.signDocument(pdf, certificate);
+
+  key.verifyDocument({
+    document: signed,
+    expectedCertificate: certificate,
+  });
+
+  if (url) URL.revokeObjectURL(url);
+  url = URL.createObjectURL(
+    new Blob([signed], { type: 'application/pdf' })
+  );
+
+  link.href = url;
+  link.download = 'signed.pdf';
+  link.hidden = false;
+};
+
+window.addEventListener('pagehide', () => {
+  key.close();
+  if (url) URL.revokeObjectURL(url);
+}, { once: true });
+</script>
+```
+
+This demo creates a new signing identity on every load and pins its own
+certificate. A real application must handle enrollment and protected persistence
+explicitly. A WASM profile lives in the selected runtime's virtual filesystem and
+does not automatically survive a browser reload.
 
 ## Modes and defaults
 

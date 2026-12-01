@@ -180,7 +180,7 @@ Generic document fields are `document`/`format`; PDF conveniences and several
 migration/countersign options retain the `pdf` field. Use the exact declarations
 below rather than inferring field names from another binding.
 
-[Browser example](../../sdk/examples/browser.md) ·
+[Browser example](README.md#browser-example-sign-a-pdf-locally) ·
 [PDF guide](../../post-quantum-digital-signature/README.md) ·
 [Errors](../../sdk/reference/errors.md)
 

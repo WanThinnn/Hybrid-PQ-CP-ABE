@@ -2359,7 +2359,7 @@ ML-KEM-768
 
 even though the project separately exposes standalone ML-KEM primitives for multiple ML-KEM parameter sets.
 
-## 6.2 document-signature layer
+## Version 6.2 document-signature layer
 
 The existing signed-payload pipeline remains compatible. The new document
 pipeline embeds PDF CMS first, authenticates the document/policy/parameters in
@@ -2372,6 +2372,6 @@ ciphertext in `HCPACT01`; they do not see or attest the PDF plaintext. Replay
 admission is persistent application state, separate from signature verification.
 
 See [Post-Quantum PDF Signing](../post-quantum-digital-signature/README.md),
-[server examples](../sdk/examples/servers-and-migration.md) and
+[server trust workflows](../post-quantum-digital-signature/user-profiles.md#server-trust-modes-and-recipient-workflow) and
 [wire formats](../native/parameters.md). Neither ML-DSA nor composite signatures
 change the confidentiality assumptions of the selected ABE backend.

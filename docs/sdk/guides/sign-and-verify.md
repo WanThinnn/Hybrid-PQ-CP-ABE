@@ -89,11 +89,72 @@ public key or certificate, algorithm identifier and any non-empty context it use
 
 ## Existing sign-then-encrypt
 
+!!! note "Authority / server workflow"
+    `setup_with_signing` / `setupWithSigning`, `encrypt_and_sign` / `encryptAndSign`,
+    and `decrypt_and_verify` / `decryptAndVerify` are the existing **authority/server
+    signed-payload workflow**. They are useful when a service or agency signs data
+    under its own signing identity while encrypting it for ABE recipients. They are
+    not the recommended default for a Data Owner's independently controlled identity.
+    For user-owned signing, use `SignatureKey`, `UserProfile`, or pass an independent
+    signer into the document APIs.
+
 `setup_with_signing` generates ABE authority keys and an authority signing pair.
 `encrypt_and_sign` authenticates its signed payload before ABE encryption;
 `decrypt_and_verify` checks it and returns the original plaintext. It does not
 append a signature to the returned file. Passing a PDF does not change that.
-Use [the complete example](../examples/sign-and-encrypt.md).
+The complete authority/server example is shown directly below.
+
+### Authority/server signed-payload example
+
+```python
+# `authority` came from setup_with_signing(); `user_key` was issued by the TA.
+message = b"Finance report\x00approved"
+
+encrypted = abe.encrypt_and_sign(
+    authority.public_key,
+    authority.signing_key,
+    message,
+    "finance and admin",
+    aes_key_bits=256,
+    ml_dsa_parameter_set=65,
+)
+
+recovered = abe.decrypt_and_verify(
+    user_key,
+    authority.verification_key,
+    encrypted,
+)
+
+assert recovered == message
+```
+
+JavaScript / TypeScript:
+
+```js
+const message = new TextEncoder().encode('Finance report\0approved');
+
+const encrypted = abe.encryptAndSign({
+  publicKey: authority.publicKey,
+  signingKey: authority.signingKey,
+  plaintext: message,
+  policy: 'finance and admin',
+  aesKeyBits: 256,
+  mlDsaParameterSet: 65,
+});
+
+const recovered = abe.decryptAndVerify({
+  secretKey: userKey,
+  verificationKey: authority.verificationKey,
+  ciphertext: encrypted,
+});
+
+console.assert(
+  new TextDecoder().decode(recovered) === new TextDecoder().decode(message)
+);
+```
+
+This keypair is the authority/server signing identity. Independent Data Owners
+should use `SignatureKey` or `UserProfile` instead.
 
 ## Embedded signatures, certificates and trust
 

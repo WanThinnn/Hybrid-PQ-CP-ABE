@@ -69,6 +69,38 @@ or [PDF signing](../../post-quantum-digital-signature/README.md) when the recove
 PDF must retain an embedded signature.
 
 
+## Complete file workflow
+
+The same API works with file bytes. Continuing from the Python setup above:
+
+```python
+from pathlib import Path
+
+Path("report.txt").write_text(
+    "Finance report: approved budget",
+    encoding="utf-8",
+)
+
+file_ciphertext = abe.encrypt(
+    authority.public_key,
+    Path("report.txt").read_bytes(),
+    "finance and admin",
+    aes_key_bits=256,
+)
+Path("report.ct").write_bytes(file_ciphertext)
+
+Path("recovered.txt").write_bytes(
+    abe.decrypt(user, Path("report.ct").read_bytes())
+)
+
+assert Path("recovered.txt").read_bytes() == Path("report.txt").read_bytes()
+```
+
+The Data Owner needs the ABE public key to encrypt. The recipient needs the ABE
+user key to decrypt. Keep authority-only material at the TA.
+
+For host-file helpers and CLI behavior, see the Python/JavaScript binding guides.
+
 ## JavaScript / TypeScript equivalent
 
 ```js

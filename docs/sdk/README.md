@@ -64,14 +64,17 @@ checkout with `VERSION_FILE=VERSION-DEV` until 6.2 is released.
 PDF is the first document adapter. The document APIs accept an explicit format;
 unsupported formats fail closed. DOCX/OOXML signing is not implemented.
 
-## Examples
+## Guided workflows
 
-Start with [finance report encryption](examples/encrypt-files.md),
-[signed payloads](examples/sign-and-encrypt.md), or a
-[signed and encrypted PDF](examples/sign-and-encrypt-pdf.md).
-Browser, user-profile, primitive and server/migration examples are included in
-the sidebar. Examples select algorithms explicitly rather than relying on the
-different legacy/default choices of each interface.
+The guides now keep explanation and runnable examples together instead of
+splitting them across a separate Examples section. Start with
+[Encrypt and decrypt](guides/encrypt-and-decrypt.md),
+[Sign and verify](guides/sign-and-verify.md),
+[Cryptographic primitives](guides/cryptographic-primitives.md), or
+[Post-Quantum PDF Signing](../post-quantum-digital-signature/README.md).
+Browser code lives in the JavaScript/WASM guide; profile, trusted-server,
+untrusted-server, and migration examples live beside their corresponding PDF
+workflow explanations.
 
 ## API reference
 

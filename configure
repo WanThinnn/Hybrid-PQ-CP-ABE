@@ -15,9 +15,11 @@ for option in "$@"; do
 done
 if [ "$HELP" = 1 ]; then
     printf '%s\n' 'Usage: ./configure [--install] [--wasm]' \
-        'Default: check the native toolchain. --install: install missing host build tools.' \
+        'Default: check native + Python SDK toolchains. --install: install missing host build tools.' \
         '--wasm: check WebAssembly tools; --wasm --install also installs Emscripten and Rust nightly.' \
-        'Windows without Bash: see the PowerShell invocation in docs/native/build.md.'
+        'To configure AND activate the current Bash/Zsh session: . ./scripts/configure-env.sh [--wasm]' \
+        'A directly executed ./configure cannot change its parent terminal environment.' \
+        'Windows: call build/tools/activate.cmd (or activate-wasm.cmd) after configuring.'
     exit 0
 fi
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -134,10 +136,12 @@ check_wasm() {
             missing=1
         fi
     fi
+    if ! python3 "$ROOT/scripts/check-python-toolchain.py"; then missing=1; fi
     if [ "$missing" = 1 ]; then
         echo 'Run ./configure --wasm --install to install missing tools, then activate build/tools/activate-wasm.sh (MSYS2/Unix) or activate-wasm.cmd (cmd).'
         return 1
     fi
+    echo 'To activate WASM tools in this Bash/Zsh terminal: . ./scripts/configure-env.sh --wasm'
     echo 'Ready: make wasm -j8 && make wasm-test -j8'
 }
 refresh_path() {
@@ -354,11 +358,12 @@ if ! make_ok; then
 fi
 if go_ok; then echo "[OK] $(go version)";
 else echo '[MISSING] Go >= 1.24'; missing=1; fi
+if ! python3 "$ROOT/scripts/check-python-toolchain.py"; then missing=1; fi
 if [ "$missing" = 1 ]; then
     echo 'Run ./configure --install to install missing tools.'
     exit 1
 fi
-if [ "$INSTALL" = 1 ]; then echo 'Next: . ./build/tools/activate.sh'; fi
+echo 'To activate toolchain in this terminal: . ./scripts/configure-env.sh'
 echo 'Ready: make deps -j8 && make -j8 && make test -j8'
 exit 0
 
@@ -462,6 +467,14 @@ if (Has-Tool 'make') {
 }
 if (Go-Ready) { Write-Host "[OK] $(& go version)" }
 else { Write-Host '[MISSING] Go >= 1.24'; $Missing = $true }
+$Python = if (Has-Tool 'python') { 'python' } elseif (Has-Tool 'py') { 'py' } else { $null }
+if ($Python) {
+    & $Python (Join-Path $Root 'scripts/check-python-toolchain.py')
+    if ($LASTEXITCODE -ne 0) { $Missing = $true }
+} else {
+    Write-Host '[MISSING] Python >= 3.10, pip, setuptools >= 77 and wheel'
+    $Missing = $true
+}
 $Vs = Find-VisualStudio
 if ($Vs) { Write-Host "[OK] MSVC/MSBuild: $Vs" }
 else { Write-Host '[MISSING] Visual Studio C++ Build Tools'; $Missing = $true }
@@ -470,18 +483,15 @@ if ($Toolchains -notmatch 'x86_64-pc-windows-msvc') {
     Write-Host '[MISSING] x86_64-pc-windows-msvc Rust toolchain'; $Missing = $true
 }
 if ($Missing) { throw 'Toolchain incomplete. Rerun the PowerShell configure command with -Install.' }
-if ($Install) {
-    $Tools = Join-Path $Root 'build\tools'
-    [void][IO.Directory]::CreateDirectory($Tools)
-    $Lines = @('@echo off',
-        ('set "PATH=%SystemRoot%\System32;%SystemRoot%;%PATH%;' + $Msys + '\usr\bin;' + $Msys + '\mingw64\bin;%USERPROFILE%\.cargo\bin;%ProgramFiles%\Go\bin"'),
-        ('call "' + $Vs + '\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64'),
-        'if errorlevel 1 exit /b 1')
-    [IO.File]::WriteAllLines((Join-Path $Tools 'activate.cmd'), $Lines, [Text.Encoding]::ASCII)
-    Write-Host 'Next (x64 cmd): call build\tools\activate.cmd'
-} else {
-    Write-Host 'Check only: activation script was not generated. Rerun the Windows configure command with -Install to generate it.'
-    Write-Host "Alternatively, use an x64 Native Tools prompt; add $Msys\usr\bin and $Msys\mingw64\bin to PATH."
-}
+# Create the activation file after any successful check, even without --install.
+# Calling configure in a child PowerShell process cannot update its parent cmd PATH.
+$Tools = Join-Path $Root 'build\tools'
+[void][IO.Directory]::CreateDirectory($Tools)
+$Lines = @('@echo off',
+    ('set "PATH=%SystemRoot%\System32;%SystemRoot%;%PATH%;' + $Msys + '\usr\bin;' + $Msys + '\mingw64\bin;%USERPROFILE%\.cargo\bin;%ProgramFiles%\Go\bin"'),
+    ('call "' + $Vs + '\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64'),
+    'if errorlevel 1 exit /b 1')
+[IO.File]::WriteAllLines((Join-Path $Tools 'activate.cmd'), $Lines, [Text.Encoding]::ASCII)
+Write-Host 'Next (x64 cmd): call build\tools\activate.cmd'
 Write-Host 'Ready: make deps -j8 && make -j8 && make test -j8'
 # END WINDOWS CONFIGURE
