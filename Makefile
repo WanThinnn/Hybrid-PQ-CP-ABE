@@ -65,7 +65,8 @@ CIRCL_INC_DIR = $(DEPS_INC_DIR)/circl
 SCHEMES_DIR = src/schemes
 CORE_DIR = src/core
 CRYPTO_DIR = src/crypto
-SIGNATURES_DIR = src/signatures
+SECURITY_DIR = src/security
+SECURITY_SOURCE_DIRS = $(addprefix $(SECURITY_DIR)/,keys pki documents profiles workflows)
 CLI_DIR = src/cli
 LIB_DIR = lib
 TEST_DIR = tests/cpp
@@ -83,13 +84,17 @@ SRCS = $(SCHEMES_DIR)/ac17.cpp \
        $(CORE_DIR)/abe-decrypt.cpp \
        $(CORE_DIR)/abe-params.cpp \
        $(CRYPTO_DIR)/ml-dsa.cpp \
-       $(SIGNATURES_DIR)/composite-sign.cpp \
-       $(SIGNATURES_DIR)/user-profile.cpp \
-       $(SIGNATURES_DIR)/user-keys.cpp \
-       $(SIGNATURES_DIR)/pdf-signature.cpp \
-       $(SIGNATURES_DIR)/signature-workflow.cpp \
-       $(SIGNATURES_DIR)/document-adapter.cpp \
-       $(SIGNATURES_DIR)/document-files.cpp \
+       $(SECURITY_DIR)/keys/composite-sign.cpp \
+       $(SECURITY_DIR)/pki/der-internal.cpp \
+       $(SECURITY_DIR)/pki/key-formats.cpp \
+       $(SECURITY_DIR)/pki/pfx-mac-internal.cpp \
+       $(SECURITY_DIR)/pki/certificate-revocation.cpp \
+       $(SECURITY_DIR)/profiles/user-profile.cpp \
+       $(SECURITY_DIR)/workflows/user-keys.cpp \
+       $(SECURITY_DIR)/documents/pdf-signature.cpp \
+       $(SECURITY_DIR)/workflows/signature-workflow.cpp \
+       $(SECURITY_DIR)/documents/document-adapter.cpp \
+       $(SECURITY_DIR)/documents/document-files.cpp \
        $(CRYPTO_DIR)/ml-kem.cpp \
        $(CRYPTO_DIR)/aes-gcm.cpp
 
@@ -98,12 +103,13 @@ CLI_SRCS = $(CLI_DIR)/command-parser.cpp \
            $(CLI_DIR)/command-help.cpp \
            $(CLI_DIR)/abe-commands.cpp \
            $(CLI_DIR)/buffer-commands.cpp \
-           $(CLI_DIR)/signature-commands.cpp
+           $(CLI_DIR)/signature-commands.cpp \
+           $(CLI_DIR)/key-format-commands.cpp
 CLI_HEADERS = $(wildcard $(CLI_DIR)/*.h)
 SOURCE_NAMES = $(notdir $(SRCS:.cpp=))
 CLI_SOURCE_NAMES = $(notdir $(CLI_SRCS:.cpp=))
 
-PROJECT_HEADERS = $(wildcard $(INC_DIR)/hybrid_pq_cp_abe/*.h) $(wildcard $(CRYPTO_DIR)/*.h $(SIGNATURES_DIR)/*.h) $(VERSION_HEADER) $(CORE_DIR)/abe-internal.h
+PROJECT_HEADERS = $(wildcard $(INC_DIR)/hybrid_pq_cp_abe/*.h) $(wildcard $(CRYPTO_DIR)/*.h $(addsuffix /*.h,$(SECURITY_SOURCE_DIRS))) $(VERSION_HEADER) $(CORE_DIR)/abe-internal.h
 RABE_HEADER = $(DEPS_INC_DIR)/rabe/rabe_ffi.h
 OQS_HEADER = $(OQS_INC_DIR)/oqs/oqs.h
 CIRCL_HEADER = $(CIRCL_INC_DIR)/circl_ffi.h
@@ -120,7 +126,7 @@ CRYPTOPP_HEADERS = $(DEPS_INC_DIR)/cryptopp/aes.h $(DEPS_INC_DIR)/cryptopp/gcm.h
 GENERATED_HEADERS = $(RABE_HEADER) $(OQS_HEADER) $(CIRCL_HEADER) $(CRYPTOPP_HEADERS) $(COVERCRYPT_HEADER)
 COMMON_HEADERS = $(PROJECT_HEADERS) $(GENERATED_HEADERS)
 
-vpath %.cpp src $(CLI_DIR) $(SCHEMES_DIR) $(CORE_DIR) $(CRYPTO_DIR) $(SIGNATURES_DIR)
+vpath %.cpp src $(CLI_DIR) $(SCHEMES_DIR) $(CORE_DIR) $(CRYPTO_DIR) $(SECURITY_SOURCE_DIRS)
 
 # Optional compiler cache.
 # Avoid $(shell ...) discovery on Windows: GNU Make for Windows captures shell
@@ -227,6 +233,22 @@ else
 endif
 
 .DEFAULT_GOAL := all
+
+# Focused external interoperability checks against already staged dependencies.
+PFX_INTEROP_SRCS = tests/cpp/pfx_interop_test.cpp $(SECURITY_DIR)/keys/composite-sign.cpp \
+    $(SECURITY_DIR)/pki/der-internal.cpp $(SECURITY_DIR)/pki/pfx-mac-internal.cpp $(SECURITY_DIR)/pki/key-formats.cpp
+.PHONY: test-pfx-interop
+ifeq ($(PLATFORM),windows)
+test-pfx-interop:
+	cmd.exe /c tests\windows\test-pfx-interop.cmd
+else
+PFX_INTEROP_TEST = $(BUILD_DIR)/pfx-interop-test
+$(PFX_INTEROP_TEST): $(PFX_INTEROP_SRCS) $(PROJECT_HEADERS) $(STATIC_LIBS_GCC)
+	@mkdir -p $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) $(PFX_INTEROP_SRCS) $(STATIC_LIBS_GCC) $(LDFLAGS) -o "$@"
+test-pfx-interop: $(PFX_INTEROP_TEST)
+	python3 tests/test_pfx_openssl_interop.py "$<"
+endif
 
 .PHONY: FORCE_DEPS
 FORCE_DEPS:

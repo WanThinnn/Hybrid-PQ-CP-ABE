@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-#include "../crypto/pqc-internal.h"
+#include "../../crypto/pqc-internal.h"
 #include "circl_ffi.h"
 #include "signature-key-internal.h"
+#include "../pki/der-internal.h"
 #include <cryptopp/dsa.h>
 #include <cryptopp/eccrypto.h>
 #include <cryptopp/oids.h>
@@ -16,7 +17,7 @@
 
 using Ecdsa = CryptoPP::ECDSA<CryptoPP::ECP, CryptoPP::SHA384>;
 
-// SDK persistence stores expanded keys explicitly, never as RFC seed keys.
+// OQS signing uses expanded keys; retain seeds for standard private-key exchange.
 struct HCPABECompositeKey
 {
     int algorithm;
@@ -24,6 +25,7 @@ struct HCPABECompositeKey
     std::vector<unsigned char> public_key;
     std::unique_ptr<CryptoPP::ed25519Signer> ed25519;
     CryptoPP::SecByteBlock ed448_seed;
+    CryptoPP::SecByteBlock mldsa_seed;
     std::unique_ptr<Ecdsa::PrivateKey> ecdsa;
     HCPABECompositeKey(int id, pqc::Bytes secret) : algorithm(id), mldsa(std::move(secret)) {}
 };
@@ -138,8 +140,165 @@ namespace signature_keys
     const std::vector<unsigned char> &public_key(const HCPABESignatureKey &key) { return key.public_key; }
     int algorithm(const HCPABESignatureKey &key) { return key.algorithm; }
 
+    CryptoPP::SecByteBlock pkcs8_encode(const HCPABESignatureKey &key)
+    {
+        using namespace key_der;
+        const auto info = algorithm_info(key.algorithm);
+        require(info != nullptr);
+        auto sig = pqc::signature(info->parameter);
+        require(bool(sig));
+        Bytes secret;
+        if (info->traditional == Traditional::None)
+        {
+            secret = key.mldsa_seed.size() ? wrap(0x80, View{key.mldsa_seed.data(), 32}) : wrap(4, View{key.mldsa.get(), sig->length_secret_key});
+        }
+        else
+        {
+            // RFC 10073 requires the original seed; never relabel expanded keys.
+            if (key.mldsa_seed.size() != 32)
+                throw std::domain_error("legacy composite key has no ML-DSA seed");
+            secret.assign(key.mldsa_seed.begin(), key.mldsa_seed.end());
+            if (info->traditional == Traditional::Ed25519)
+            {
+                const auto &ed = static_cast<const CryptoPP::ed25519PrivateKey &>(key.ed25519->GetPrivateKey());
+                secret.insert(secret.end(), ed.GetPrivateKeyBytePtr(), ed.GetPrivateKeyBytePtr() + 32);
+            }
+            else if (info->traditional == Traditional::Ed448)
+                secret.insert(secret.end(), key.ed448_seed.begin(), key.ed448_seed.end());
+            else
+            {
+                CryptoPP::SecByteBlock scalar(48);
+                key.ecdsa->GetPrivateExponent().Encode(scalar.data(), scalar.size());
+                auto ec = seq({integer(1), wrap(4, View{scalar.data(), scalar.size()}),
+                               wrap(0xa0, oid({0x2b, 0x81, 4, 0, 34}))});
+                secret.insert(secret.end(), ec.begin(), ec.end());
+            }
+        }
+        auto encoded = seq({integer(0), signature_identifier(key.algorithm), wrap(4, secret)});
+        return CryptoPP::SecByteBlock(encoded.data(), encoded.size());
+    }
+
+    Key pkcs8_decode(const unsigned char *data, size_t size)
+    {
+        using namespace key_der;
+        require(data && size && size <= 16384);
+        Reader outer(sequence({data, size}));
+        const auto version = number(outer.take(2));
+        require(version <= 1);
+        auto alg_node = outer.next();
+        require(alg_node.tag == 0x30);
+        const int id = signature_algorithm(alg_node.encoded);
+        const auto info = algorithm_info(id);
+        auto sig = pqc::signature(info->parameter);
+        require(bool(sig));
+        View private_key = outer.take(4), expected_public{};
+        if (!outer.empty() && outer.peek() == 0xa0)
+        {
+            // Attributes are outside the supported interchange profile.
+            require(outer.take(0xa0).size == 0);
+        }
+        if (!outer.empty())
+        {
+            expected_public = outer.take(0x81);
+            require(version == 1 && expected_public.size > 1 && *expected_public.data == 0);
+            ++expected_public.data;
+            --expected_public.size;
+        }
+        outer.end();
+        require((version == 1) == (expected_public.size != 0));
+        View mldsa{}, traditional{}, retained_seed{}, both_expanded{};
+        Bytes scalar;
+        if (info->traditional == Traditional::None)
+        {
+            Reader choice(private_key);
+            auto node = choice.next();
+            choice.end();
+            if (node.tag == 0x80)
+            {
+                require(node.value.size == 32);
+                mldsa = retained_seed = node.value;
+            }
+            else if (node.tag == 4)
+            {
+                require(node.value.size == sig->length_secret_key);
+                mldsa = node.value;
+            }
+            else
+            {
+                require(node.tag == 0x30);
+                Reader both(node.value);
+                mldsa = retained_seed = both.take(4);
+                require(mldsa.size == 32);
+                both_expanded = both.take(4);
+                both.end();
+                require(both_expanded.size == sig->length_secret_key);
+            }
+        }
+        else
+        {
+            require(private_key.size > 32);
+            mldsa = retained_seed = {private_key.data, 32};
+            traditional = {private_key.data + 32, private_key.size - 32};
+            if (info->traditional == Traditional::EcdsaP384)
+            {
+                Reader ec(sequence(traditional));
+                require(number(ec.take(2)) == 1);
+                auto raw = ec.take(4);
+                require(raw.size == 48);
+                scalar = raw.bytes();
+                auto curve = ec.take(0xa0);
+                ec.end();
+                auto curve_oid = oid({0x2b, 0x81, 4, 0, 34});
+                require(equal(curve, view(curve_oid)));
+                traditional = view(scalar);
+            }
+            else
+                require(traditional.size == (info->traditional == Traditional::Ed448 ? 57 : 32));
+        }
+        const size_t trad_size = traditional.size;
+        CryptoPP::SecByteBlock encoded(9 + sig->length_public_key + info->public_size + sig->length_secret_key + trad_size + (retained_seed.size ? 32 : 0));
+        std::memcpy(encoded.data(), retained_seed.size ? "HCPASK02" : "HCPASK01", 8);
+        encoded[8] = static_cast<unsigned char>(id);
+        auto pk = encoded.data() + 9;
+        auto sk = pk + sig->length_public_key + info->public_size;
+        require(CIRCL_MLDSA_Key(info->parameter, mldsa.data, mldsa.size, pk, sig->length_public_key, sk, sig->length_secret_key) == 0);
+        if (both_expanded.size)
+            require(CryptoPP::VerifyBufsEqual(sk, both_expanded.data, both_expanded.size));
+        if (trad_size)
+            std::memcpy(sk + sig->length_secret_key, traditional.data, trad_size);
+        if (retained_seed.size)
+            std::memcpy(sk + sig->length_secret_key + trad_size, retained_seed.data, 32);
+        auto trad_pk = pk + sig->length_public_key;
+        if (info->traditional == Traditional::Ed25519)
+        {
+            CryptoPP::ed25519Signer signer(traditional.data);
+            const auto &ed = static_cast<const CryptoPP::ed25519PrivateKey &>(signer.GetPrivateKey());
+            std::memcpy(trad_pk, ed.GetPublicKeyBytePtr(), 32);
+        }
+        else if (info->traditional == Traditional::Ed448)
+            require(CIRCL_Ed448_PublicKey(traditional.data, trad_pk) == 0);
+        else if (info->traditional == Traditional::EcdsaP384)
+        {
+            CryptoPP::DL_GroupParameters_EC<CryptoPP::ECP> params(CryptoPP::ASN1::secp384r1());
+            CryptoPP::Integer d(traditional.data, traditional.size);
+            require(d > CryptoPP::Integer::Zero() && d < params.GetSubgroupOrder());
+            Ecdsa::PrivateKey ec;
+            ec.Initialize(params, d);
+            Ecdsa::PublicKey pub;
+            ec.MakePublicKey(pub);
+            params.GetCurve().EncodePoint(trad_pk, pub.GetPublicElement(), false);
+        }
+        if (expected_public.size)
+            require(equal(expected_public, {pk, sig->length_public_key + info->public_size}));
+        return decode(encoded.data(), encoded.size());
+    }
+
     CryptoPP::SecByteBlock encode(const HCPABESignatureKey &key)
     {
+        // New persisted keys are standard DER. Preserve old seedless composite
+        // profiles internally, since their RFC private key cannot be reconstructed.
+        if (key.mldsa_seed.size() || !composite(key.algorithm))
+            return pkcs8_encode(key);
         const auto info = algorithm_info(key.algorithm);
         auto sig = info ? pqc::signature(info->parameter) : pqc::signature(0);
         if (!sig || key.public_key.size() != sig->length_public_key + info->public_size)
@@ -147,8 +306,8 @@ namespace signature_keys
         const size_t traditional_size = info->traditional == Traditional::Ed25519 ? 32 : info->traditional == Traditional::Ed448   ? 57
                                                                                      : info->traditional == Traditional::EcdsaP384 ? 48
                                                                                                                                    : 0;
-        CryptoPP::SecByteBlock result(9 + key.public_key.size() + sig->length_secret_key + traditional_size);
-        std::memcpy(result.data(), "HCPASK01", 8);
+        CryptoPP::SecByteBlock result(9 + key.public_key.size() + sig->length_secret_key + traditional_size + key.mldsa_seed.size());
+        std::memcpy(result.data(), key.mldsa_seed.size() ? "HCPASK02" : "HCPASK01", 8);
         result[8] = static_cast<unsigned char>(key.algorithm);
         auto out = result.data() + 9;
         std::memcpy(out, key.public_key.data(), key.public_key.size());
@@ -164,13 +323,18 @@ namespace signature_keys
             std::memcpy(out, key.ed448_seed.data(), 57);
         else if (info->traditional == Traditional::EcdsaP384)
             key.ecdsa->GetPrivateExponent().Encode(out, 48);
+        if (key.mldsa_seed.size())
+            std::memcpy(out + traditional_size, key.mldsa_seed.data(), 32);
         return result;
     }
 
     Key decode(const unsigned char *data, size_t size)
     {
-        if (!data || size < 9 || std::memcmp(data, "HCPASK01", 8))
+        if (data && size && data[0] == 0x30)
+            return pkcs8_decode(data, size);
+        if (!data || size < 9 || (std::memcmp(data, "HCPASK01", 8) && std::memcmp(data, "HCPASK02", 8)))
             throw std::invalid_argument("unknown SDK signature key format");
+        const bool seeded = data[7] == '2';
         const int id = data[8];
         const auto info = algorithm_info(id);
         if (!info)
@@ -182,7 +346,7 @@ namespace signature_keys
                                                                                      : info->traditional == Traditional::EcdsaP384 ? 48
                                                                                                                                    : 0;
         const size_t public_size = sig->length_public_key + info->public_size;
-        if (size != 9 + public_size + sig->length_secret_key + traditional_size)
+        if (size != 9 + public_size + sig->length_secret_key + traditional_size + (seeded ? 32 : 0))
             throw std::invalid_argument("incorrect signature key length");
         auto secret = pqc::allocate(sig->length_secret_key);
         if (!secret)
@@ -191,6 +355,15 @@ namespace signature_keys
         Key key(new HCPABESignatureKey(id, std::move(secret)), digital_signature_key_free);
         key->public_key.assign(data + 9, data + 9 + public_size);
         const auto traditional = data + 9 + public_size + sig->length_secret_key;
+        if (seeded)
+        {
+            key->mldsa_seed.Assign(traditional + traditional_size, 32);
+            CryptoPP::SecByteBlock expanded(sig->length_secret_key), pub(sig->length_public_key);
+            if (CIRCL_MLDSA_Key(info->parameter, key->mldsa_seed.data(), 32, pub.data(), pub.size(), expanded.data(), expanded.size()) ||
+                !CryptoPP::VerifyBufsEqual(expanded.data(), key->mldsa.get(), expanded.size()) ||
+                std::memcmp(pub.data(), key->public_key.data(), pub.size()))
+                throw std::invalid_argument("ML-DSA seed mismatch");
+        }
         if (info->traditional == Traditional::Ed25519)
             key->ed25519 = std::make_unique<CryptoPP::ed25519Signer>(traditional);
         else if (info->traditional == Traditional::Ed448)
@@ -227,7 +400,7 @@ extern "C"
             return HCPABE_ERR_INVALID_PARAM;
         try
         {
-            auto data = signature_keys::encode(*key);
+            auto data = signature_keys::pkcs8_encode(*key);
             auto output = pqc::allocate(data.size());
             if (!output)
                 return HCPABE_ERR_MEMORY;
@@ -235,6 +408,10 @@ extern "C"
             *encoded_len = data.size();
             *encoded = output.release();
             return 0;
+        }
+        catch (const std::domain_error &)
+        {
+            return HCPABE_ERR_UNSUPPORTED_FORMAT;
         }
         catch (const std::bad_alloc &)
         {
@@ -305,9 +482,14 @@ extern "C"
             auto secret = pqc::allocate(sig->length_secret_key);
             if (!public_key || !secret)
                 return HCPABE_ERR_MEMORY;
-            if (OQS_SIG_keypair(sig.get(), public_key.get(), secret.get()) != OQS_SUCCESS)
+            CryptoPP::AutoSeededRandomPool seed_rng;
+            CryptoPP::SecByteBlock seed(32);
+            seed_rng.GenerateBlock(seed.data(), seed.size());
+            if (CIRCL_MLDSA_Key(info->parameter, seed.data(), seed.size(), public_key.get(), sig->length_public_key,
+                                secret.get(), sig->length_secret_key) != 0)
                 return HCPABE_ERR_CRYPTO_FAILED;
             auto result = std::make_unique<HCPABECompositeKey>(algorithm, std::move(secret));
+            result->mldsa_seed = std::move(seed);
             unsigned char *traditional_pk = public_key.get() + sig->length_public_key;
             if (info->traditional != Traditional::None)
             {

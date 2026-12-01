@@ -6,6 +6,16 @@ import { join } from 'node:path';
 import { Buffer } from 'node:buffer';
 import { runSelfTest } from './selftest.mjs';
 import { createSignatureApi } from '../../lib/wasm/signatures/index.mjs';
+import { encodeCertificates } from '../../lib/wasm/signatures/formats.mjs';
+
+const keyFormatUsages = new Map([
+  ['signature_export_pkcs8', '<private-key> <output.der>'],
+  ['signature_import_pkcs8', '<input.der> <private-key>'],
+  ['signature_export_pkcs12', '<private-key> <certificate> <output.p12>'],
+  ['signature_import_pkcs12', '<input.p12> <private-key> <certificate> <chain.der>'],
+  ['certificate_check_crl', '<certificate> <issuer> <crl>'],
+  ['certificate_verify_chain_crls', '<leaf> <anchor>'],
+]);
 
 const schemes = new Map([['ac17', 0], ['tkn20', 1], ['covercrypt', 2]]);
 const modes = ['hybridized', 'post_quantum', 'classic'];
@@ -14,6 +24,7 @@ const signatureAlgorithms = new Map([
   ['mldsa44', 44], ['mldsa65', 65], ['mldsa87', 87],
 ]);
 const signatureCommands = new Set([
+  ...keyFormatUsages.keys(),
   'signature_keygen', 'signature_csr', 'signature_cert', 'document_sign', 'document_verify',
   'document_encrypt', 'document_decrypt', 'ciphertext_sign', 'ciphertext_verify',
   'document_countersign', 'document_migrate',
@@ -51,6 +62,7 @@ const fileCommands = new Map([
   }],
 ]);
 const usages = new Map([
+  ...keyFormatUsages,
   ['setup', '<directory-or-prefix>'],
   ['setup_buffer', ''],
   ['genkey_buffer', '<master-key> <attributes>'],
@@ -76,6 +88,10 @@ const usages = new Map([
 ]);
 
 function usage(command) {
+  if (keyFormatUsages.has(command)) return `Usage: pq-cp-abe ${command} ${keyFormatUsages.get(command)}\n` +
+    'Options: --password-file FILE (first UTF-8 line, excluding LF/CRLF; required for PKCS#12),\n' +
+    "         --intermediate FILE (repeat), --crl FILE (repeat; '-' is missing), --at UNIX,\n" +
+    '         --mac-iterations N (PFX export only; default 600000)';
   const options = fieldsByCommand.get(command);
   const positional = `pq-cp-abe ${command} ${usages.get(command)}`.trimEnd();
   const action = actions.get(command.replace(/_buffer$/, ''));
@@ -103,6 +119,9 @@ function help(command) {
     '  Buffers           setup_buffer, genkey_buffer, encrypt_buffer, decrypt_buffer\n' +
     '  CoverCrypt        add_dimension, add_attribute\n' +
     '  Secure Documents  signature_keygen, signature_csr, signature_cert\n' +
+    '  Key Exchange      signature_export_pkcs8, signature_import_pkcs8\n' +
+    '                    signature_export_pkcs12, signature_import_pkcs12\n' +
+    '  Offline CRLs      certificate_check_crl, certificate_verify_chain_crls\n' +
     '                    document_sign, document_verify, document_encrypt, document_decrypt\n' +
     '                    ciphertext_sign, ciphertext_verify, document_countersign, document_migrate\n' +
     '  Info              version, help'
@@ -139,12 +158,19 @@ function parseArguments(args) {
       positional.push(arg.slice(2));
     } else if (arg === '--pqc' || arg === '--allow-old-revision' || [...actions.values()].includes(arg)) {
       flags.add(arg);
-    } else if (['--scheme', '--config', '--mode', '--aes-bits', '--ml-dsa', '--format', '--index', '--at', '--metadata', '--valid-days'].includes(arg) || fields.has(arg)) {
+    } else if (['--scheme', '--config', '--mode', '--aes-bits', '--ml-dsa', '--format', '--index', '--at', '--metadata', '--valid-days', '--password-file', '--intermediate', '--crl', '--mac-iterations'].includes(arg) || fields.has(arg)) {
       const value = args[++index];
       const target = fields.has(arg) ? named : options;
       if (value === undefined || value.startsWith('--')) throw new UsageError(`${arg} requires a value`);
-      if (target.has(arg)) throw new UsageError(`${arg} was specified more than once`);
-      target.set(arg, value);
+      if (arg === '--intermediate' || arg === '--crl') {
+        const values = options.get(arg) ?? []; values.push(value); options.set(arg, values);
+        continue;
+      }
+      if (arg === '--intermediate' || arg === '--crl') target.set(arg, [...(target.get(arg) ?? []), value]);
+      else {
+        if (target.has(arg)) throw new UsageError(`${arg} was specified more than once`);
+        target.set(arg, value);
+      }
     } else if (arg.startsWith('-')) {
       throw new UsageError(`Unknown option: ${arg}`);
     } else {
@@ -155,6 +181,8 @@ function parseArguments(args) {
   const command = aliases.get(invoked) ?? invoked;
   if (!usages.has(command)) throw new UsageError(`Unknown command: ${command ?? '(missing)'}`);
   const fail = message => { throw new UsageError(`${message}\n${usage(command)}`); };
+  if (!keyFormatUsages.has(command) && ['--password-file', '--intermediate', '--crl', '--mac-iterations'].some(option => options.has(option)))
+    fail('Container/CRL options require a container or CRL command');
   const base = command.replace(/_buffer$/, '');
   const action = actions.get(base);
   for (const flag of flags) {
@@ -373,9 +401,115 @@ async function writeNewFile(path, bytes) {
   console.log(`Wrote ${path}`);
 }
 
+async function readPasswordFile(path) {
+  const handle = await open(path, 'r');
+  const buffer = new Uint8Array(1026);
+  try {
+    let length = 0;
+    while (length < buffer.length) {
+      const { bytesRead } = await handle.read(buffer, length, buffer.length - length, null);
+      if (!bytesRead) break;
+      const end = length + bytesRead;
+      const newline = buffer.subarray(length, end).indexOf(10);
+      if (newline !== -1) {
+        length += newline;
+        if (length && buffer[length - 1] === 13) --length;
+        if (length > 1024) throw new Error('Password exceeds 1024 bytes');
+        return buffer.slice(0, length);
+      }
+      length = end;
+    }
+    if (length > 1024) throw new Error('Password exceeds 1024 bytes');
+    return buffer.slice(0, length);
+  } finally {
+    buffer.fill(0);
+    await handle.close();
+  }
+}
+
+async function runKeyFormatCommand(api, { command, operands: args, options }) {
+  const isCrl = command.startsWith('certificate_');
+  const isP12 = command.endsWith('pkcs12');
+  const macIterations = Number(options.get('--mac-iterations') ?? 600000);
+  if (options.has('--mac-iterations') && (command !== 'signature_export_pkcs12' ||
+      !Number.isInteger(macIterations) || macIterations < 1 || macIterations > 1000000))
+    throw new UsageError('--mac-iterations requires PFX export and a value in 1..1000000');
+  const intermediates = options.get('--intermediate') ?? [];
+  const crlPaths = options.get('--crl') ?? [];
+  const passwordFile = options.get('--password-file');
+  if (isCrl && passwordFile !== undefined) throw new UsageError('--password-file is not valid for CRL commands');
+  if (!isCrl && options.has('--at')) throw new UsageError('--at is only valid for verification');
+  if (intermediates.length && !['signature_export_pkcs12', 'certificate_verify_chain_crls'].includes(command)) throw new UsageError('--intermediate is not valid for this command');
+  if (crlPaths.length && command !== 'certificate_verify_chain_crls') throw new UsageError('--crl is not valid for this command');
+  if (intermediates.length > 16 || crlPaths.length > 17) throw new UsageError('Too many certificate/CRL files');
+  if (isP12 && passwordFile === undefined) throw new UsageError('PKCS#12 requires --password-file (empty file allowed)');
+  async function read(path, maximum = 16 * 1024 * 1024) {
+    const handle = await open(path, 'r');
+    try {
+      const info = await handle.stat();
+      if (!info.isFile() || info.size > maximum) throw new Error(`Input exceeds size limit or is not a file: ${path}`);
+      const bytes = new Uint8Array(info.size);
+      let offset = 0;
+      while (offset < bytes.length) {
+        const { bytesRead } = await handle.read(bytes, offset, bytes.length - offset, offset);
+        if (!bytesRead) throw new Error(`Truncated input: ${path}`);
+        offset += bytesRead;
+      }
+      return bytes;
+    } finally { await handle.close(); }
+  }
+  async function load(path) {
+    const encoded = await read(path, 16384);
+    try { return api.importKey(encoded); } finally { encoded.fill(0); }
+  }
+  const password = passwordFile === undefined ? undefined : await readPasswordFile(passwordFile);
+  try {
+    if (isCrl) {
+      const at = options.has('--at') ? BigInt(options.get('--at')) : undefined;
+      const leaf = await read(args[0]), issuer = await read(args[1]);
+      const status = command === 'certificate_check_crl' ? api.checkCertificateCrl({ certificate: leaf, issuer, crl: await read(args[2]), at }) :
+        api.verifyCertificateChainWithCrls({ leaf, anchor: issuer, at,
+          intermediates: await Promise.all(intermediates.map(path => read(path))),
+          crls: await Promise.all(crlPaths.map(path => path === '-' ? new Uint8Array() : read(path))) });
+      console.log(`Revocation status: ${['UNKNOWN', 'GOOD', 'REVOKED'][status]}`);
+      return status === 1 ? 0 : status === 2 ? 3 : 2;
+    }
+    if (command === 'signature_import_pkcs12') {
+      const encoded = await read(args[0]); let identity, exported;
+      try {
+        identity = api.importPkcs12(encoded, { password });
+        exported = identity.key.exportKey();
+        await writeOutputs([[args[1], exported], [args[2], identity.certificate], [args[3], encodeCertificates(identity.certificates)]]);
+      } finally { encoded.fill(0); exported?.fill(0); identity?.key.close(); }
+    } else if (command === 'signature_import_pkcs8') {
+      const encoded = await read(args[0]); let key, exported;
+      try {
+        key = api.importPkcs8(encoded, { password }); exported = key.exportKey();
+        await writeOutputs([[args[1], exported]]);
+      } finally { encoded.fill(0); exported?.fill(0); key?.close(); }
+    } else {
+      const key = await load(args[0]); let encoded;
+      try {
+        if (command === 'signature_export_pkcs8') {
+          encoded = key.exportPkcs8({ password }); await writeOutputs([[args[1], encoded]]);
+        } else {
+          encoded = key.exportPkcs12(await read(args[1]), { password, macIterations,
+            certificates: await Promise.all(intermediates.map(path => read(path))) });
+          await writeOutputs([[args[2], encoded]]);
+        }
+      } finally { encoded?.fill(0); key.close(); }
+    }
+    return 0;
+  } finally { password?.fill(0); }
+}
+
 async function runSignatureCommand(abe, parsed) {
   const { command, operands, options, flags, scheme, aesBits } = parsed;
   const api = createSignatureApi(abe);
+  if (keyFormatUsages.has(command)) {
+    process.exitCode = await runKeyFormatCommand(api, parsed);
+    return;
+  }
   const format = 1; // PDF is the first explicit document adapter.
   const index = Number(options.get('--index') ?? 0);
   if (!Number.isSafeInteger(index) || index < 0) throw new UsageError('--index must be nonnegative');

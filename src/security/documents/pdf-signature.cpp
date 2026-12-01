@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-#include "../crypto/pqc-internal.h"
-#include "signature-key-internal.h"
+#include "../../crypto/pqc-internal.h"
+#include "../keys/signature-key-internal.h"
 #include "pqc-underskrift/pqc_underskrift_ffi.h"
 #include <cryptopp/osrng.h>
 #include <cstring>

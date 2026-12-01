@@ -164,7 +164,9 @@ Verification pins an expected leaf certificate; extraction alone does not confer
 trust. CSR/issuance helpers and restricted ordered-chain verification are
 available, with no automatic path discovery or network CRL/OCSP lookup.
 
-Key handles support SDK-format persistence, not standard seed/PKCS#8 exchange.
+Public SDK 6.2.0 uses SDK-format key persistence. **6.2.1-beta source builds**
+default to PKCS#8 and add password-protected PKCS#8, PKCS#12 and offline CRL checks.
+See [key exchange and offline CRLs](../../post-quantum-digital-signature/offline-pki.md).
 See [algorithm details](../../post-quantum-digital-signature/composite-signatures.md),
 [user profiles](../../post-quantum-digital-signature/user-profiles.md) and
 [PKI integration](../../post-quantum-digital-signature/openssl-pki-integration.md).

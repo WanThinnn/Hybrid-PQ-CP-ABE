@@ -47,7 +47,8 @@ installed runtime version when using new 6.2 commands.
 pq-cp-abe signature_keygen <algorithm> <private-key> <public-key>
 ```
 
-Generate a seven-algorithm signing key in the SDK encoded-key format.
+Generate a seven-algorithm signing key. 6.2.1-beta source builds default to DER
+PKCS#8; public SDK 6.2.0 uses its original SDK key format.
 
 ### signature_csr
 
@@ -133,9 +134,15 @@ Verify a legacy signed ciphertext and emit a newly embedded signed document.
 
 Algorithm names are `mldsa44`, `mldsa65`, `mldsa87`, `mldsa44-ed25519`,
 `mldsa65-ed25519`, `mldsa87-ed448`, `mldsa87-ecdsa-p384`.
-Certificate/CSR files are DER. Signing keys use unencrypted SDK `HCPASK01`, not
-PEM/PKCS#8. `signature_cert` produces a self-signed convenience certificate;
+Certificate/CSR files are DER. Signing keys default to unencrypted DER PKCS#8
+in **6.2.1-beta source builds**; public 6.2.0 uses SDK `HCPASK01`.
+`signature_cert` produces a self-signed convenience certificate;
 use external CA enrollment for a trusted identity.
+
+6.2.1-beta also adds `signature_export_pkcs8`, `signature_import_pkcs8`,
+`signature_export_pkcs12`, `signature_import_pkcs12`, `certificate_check_crl`
+and `certificate_verify_chain_crls` to native/Python/Node CLIs. These are absent
+from public 6.2.0. See [commands, passwords and exit codes](../../post-quantum-digital-signature/offline-pki.md).
 
 `--index` selects a signature; `--allow-old-revision` relaxes final-revision
 coverage only. `--at` takes Unix seconds. `--metadata` must match exactly during

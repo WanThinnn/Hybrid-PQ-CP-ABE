@@ -52,7 +52,7 @@ class UserProfiles(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             for algorithm in [0, 1, 2, 3, 44, 65, 87]:
                 with self.subTest(algorithm=algorithm):
-                    path = Path(temp) / f'user-{algorithm}-hồ-sơ'
+                    path = Path(temp) / f'user-{algorithm}-profile-\u2603'
                     abe = b'ABE bytes are preserved, not re-encoded\0\xff'
                     self.assertEqual(self.lib.user_profile_create(str(path).encode(), abe, len(abe), algorithm), 0)
                     self.assertEqual(base64.b64decode((path / 'user.key').read_bytes(), validate=True), abe)

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-#include "../crypto/pqc-internal.h"
-#include "signature-workflow-internal.h"
+#include "../../crypto/pqc-internal.h"
+#include "../workflows/signature-workflow-internal.h"
 #include "document-adapter.h"
 #include <cryptopp/base64.h>
 #include <filesystem>

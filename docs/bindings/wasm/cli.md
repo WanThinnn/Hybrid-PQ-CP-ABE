@@ -116,7 +116,14 @@ npx @wanthinnn/pq-cp-abe ciphertext_verify --metadata request-123 mldsa65-ed2551
 
 The supported signing selectors are `mldsa44`, `mldsa65`, `mldsa87`, `mldsa44-ed25519`, `mldsa65-ed25519`, `mldsa87-ed448` and `mldsa87-ecdsa-p384`. Advanced commands `document_countersign` and `document_migrate` expose the trusted-server and legacy-migration workflows. Verification supports `--index`, `--at` and `--allow-old-revision`; `--metadata` binds application request metadata to an outer ciphertext signature.
 
-The CLI reads/writes real host files while cryptographic work runs in WASM. Signing private-key exports are unencrypted SDK expanded-key data. `signature_cert` is only a self-signed convenience flow; production PKIX/revocation and replay tracking remain outside the CLI.
+The CLI reads/writes real host files while cryptographic work runs in WASM.
+**6.2.1-beta source builds** default to DER PKCS#8 signing keys and add
+`signature_export_pkcs8`, `signature_import_pkcs8`, `signature_export_pkcs12`,
+`signature_import_pkcs12`, `certificate_check_crl` and `certificate_verify_chain_crls`.
+Public SDK 6.2.0 has none of these additions and retains its old key format.
+See [key exchange and offline CRLs](../../post-quantum-digital-signature/offline-pki.md)
+for passwords, certificate chains, CRL ordering and exit codes. `signature_cert`
+remains a self-signed convenience flow; application trust and replay policy remain explicit.
 
 ## Full SDK and 6.2 document workflows
 

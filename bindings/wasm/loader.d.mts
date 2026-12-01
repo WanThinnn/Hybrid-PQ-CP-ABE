@@ -16,6 +16,20 @@ export type SignatureAlgorithmValue = 0 | 1 | 2 | 3 | 44 | 65 | 87;
 export const DocumentFormat: Readonly<{ PDF: 1 }>;
 export type DocumentFormatValue = typeof DocumentFormat[keyof typeof DocumentFormat];
 export type UnixSeconds = number | bigint;
+export const RevocationStatus: Readonly<{ UNKNOWN: 0; GOOD: 1; REVOKED: 2 }>;
+export type RevocationStatusValue = 0 | 1 | 2;
+export interface Pkcs12Identity {
+  /** Owned key: close explicitly. Certificates do not imply trust or path order. */
+  key: SignatureKey; certificate: Uint8Array; certificates: Uint8Array[];
+}
+export interface CrlCheckOptions {
+  certificate: Uint8Array; issuer: Uint8Array; crl?: Uint8Array; at?: UnixSeconds;
+}
+export interface ChainCrlOptions {
+  leaf: Uint8Array; anchor: Uint8Array; intermediates?: Uint8Array[];
+  /** One CRL per non-anchor certificate; empty entries yield UNKNOWN. */
+  crls: Uint8Array[]; at?: UnixSeconds;
+}
 export interface CertificateOptions {
   subject: string; notBefore: UnixSeconds; notAfter: UnixSeconds; isCa?: boolean;
 }
@@ -35,6 +49,8 @@ export class SignatureKey {
     publicKey?: Uint8Array; secretKey?: Uint8Array; parameterSet?: MlDsaParameterValue; verificationOnly?: boolean });
   static create(options?: SignatureKeyOptions): Promise<SignatureKey>;
   static fromEncoded(encoded: Uint8Array, options?: ModuleCreationOptions & { native?: NativeModule }): Promise<SignatureKey>;
+  static fromPkcs8(encoded: Uint8Array, options?: ModuleCreationOptions & { native?: NativeModule; password?: Uint8Array }): Promise<SignatureKey>;
+  static fromPkcs12(encoded: Uint8Array, options: ModuleCreationOptions & { native?: NativeModule; password: Uint8Array }): Promise<Pkcs12Identity>;
   static fromMlDsa(keys: KeyPair & { parameterSet?: MlDsaParameterValue }, options?: ModuleCreationOptions & { native?: NativeModule }): Promise<SignatureKey>;
   verify(options: Parameters<SignatureApi['verify']>[0]): boolean;
   verifyDocument(options: Parameters<SignatureApi['verifyDocument']>[0]): SignatureAlgorithmValue;
@@ -43,10 +59,15 @@ export class SignatureKey {
   pdfCertificate(pdf: Uint8Array, options?: { index?: number }): Uint8Array;
   verifyCsr(options: Parameters<SignatureApi['verifyCsr']>[0]): void;
   verifyCertificateChain(options: Parameters<SignatureApi['verifyCertificateChain']>[0]): void;
+  checkCertificateCrl(options: CrlCheckOptions): RevocationStatusValue;
+  verifyCertificateChainWithCrls(options: ChainCrlOptions): RevocationStatusValue;
   verifyCiphertext(options: Parameters<SignatureApi['verifyCiphertext']>[0]): Uint8Array;
   readonly publicKey: Uint8Array; readonly algorithm: SignatureAlgorithmValue;
   close(): void;
   exportKey(): Uint8Array;
+  /** DER; omit password for plaintext, pass empty bytes for encrypted empty password. */
+  exportPkcs8(options?: { password?: Uint8Array | null }): Uint8Array;
+  exportPkcs12(certificate: Uint8Array, options: { password: Uint8Array; certificates?: Uint8Array[]; macIterations?: number }): Uint8Array;
   sign(message: Uint8Array, options?: { context?: Uint8Array }): Uint8Array;
   csr(subject: string): Uint8Array;
   issueCertificate(options: CertificateOptions & {
@@ -94,6 +115,8 @@ export interface SignatureApi {
   createUserKeys(options: { secretKey: Uint8Array; algorithm?: SignatureAlgorithmValue }): UserSigningKeys;
   generateKey(options?: { algorithm?: SignatureAlgorithmValue }): SignatureKey;
   importKey(encoded: Uint8Array): SignatureKey;
+  importPkcs8(encoded: Uint8Array, options?: { password?: Uint8Array }): SignatureKey;
+  importPkcs12(encoded: Uint8Array, options: { password: Uint8Array }): Pkcs12Identity;
   importMlDsa(options: KeyPair & { parameterSet?: MlDsaParameterValue }): SignatureKey;
   createUserProfile(options: { directory: string; abeUserKey: Uint8Array; algorithm?: SignatureAlgorithmValue }): UserProfile;
   loadUserProfile(directory: string): UserProfile;
@@ -105,6 +128,8 @@ export interface SignatureApi {
   pdfCertificate(pdf: Uint8Array, options?: { index?: number }): Uint8Array;
   documentCertificate(document:Uint8Array,options?:{format?:DocumentFormatValue;index?:number}):Uint8Array;
   verifyCertificateChain(options: { leaf: Uint8Array; anchor: Uint8Array; intermediates?: Uint8Array[]; at?: UnixSeconds }): void;
+  checkCertificateCrl(options: CrlCheckOptions): RevocationStatusValue;
+  verifyCertificateChainWithCrls(options: ChainCrlOptions): RevocationStatusValue;
   verifyCiphertext(options: { envelope: Uint8Array; serverPublicKey: Uint8Array;
     algorithm: SignatureAlgorithmValue; expectedMetadata?: Uint8Array }): Uint8Array;
   decryptPdf(options: RevisionOptions & { abeUserKey: Uint8Array; ciphertext: Uint8Array;

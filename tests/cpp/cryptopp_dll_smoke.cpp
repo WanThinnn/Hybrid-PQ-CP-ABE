@@ -27,7 +27,7 @@ int main() {
         rng.GenerateBlock(digest, sizeof(digest));
         if (CryptoPP::FIPS_140_2_ComplianceEnabled()) return 3;
         if (CryptoPP::GetPowerUpSelfTestStatus() != CryptoPP::POWER_UP_SELF_TEST_PASSED) return 4;
-        std::puts("PASS: Crypto++ DLL AES/SHA256/RNG and power-up self-tests");
+        std::puts("PASS: Crypto++ AES/SHA256/RNG and power-up self-tests");
         return 0;
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';

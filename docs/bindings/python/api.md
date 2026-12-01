@@ -185,7 +185,7 @@ loading a different DLL. Older libraries can still serve their existing APIs.
 | Family | Contract |
 | --- | --- |
 | `SignatureKey.generate`, `from_ml_dsa`, `from_encoded` | Own a signing handle; use a context manager or `close()` |
-| `public_key`, `algorithm`, `export` | Raw public key/selector; export is unencrypted SDK expanded secret data |
+| `public_key`, `algorithm`, `export` | Raw public key/selector; 6.2.1-beta source builds export DER PKCS#8, while public 6.2.0 uses SDK expanded keys |
 | `signer.sign`, `SignatureKey.verify` | Detached signature with explicit context; invalid signature returns false |
 | `csr`, `verify_csr`, `issue_certificate` | DER PKCS#10/X.509; caller handles enrollment and trust |
 | `sign_document`, `verify_document`, `document_certificate` | Explicit document adapter, currently PDF; extraction is not trust |
@@ -194,6 +194,18 @@ loading a different DLL. Older libraries can still serve their existing APIs.
 | `sign_ciphertext`, `verify_ciphertext` | Untrusted-server outer envelope with exact expected metadata |
 | `update_detached`, `update_legacy_ciphertext` | Verify old data, then create a new embedded signature |
 | `UserProfile` | Separate ABE and user signing keys; native protected directory |
+
+**6.2.1-beta — source build only:** `export_pkcs8` / `from_pkcs8` exchange DER
+keys with optional password encryption; `export_pkcs12` / `from_pkcs12` exchange
+one identity and additional certificates. `from_pkcs12` returns `Pkcs12Identity`
+with `key`, `certificate`, `certificates`, `close()` and a context manager.
+`check_certificate_crl` and `verify_certificate_chain_with_crls` return
+`RevocationStatus.UNKNOWN`, `.GOOD` or `.REVOKED`; errors raise exceptions.
+
+`export_pkcs12(..., mac_iterations=600000)` uses RFC 9879 PBMAC1 with
+PBKDF2-HMAC-SHA256 and HMAC-SHA256. Private-key PBES2 parameters are unchanged.
+Public SDK 6.2.0 does not include these additions. See
+[key exchange and offline CRLs](../../post-quantum-digital-signature/offline-pki.md).
 
 Certificates are DER bytes; times are Unix seconds. `index=0` selects the first
 signature; `require_current_revision=True` requires final revision coverage.
@@ -236,6 +248,8 @@ document_certificate(document, *, format=DocumentFormat.PDF, index=0)
 
 ```python
 verify_certificate_chain(leaf, anchor, *, intermediates=(), at=None)
+check_certificate_crl(certificate, issuer, crl, *, at=None)
+verify_certificate_chain_with_crls(leaf, anchor, *, crls, intermediates=(), at=None)
 ```
 
 ```python
@@ -261,6 +275,10 @@ SignatureKey.generate(algorithm=SignatureAlgorithm.ML_DSA_87)
 SignatureKey.from_ml_dsa(public_key, secret_key, parameter_set=87)
 SignatureKey.from_encoded(encoded)
 SignatureKey.export()
+SignatureKey.export_pkcs8(*, password=None)
+SignatureKey.from_pkcs8(encoded, *, password=b'')
+SignatureKey.export_pkcs12(certificate, *, password, certificates=(), mac_iterations=600000)
+SignatureKey.from_pkcs12(encoded, *, password)
 SignatureKey.sign(message, *, context=b'')
 SignatureKey.csr(subject)
 SignatureKey.issue_certificate(subject, *, not_before, not_after, is_ca=False, subject_public_key=None, subject_algorithm=None, issuer_certificate=None)

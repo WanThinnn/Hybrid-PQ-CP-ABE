@@ -8,10 +8,12 @@ icon: lucide/library
 
 Build policy-controlled encryption, detached signatures and signed PDF workflows
 with the native C/C++ library, Python bindings or JavaScript/TypeScript WASM API.
-This section covers the **6.2 development feature set**. Stable download buttons
-and the site version badge still follow `VERSION`; a stable 6.1 package does not
-necessarily contain the new 6.2 exports. Build from the matching development
-checkout with `VERSION_FILE=VERSION-DEV` until 6.2 is released.
+This section covers the 6.2 APIs and **6.2.1-beta source-only additions**.
+The public **6.2.0 SDK does not include default PKCS#8 signing keys, PKCS#12
+exchange or offline CRL validation**. Clone the updated source and build matching
+native/WASM binaries and bindings with `VERSION_FILE=VERSION-DEV` to use them.
+Stable download buttons and the site version badge continue to follow `VERSION`.
+See [key exchange and offline CRLs](../post-quantum-digital-signature/offline-pki.md).
 
 ## Choose a workflow
 

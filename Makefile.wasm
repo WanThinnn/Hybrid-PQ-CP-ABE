@@ -15,19 +15,20 @@ AR := emar
 JOBS ?= 8
 CPPFLAGS := -Iinclude -I$(DEPS_DIR)/include -I$(DEPS_DIR)/include/liboqs -Ibindings/ffi/circl/include -Ibindings/wasm
 CXXFLAGS := -O2 -std=c++17 -fwasm-exceptions -MMD -MP
-SRCS := src/hybrid-pq-cp-abe.cpp $(wildcard src/core/*.cpp src/schemes/*.cpp src/crypto/*.cpp src/signatures/*.cpp) bindings/wasm/circl.cpp
+SRCS := src/hybrid-pq-cp-abe.cpp $(wildcard src/core/*.cpp src/schemes/*.cpp src/crypto/*.cpp src/security/*/*.cpp) bindings/wasm/circl.cpp
 OBJS := $(patsubst %.cpp,$(BUILD_DIR)/obj/%.o,$(SRCS))
 CLI_SRCS := src/main.cpp \
             src/cli/command-parser.cpp \
             src/cli/command-help.cpp \
             src/cli/abe-commands.cpp \
             src/cli/buffer-commands.cpp \
-            src/cli/signature-commands.cpp
+            src/cli/signature-commands.cpp \
+            src/cli/key-format-commands.cpp
 CLI_OBJS := $(patsubst %.cpp,$(BUILD_DIR)/obj/%.o,$(CLI_SRCS))
 DEPS := $(DEPS_DIR)/lib/cryptopp/libcryptopp.a $(DEPS_DIR)/lib/rabe/librabe_ffi.a $(DEPS_DIR)/lib/covercrypt/libcovercrypt_ffi.a $(DEPS_DIR)/lib/liboqs/liboqs.a
 PDF_LIB := $(DEPS_DIR)/lib/pqc-underskrift/libpqc_underskrift_ffi.a
 DEPS += $(PDF_LIB)
-HEADERS := $(wildcard include/hybrid_pq_cp_abe/*.h src/crypto/*.h src/signatures/*.h src/cli/*.h) src/core/abe-internal.h bindings/ffi/circl/include/circl_ffi.h
+HEADERS := $(wildcard include/hybrid_pq_cp_abe/*.h src/crypto/*.h src/security/*/*.h src/cli/*.h) src/core/abe-internal.h bindings/ffi/circl/include/circl_ffi.h
 HEADERS += bindings/ffi/pqc-underskrift/include/pqc_underskrift_ffi.h
 MODULE := $(BUILD_DIR)/hybrid-pq-cp-abe.mjs
 SDK_FILES := bindings/wasm/loader.mjs bindings/wasm/api.mjs bindings/wasm/pq_cp_abe.mjs bindings/wasm/loader.d.mts $(wildcard bindings/wasm/api/*.mjs bindings/wasm/abe/*.mjs bindings/wasm/primitives/*.mjs bindings/wasm/runtime/*.mjs bindings/wasm/models/*.mjs bindings/wasm/utils/*.mjs)
@@ -101,6 +102,9 @@ test:
 	node tests/wasm/oop.mjs
 	node tests/wasm/cli.mjs
 	node tests/wasm/signatures.mjs
+	node tests/wasm/key-formats.mjs
+	node tests/wasm/offline-pki-bindings.mjs
+	node tests/wasm/password-file.mjs
 	node tests/wasm/signature-negative.mjs
 	node tests/wasm/document-facade.mjs
 	node tests/wasm/user-keys.mjs

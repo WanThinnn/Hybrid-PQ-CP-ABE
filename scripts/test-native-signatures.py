@@ -27,7 +27,7 @@ def main():
     for script in ("test_composite_signature.py", "test_user_profile.py", "test_pdf_signature_native.py"):
         subprocess.run([sys.executable, str(ROOT / "tests" / script), str(library)],
                        cwd=ROOT, env=env, check=True)
-    for pattern in ("test_public_exports.py", "test_pdf_signatures.py", "test_user_profile.py", "test_document_facade.py"):
+    for pattern in ("test_public_exports.py", "test_pdf_signatures.py", "test_user_profile.py", "test_document_facade.py", "test_offline_pki.py"):
         subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "bindings/python/tests",
                         "-p", pattern, "-v"], cwd=ROOT, env=env, check=True)
     subprocess.run([sys.executable, str(ROOT / "tests/test_signature_cli_native.py"), str(cli)],

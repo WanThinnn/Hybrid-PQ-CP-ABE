@@ -10,7 +10,7 @@ For class-based signing of arbitrary bytes or files, start with
 [Sign and verify](../sdk/guides/sign-and-verify.md); for embedded signatures, see
 the [Post-Quantum PDF Signing guide](README.md).
 
-The native module in `src/signatures/composite-sign.cpp` supports seven
+The native module in `src/security/keys/composite-sign.cpp` supports seven
 explicit algorithm selectors. No automatic fallback or downgrade is performed.
 
 | Mode | Algorithm | Selector | Backend |
@@ -92,13 +92,15 @@ use it after free, and do not free it during another call.
 Private-key handles have process-local ownership. Persist them with
 `digital_signature_export_key` / `digital_signature_import_key` (Python
 `SignatureKey.export` / `from_encoded`, JS `exportKey` / `importKey`), or use
-[user profiles](user-profiles.md). The unencrypted `HCPASK01` SDK format stores
-expanded keys; it is not standard seed/PKCS#8 serialization. Protect exported
+[user profiles](user-profiles.md). **6.2.1-beta source builds** default to
+unencrypted DER PKCS#8; public 6.2.0 uses legacy `HCPASK01` expanded keys. Protect exported
 bytes as secrets. No additional wrapping key is generated.
-liboqs supplies expanded ML-DSA keys, while RFC 10073
-private-key serialization requires a 32-byte ML-DSA seed. Expanded keys are
-not presented as RFC seed keys. No global RNG replacement is used to recover
-seeds. Expanded ML-DSA buffers are securely erased on free; Crypto++ secblocks
+RFC 10073 private-key serialization requires the original 32-byte ML-DSA seed.
+6.2.1-beta retains it for new keys; a CIRCL bridge handles seed expansion/public
+derivation while signing and verification remain in liboqs. Seedless legacy
+composites remain usable but cannot be exported as standard private keys.
+See [key exchange and offline CRLs](offline-pki.md). No global RNG is replaced.
+Expanded ML-DSA buffers are securely erased on free; Crypto++ secblocks
 manage the traditional secrets, and the Ed448 Go bridge clears its expanded
 private-key buffers after calls.
 

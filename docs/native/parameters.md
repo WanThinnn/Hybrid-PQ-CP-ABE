@@ -122,7 +122,8 @@ legacy defaults, parameter tampering, truncation and policy denial.
 
 | Format | Purpose | Authentication |
 | --- | --- | --- |
-| `HCPASK01` | Unencrypted SDK signing-key persistence | Import validates key structure and pair consistency; protect storage |
+| PKCS#8 DER | Default signing-key persistence in 6.2.1-beta source builds | Import validates key structure and pair consistency; absent from public 6.2.0 |
+| `HCPASK01` | Legacy SDK signing-key persistence (public 6.2.0) | Still readable in the beta; seedless composites cannot be exported as standard private keys |
 | `HCPADOC1` | Signed document packet inside V3 ABE | Context `HCPABE-DOCUMENT-PAYLOAD-V1`; binds format, signing selector, scheme, AES size, policy and signed document |
 | `HCPACT01` | Signed opaque ciphertext envelope | Context `HCPABE-CIPHERTEXT-V1`; binds selector, exact metadata and ciphertext |
 

@@ -37,6 +37,19 @@ def main():
         call("signature_keygen", "mldsa65-ed25519", "doc-signing.key", "doc-signing.pub")
         call("signature_csr", "doc-signing.key", "CN=CLI Test", "doc.csr")
         call("signature_cert", "--valid-days", "2", "doc-signing.key", "CN=CLI Test", "doc.der")
+        (work / "password-plain.txt").write_bytes(b"  example-password \t")
+        for index, ending in enumerate((b"\n", b"\r\n", b"\nignored second line")):
+            (work / "password-lines.txt").write_bytes(b"  example-password \t" + ending)
+            call("signature_export_pkcs8", "doc-signing.key", f"protected-{index}.der",
+                 "--password-file", "password-lines.txt")
+            call("signature_import_pkcs8", f"protected-{index}.der", f"restored-{index}.key",
+                 "--password-file", "password-plain.txt")
+            assert (work / f"restored-{index}.key").read_bytes() == (work / "doc-signing.key").read_bytes()
+            call("signature_export_pkcs12", "doc-signing.key", "doc.der", f"identity-{index}.p12",
+                 "--password-file", "password-lines.txt")
+            call("signature_import_pkcs12", f"identity-{index}.p12", f"pfx-{index}.key",
+                 f"pfx-{index}.der", f"chain-{index}.der", "--password-file", "password-plain.txt")
+            assert (work / f"pfx-{index}.key").read_bytes() == (work / "doc-signing.key").read_bytes()
         call("document_sign", "doc-signing.key", "doc.der", "sample.pdf", "signed.pdf")
         assert "Signature valid:" in call("document_verify", "doc.der", "signed.pdf").stdout
 

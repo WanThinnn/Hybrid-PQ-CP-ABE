@@ -57,6 +57,7 @@ jobs:
         run: |
           python -m pip install PyYAML
           python tests/test_workflow_compatibility.py
+          python tests/test_password_file_readers.py
 
       - name: Generate and validate third-party license bundle
         run: bash scripts/gen-third-party-licenses.sh --all
@@ -206,6 +207,23 @@ jobs:
           python -m unittest discover -s tests -p test_version_header.py -v
           python scripts/package-release.py --platform ${{ matrix.platform }} --arch ${{ matrix.arch }}
 
+      - name: Install pinned OpenSSL for PBMAC1 compatibility tests
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          # Test-only tool; it is not linked into or shipped with the SDK.
+          git clone --depth 1 --branch openssl-3.6.0 https://github.com/openssl/openssl.git "$RUNNER_TEMP/openssl-pbmac1-source"
+          cd "$RUNNER_TEMP/openssl-pbmac1-source"
+          ./Configure --prefix="$RUNNER_TEMP/openssl-pbmac1" --libdir=lib no-shared no-tests
+          make -j4
+          make install_sw
+          echo "$RUNNER_TEMP/openssl-pbmac1/bin" >> "$GITHUB_PATH"
+
+      - name: Verify RFC 9879 vectors and OpenSSL PFX interoperability
+        if: runner.os == 'Linux'
+        shell: bash
+        run: make test-pfx-interop
+
       - name: Test 6.2 native and Python signature workflows
         shell: bash
         env:
@@ -280,6 +298,8 @@ jobs:
       - name: Build, package and test the extracted WebAssembly SDK
         run: |
           source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          node tests/wasm/offline-pki-bindings.mjs
+          node tests/wasm/password-file.mjs
           make wasm -j4
           make wasm-test
           python -m unittest discover -s tests -p test_release_package.py

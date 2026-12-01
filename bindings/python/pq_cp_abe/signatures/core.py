@@ -13,6 +13,7 @@ from ..models import Scheme
 from ..user_profile import SignatureAlgorithm, DocumentFormat
 from ..utils.errors import check_status
 from ..utils.validation import data, text
+from .formats import RevocationStatus, Pkcs12Identity, split_certificates
 
 
 @contextmanager
@@ -81,6 +82,49 @@ def verify_certificate_chain(leaf, anchor, *, intermediates=(), at=None):
                      *_buffer(anchor), verification_time(at)), "signature_certificate_verify_chain")
 
 
+def check_certificate_crl(certificate, issuer, crl, *, at=None):
+    """Check one offline direct complete CRL. Separately establish issuer trust.
+
+    UNKNOWN never means approved; malformed or unauthentic input raises AbeError.
+    An empty CRL, a stale CRL or one without nextUpdate yields UNKNOWN.
+    """
+    status = c.c_int(RevocationStatus.UNKNOWN)
+    check_status(get_function("signature_certificate_check_crl")(*_buffer(certificate), *_buffer(issuer),
+        *_buffer(crl), verification_time(at), c.byref(status)), "signature_certificate_check_crl")
+    return RevocationStatus(status.value)
+
+
+def verify_certificate_chain_with_crls(leaf, anchor, *, crls, intermediates=(), at=None):
+    """Validate the explicit chain, then one CRL per non-anchor edge in order.
+
+    Empty bytes represent a missing CRL. Require GOOD before approving a signer.
+    """
+    crls = tuple(crls)
+    intermediates = tuple(intermediates)
+    if len(crls) > 17 or len(intermediates) > 16:
+        raise ValueError("Too many certificate/CRL entries")
+    buffers = [data(crl) for crl in crls]
+    pointers = (c.c_void_p * len(crls))(*(c.cast(value, c.c_void_p) for value in buffers))
+    lengths = (c.c_size_t * len(crls))(*(len(crl) for crl in crls))
+    status = c.c_int(RevocationStatus.UNKNOWN)
+    with certificate_chain(intermediates) as chain:
+        check_status(get_function("signature_certificate_verify_chain_with_crls")(*_buffer(leaf), *chain,
+            *_buffer(anchor), pointers if crls else None, lengths if crls else None, len(crls),
+            verification_time(at), c.byref(status)), "signature_certificate_verify_chain_with_crls")
+    return RevocationStatus(status.value)
+
+
+def _secret_output(name, *args):
+    pointer, length = c.POINTER(c.c_ubyte)(), c.c_size_t()
+    try:
+        check_status(get_function(name)(*args, c.byref(pointer), c.byref(length)), name)
+        return c.string_at(pointer, length.value)
+    finally:
+        if pointer:
+            c.memset(pointer, 0, length.value)
+            get_function("freeBuffer")(pointer)
+
+
 def verify_ciphertext(envelope, server_public_key, algorithm, *, expected_metadata=b""):
     """Verify server's outer signature BEFORE passing returned ciphertext to ABE.
 
@@ -122,6 +166,8 @@ class SignatureKey:
     pdf_certificate = staticmethod(pdf_certificate)
     verify_csr = staticmethod(verify_csr)
     verify_certificate_chain = staticmethod(verify_certificate_chain)
+    check_certificate_crl = staticmethod(check_certificate_crl)
+    verify_certificate_chain_with_crls = staticmethod(verify_certificate_chain_with_crls)
     verify_ciphertext = staticmethod(verify_ciphertext)
 
     def __init__(self, handle, public_key, algorithm):
@@ -167,7 +213,7 @@ class SignatureKey:
             raise
 
     def export(self):
-        """Unencrypted SDK format; contains secret expanded keys, not PKCS#8."""
+        """Export unencrypted DER PKCS#8. Protect these secret bytes."""
         with self._lock:
             self._require_open()
             pointer,length=c.POINTER(c.c_ubyte)(),c.c_size_t()
@@ -178,6 +224,64 @@ class SignatureKey:
             finally:
                 if pointer:
                     c.memset(pointer,0,length.value)
+                    get_function("freeBuffer")(pointer)
+
+    @classmethod
+    def from_pkcs8(cls, encoded, *, password=b""):
+        """Import DER PrivateKeyInfo/OneAsymmetricKey or PBES2 EncryptedPrivateKeyInfo."""
+        handle = c.c_void_p()
+        check_status(get_function("digital_signature_import_pkcs8")(*_buffer(encoded), *_buffer(password),
+            c.byref(handle)), "digital_signature_import_pkcs8")
+        try:
+            algorithm = c.c_int()
+            public = _outputs("digital_signature_key_public", handle, c.byref(algorithm))
+            return cls(handle, public, algorithm.value)
+        except BaseException:
+            get_function("digital_signature_key_free")(handle)
+            raise
+
+    def export_pkcs8(self, *, password=None):
+        """Export DER. None is plaintext; bytes (including empty) enable PBES2."""
+        with self._lock:
+            self._require_open()
+            return _secret_output("digital_signature_export_pkcs8", self._handle,
+                *_buffer(b"" if password is None else password), int(password is not None))
+
+    def export_pkcs12(self, certificate, *, password, certificates=(), mac_iterations=600000):
+        """Export RFC 9879 PBMAC1 PFX; private-key PBES2 settings are unchanged."""
+        if isinstance(mac_iterations, bool) or not isinstance(mac_iterations, int) or not 1 <= mac_iterations <= 1000000:
+            raise ValueError("mac_iterations must be an integer in 1..1000000")
+        with self._lock:
+            self._require_open()
+            with certificate_chain(certificates) as chain:
+                return _secret_output("digital_signature_export_pkcs12_with_mac_iterations", self._handle,
+                    *_buffer(certificate), *chain, *_buffer(password), mac_iterations)
+
+    @classmethod
+    def from_pkcs12(cls, encoded, *, password):
+        """Return an owned Pkcs12Identity; certificates are not implicitly trusted."""
+        handle, algorithm = c.c_void_p(), c.c_int()
+        leaf, chain = c.POINTER(c.c_ubyte)(), c.POINTER(c.c_ubyte)()
+        leaf_len, chain_len = c.c_size_t(), c.c_size_t()
+        signer = None
+        try:
+            check_status(get_function("digital_signature_import_pkcs12")(*_buffer(encoded), *_buffer(password),
+                c.byref(handle), c.byref(leaf), c.byref(leaf_len), c.byref(chain), c.byref(chain_len)),
+                "digital_signature_import_pkcs12")
+            public = _outputs("digital_signature_key_public", handle, c.byref(algorithm))
+            certificates = split_certificates(c.string_at(chain, chain_len.value))
+            certificate = c.string_at(leaf, leaf_len.value)
+            signer = cls(handle, public, algorithm.value)
+            return Pkcs12Identity(signer, certificate, certificates)
+        except BaseException:
+            if signer is not None:
+                signer.close()
+            elif handle.value:
+                get_function("digital_signature_key_free")(handle)
+            raise
+        finally:
+            for pointer in (leaf, chain):
+                if pointer:
                     get_function("freeBuffer")(pointer)
 
     def _require_open(self):

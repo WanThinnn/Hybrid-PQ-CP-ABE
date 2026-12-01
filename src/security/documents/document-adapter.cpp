@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "document-adapter.h"
 #include "hybrid_pq_cp_abe/document-signature.h"
-#include "../crypto/pqc-internal.h"
-#include "signature-key-internal.h"
+#include "../../crypto/pqc-internal.h"
+#include "../keys/signature-key-internal.h"
 namespace document_signatures
 {
     const Adapter *find(HCPABEDocumentFormat format)

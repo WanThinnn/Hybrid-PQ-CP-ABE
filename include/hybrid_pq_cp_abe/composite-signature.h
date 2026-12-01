@@ -53,15 +53,53 @@ extern "C"
     LIB_API int digital_signature_generate_keypair(int algorithm,
                                                    unsigned char **pk, size_t *pk_len, HCPABESignatureKey **key);
     LIB_API void digital_signature_key_free(HCPABESignatureKey *key);
-    /* Unencrypted SDK expanded-key format, same as profile signing.key.
-     * No wrapping key is generated. Protect exported secret bytes yourself.
-     * NOT RFC seed/PKCS#8. Free outputs with freeBuffer after wiping secrets. */
+    /* Default export is unencrypted DER PKCS#8 (same as new profile signing.key).
+     * Import auto-detects PKCS#8 and legacy HCPASK01/HCPASK02 SDK keys.
+     * Seedless legacy composites remain usable but cannot be exported as standard
+     * private keys. Free outputs with freeBuffer after wiping secrets. */
     LIB_API int digital_signature_export_key(const HCPABESignatureKey *key,
-        unsigned char **encoded, size_t *encoded_len);
+                                             unsigned char **encoded, size_t *encoded_len);
     LIB_API int digital_signature_import_key(const unsigned char *encoded, size_t encoded_len,
-        HCPABESignatureKey **key);
+                                             HCPABESignatureKey **key);
+    /* DER PKCS#8 / RFC 5958. encrypted=1 uses PBES2/PBKDF2-HMAC-SHA256/AES-256-CBC.
+     * Password is UTF-8 bytes (length may be zero); encrypted=0 requires no password.
+     * Import accepts seed/expanded/both ML-DSA (RFC 9881), Composite seed keys
+     * (RFC 10073), and PBES2 AES-CBC (128/192/256, SHA1/SHA256 PRF).
+     * Composite SDK keys without an original seed cannot be exported as PKCS#8.
+     * Outputs contain secrets: wipe before freeBuffer. Default persistence uses DER
+     * PKCS#8; legacy private SDK encodings are accepted for migration.
+     */
+    LIB_API int digital_signature_export_pkcs8(const HCPABESignatureKey *key,
+                                               const unsigned char *password, size_t password_len, int encrypted,
+                                               unsigned char **encoded, size_t *encoded_len);
+    LIB_API int digital_signature_import_pkcs8(const unsigned char *encoded, size_t encoded_len,
+                                               const unsigned char *password, size_t password_len, HCPABESignatureKey **key);
+    /* DER PFX v3, one identity and up to 16 additional certificates. Export uses a
+     * PBES2 shrouded key bag and RFC 9879 PBMAC1: PBKDF2-HMAC-SHA256, HMAC-SHA256,
+     * 32-byte key/salt, 600000 iterations. Import also verifies RFC 7292 SHA256/SHA1
+     * MACs for compatibility; legacy RC2/3DES encryption remains unsupported.
+     * PBMAC1 passwords are UTF-8 without a BOM or appended NUL; empty is supported.
+     * Legacy MACs use null-terminated UTF-16BE, including OpenSSL surrogate pairs.
+     * Import authenticates before decryption and matches leaf to key. No trust is
+     * implied. chain output is DER SEQUENCE OF Certificate in bag order, not a
+     * validated path. All byte outputs use freeBuffer; all output slots distinct.
+     */
+    LIB_API int digital_signature_export_pkcs12(const HCPABESignatureKey *key,
+                                                const unsigned char *certificate, size_t certificate_len,
+                                                const unsigned char *const *chain, const size_t *chain_lens, size_t chain_count,
+                                                const unsigned char *password, size_t password_len, unsigned char **encoded, size_t *encoded_len);
+    /* Same PBMAC1 profile, with explicit MAC iterations in 1..1000000.
+     * This changes only the MAC KDF; private-key PBES2 settings are unchanged. */
+    LIB_API int digital_signature_export_pkcs12_with_mac_iterations(const HCPABESignatureKey *key,
+        const unsigned char *certificate, size_t certificate_len,
+        const unsigned char *const *chain, const size_t *chain_lens, size_t chain_count,
+        const unsigned char *password, size_t password_len, uint32_t mac_iterations,
+        unsigned char **encoded, size_t *encoded_len);
+    LIB_API int digital_signature_import_pkcs12(const unsigned char *encoded, size_t encoded_len,
+                                                const unsigned char *password, size_t password_len, HCPABESignatureKey **key,
+                                                unsigned char **certificate, size_t *certificate_len, unsigned char **chain, size_t *chain_len);
     LIB_API int digital_signature_key_public(const HCPABESignatureKey *key, int *algorithm,
-        unsigned char **pk, size_t *pk_len);
+                                             unsigned char **pk, size_t *pk_len);
     LIB_API int digital_signature_sign(const HCPABESignatureKey *key,
                                        const unsigned char *message, size_t message_len,
                                        const unsigned char *context, size_t context_len,
@@ -71,7 +109,6 @@ extern "C"
                                          const unsigned char *context, size_t context_len,
                                          const unsigned char *signature, size_t signature_len,
                                          const unsigned char *pk, size_t pk_len);
-
 
 #ifdef __cplusplus
 }

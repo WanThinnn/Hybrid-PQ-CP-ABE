@@ -279,8 +279,10 @@ it does not return a newly ABE-encrypted ciphertext.
 The adapter supports approval signatures and rejects certification/field-lock
 restrictions whose modification policy is not implemented. Current file helpers
 are bounded-buffer operations, not streaming PDF signing. New document output
-files refuse overwrite. Standard seed/PKCS#8 key serialization, general PKIX,
-revocation, timestamping services and DOCX signing are not provided by these APIs.
+files refuse overwrite. General PKIX, online revocation, timestamping services
+and DOCX signing are not provided by these APIs. **6.2.1-beta source builds** add
+default PKCS#8 keys, PKCS#12 and explicit offline CRL checks; public SDK 6.2.0
+does not contain these features. See [key exchange and offline CRLs](offline-pki.md).
 
 !!! note "PDF reader support is separate from SDK verification"
     The SDK verifies all seven algorithms. The project's current compatibility

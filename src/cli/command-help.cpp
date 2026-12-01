@@ -44,7 +44,19 @@ namespace hcpabe_cli
                               "    <new-prefix> [after-attribute]",
              "Add an attribute without replacing the authority. Use a new output prefix."},
             {"signature_keygen", "<algorithm> <private-key> <public-key>",
-             "Generate a seven-algorithm signing key in the SDK encoded-key format."},
+             "Generate a seven-algorithm signing key in unencrypted DER PKCS#8 format."},
+            {"signature_export_pkcs8", "[--password-file FILE] <private-key> <output.der>",
+             "Export PKCS#8 DER; a password file enables PBES2 encryption."},
+            {"signature_import_pkcs8", "[--password-file FILE] <input.der> <private-key>",
+             "Import plaintext/encrypted PKCS#8 and save plaintext PKCS#8 DER."},
+            {"signature_export_pkcs12", "--password-file FILE [--mac-iterations N] [--intermediate FILE ...] <private-key> <certificate> <output.p12>",
+             "Export one identity and extra certificates as password-protected PFX."},
+            {"signature_import_pkcs12", "--password-file FILE <input.p12> <private-key> <certificate> <chain.der>",
+             "Import PFX; output PKCS#8, leaf, and DER SEQUENCE OF additional certificates."},
+            {"certificate_check_crl", "[--at UNIX] <certificate> <issuer> <crl>",
+             "Offline direct complete CRL check; issuer trust must be established separately."},
+            {"certificate_verify_chain_crls", "[--at UNIX] [--intermediate FILE ...] [--crl FILE ...] <leaf> <anchor>",
+             "Validate an ordered path and one offline CRL per non-anchor edge; '-' means missing."},
             {"signature_csr", "<private-key> <subject> <csr>",
              "Create a DER PKCS#10 CSR from an SDK signing key."},
             {"signature_cert", "[--valid-days DAYS] <private-key> <subject> <certificate>",
@@ -166,6 +178,9 @@ namespace hcpabe_cli
                      "  Buffers            setup_buffer, genkey_buffer, encrypt_buffer, decrypt_buffer\n"
                      "  CoverCrypt         add_dimension, add_attribute\n"
                      "  Secure Documents   signature_keygen, signature_csr, signature_cert\n"
+                     "  Key Exchange       signature_export_pkcs8, signature_import_pkcs8\n"
+                     "                     signature_export_pkcs12, signature_import_pkcs12\n"
+                     "  Offline CRLs       certificate_check_crl, certificate_verify_chain_crls\n"
                      "                     document_sign, document_verify, document_encrypt, document_decrypt\n"
                      "                     ciphertext_sign, ciphertext_verify, document_countersign, document_migrate\n"
                      "  Info               version, help\n\n"

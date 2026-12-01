@@ -163,7 +163,18 @@ pq-cp-abe ciphertext_verify --metadata request-123 mldsa65-ed25519 signing.pub d
 
 Supported signature selectors are `mldsa44`, `mldsa65`, `mldsa87`, `mldsa44-ed25519`, `mldsa65-ed25519`, `mldsa87-ed448` and `mldsa87-ecdsa-p384`. Advanced commands are `document_countersign` for the trusted-server decrypt/verify/countersign/re-encrypt flow and `document_migrate` for converting a verified legacy signed ciphertext into a newly embedded document signature.
 
-Verification accepts `--index N`, `--at UNIX_SECONDS` and `--allow-old-revision`. The certificate supplied to `document_verify` is pinned explicitly; the CLI does not perform network revocation lookup. `signature_cert` is a self-signed convenience command, not a production CA/PKIX enrollment service. Signing-key exports are unencrypted SDK expanded-key data and must be protected as secrets. Applications using `ciphertext_sign` remain responsible for nonce/request-id storage and replay prevention.
+Verification accepts `--index N`, `--at UNIX_SECONDS` and `--allow-old-revision`.
+The certificate supplied to `document_verify` is pinned explicitly; no network
+revocation lookup occurs. `signature_cert` is a self-signed convenience command.
+
+**6.2.1-beta source builds** default to DER PKCS#8 signing keys and add
+`signature_export_pkcs8`, `signature_import_pkcs8`, `signature_export_pkcs12`,
+`signature_import_pkcs12`, `certificate_check_crl` and `certificate_verify_chain_crls`.
+Public SDK 6.2.0 retains SDK-format keys and does not have these additions.
+See [key exchange and offline CRLs](../post-quantum-digital-signature/offline-pki.md)
+for command syntax, password files and verification exit codes. Protect key
+exports as secrets. Applications using `ciphertext_sign` remain responsible for
+nonce/request-id storage and replay prevention.
 
 ## Full SDK and 6.2 document workflows
 

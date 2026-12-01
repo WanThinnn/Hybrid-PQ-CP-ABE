@@ -116,5 +116,5 @@ if (status == HCPABE_SUCCESS) {
   them to share an identity.
 
 Implementation: public wrappers in `src/hybrid-pq-cp-abe.cpp`, private logic in
-`src/signatures/user-keys.cpp`. ABE APIs remain in the umbrella header; signature
+`src/security/workflows/user-keys.cpp`. ABE APIs remain in the umbrella header; signature
 handle operations remain in `composite-signature.h`.

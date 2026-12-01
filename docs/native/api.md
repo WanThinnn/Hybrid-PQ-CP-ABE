@@ -228,10 +228,18 @@ free them once with the matching key-free function, not `freeBuffer`. Initialize
 byte outputs to NULL/0, keep them distinct and free them through `freeBuffer`.
 Never free a handle while another operation uses it.
 
-`digital_signature_export_key` / `import_key` use unencrypted `HCPASK01` expanded
-keys, not standard seed/PKCS#8. Raw setup ML-DSA keys need their Base64 layer
+In **6.2.1-beta source builds**, `digital_signature_export_key` defaults to
+unencrypted DER PKCS#8 and `import_key` also accepts legacy `HCPASK01` keys.
+Public SDK 6.2.0 retains its original SDK-format persistence. Raw setup ML-DSA keys need their Base64 layer
 decoded before `digital_signature_import_ml_dsa`. User profiles preserve
 separate ABE and signing secrets without generating an extra wrapping key.
+
+The source-only beta adds `digital_signature_export_pkcs8`, `digital_signature_import_pkcs8`,
+`digital_signature_export_pkcs12`, `digital_signature_import_pkcs12`,
+`digital_signature_export_pkcs12_with_mac_iterations`,
+`signature_certificate_check_crl` and `signature_certificate_verify_chain_with_crls`.
+See [key exchange and offline CRLs](../post-quantum-digital-signature/offline-pki.md)
+for ABI ownership, supported profiles and CRL status semantics.
 
 `hybrid_cpabe_encryptBuffer_and_sign_document_with_params` embeds the document
 signature and creates the signed package before ABE encryption. Its decrypt

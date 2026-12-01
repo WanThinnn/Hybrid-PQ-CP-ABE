@@ -2,7 +2,7 @@
 
 Rust-to-C bridge for the vendored PDF/CMS engine, built with
 `external-composite`. It prepares/parses document, CMS, X.509 and CSR structures;
-private keys never enter this bridge. C++ in `src/signatures/` performs actual
+private keys never enter this bridge. C++ in `src/security/` performs actual
 cryptographic signing and verification using the SDK's existing providers.
 
 ## Integration and algorithms

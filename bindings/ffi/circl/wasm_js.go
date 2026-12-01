@@ -35,6 +35,24 @@ func callCIRCL(_ js.Value, args []js.Value) (result interface{}) {
 		}
 	}()
 	switch args[0].Int() {
+	case 7:
+		encoded := jsBytes(args[1])
+		defer clear(encoded)
+		parameter := 0
+		switch args[2].String() {
+		case "44":
+			parameter = 44
+		case "65":
+			parameter = 65
+		case "87":
+			parameter = 87
+		}
+		pk, sk, err := mldsaKey(parameter, encoded)
+		defer clear(sk)
+		if err != nil {
+			return nil
+		}
+		return jsResult(pk, sk)
 	case 4:
 		seed := jsBytes(args[1])
 		defer clear(seed)

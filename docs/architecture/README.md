@@ -74,7 +74,11 @@ src/core/abe-encrypt.cpp       Encryption and optional signing
 src/core/abe-decrypt.cpp       Decryption and optional verification
 src/schemes/                  ac17.cpp, tkn20.cpp, covercrypt.cpp
 src/crypto/                   AES-GCM, ML-DSA, ML-KEM primitives
-src/signatures/               signature keys, profiles, PDF/CMS and ABE document workflows
+src/security/keys/            Signing keys and ML-DSA/composite signatures
+src/security/pki/             DER, PKCS#8, PKCS#12/PBMAC1 and offline CRLs
+src/security/documents/       PDF/CMS adapters and document file operations
+src/security/profiles/        Persisted user credentials
+src/security/workflows/       ABE/signing orchestration and user-key provisioning
 ```
 
 All three scheme adapters provide the same eight operations in

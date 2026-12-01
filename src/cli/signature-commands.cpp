@@ -247,6 +247,8 @@ namespace hcpabe_cli
 
     int runSignatureCommand(int argc, char *argv[])
     {
+        const int key_format_result=runKeyFormatCommand(argc,argv);
+        if(key_format_result!=-1) return key_format_result;
         if (argc < 2)
             return -1;
         const std::string command = argv[1];

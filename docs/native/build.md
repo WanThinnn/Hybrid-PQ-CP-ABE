@@ -249,7 +249,7 @@ make -j8
 ```
 The core consumes headers and libraries directly from `build/deps/<platform>/`. Every native `make -jN` checks dependency input fingerprints and staged-output SHA-256 records before compiling the core. Unchanged dependencies retain their outputs and timestamps. Source, configuration, flags or toolchain changes rebuild the affected dependencies; missing or modified staged files also invalidate the cache. Python 3 is required (`python` on Windows, `python3` on Linux/macOS).
 
-`build/deps/<platform>/lib/.ready` is written atomically only after all five dependencies have valid output records (including the separate Crypto++ DLL on Windows). The marker is unchanged on a cache hit. The `.integrity.json` records are local cache checks, not signed provenance or protection against someone who can replace both a binary and its checksum record. Existing caches without these records rebuild once.
+`build/deps/<platform>/lib/.ready` is written atomically only after all five dependencies have valid output records (including the separate Crypto++ on Windows). The marker is unchanged on a cache hit. The `.integrity.json` records are local cache checks, not signed provenance or protection against someone who can replace both a binary and its checksum record. Existing caches without these records rebuild once.
 
 ### 5. Run tests
 

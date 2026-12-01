@@ -375,12 +375,13 @@ test_covercrypt() {
 }
 
 build_circl() (
-  local upstream gomod gosum tknbridge ed448bridge header gover cc ccver fingerprint work outlib
+  local upstream gomod gosum tknbridge ed448bridge mldsabridge header gover cc ccver fingerprint work outlib
   upstream="$(hash_file vendor/circl/UPSTREAM.md)"
   gomod="$(hash_file bindings/ffi/circl/go.mod)"
   gosum="$(hash_file bindings/ffi/circl/go.sum)"
   tknbridge="$(hash_file bindings/ffi/circl/tkn20.go)"
   ed448bridge="$(hash_file bindings/ffi/circl/ed448.go)"
+  mldsabridge="$(hash_file bindings/ffi/circl/mldsa_keys.go)|$(hash_file bindings/ffi/circl/mldsa_native.go)"
   header="$(hash_file bindings/ffi/circl/include/circl_ffi.h)"
   gover="$(go version)"
   cc="${CC:-cc}"
@@ -392,7 +393,7 @@ build_circl() (
     export CGO_CXXFLAGS="${CGO_CXXFLAGS:--O2 -g} $LINUX_CXX_HARDENING"
     export CGO_LDFLAGS="${CGO_LDFLAGS:-} $LINUX_LD_HARDENING"
   fi
-  fingerprint="$(native_fingerprint circl "circl|$BUILD_VERSION|$PLATFORM|$upstream|$gomod|$gosum|$tknbridge|$ed448bridge|$header|$gover|$ccver|v6.2-canonical")"
+  fingerprint="$(native_fingerprint circl "circl|$BUILD_VERSION|$PLATFORM|$upstream|$gomod|$gosum|$tknbridge|$ed448bridge|$mldsabridge|$header|$gover|$ccver|v6.2-canonical")"
   outlib="$LIB_DIR/circl/libcircl_ffi.a"
 
   # v6.2 migration: remove stale v6.1 binary/layout aliases even on a cache hit.

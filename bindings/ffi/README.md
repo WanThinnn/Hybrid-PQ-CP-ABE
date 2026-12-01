@@ -21,7 +21,7 @@ using `../../../vendor/...`; the Go module also resolves CIRCL through
 
 Build dependencies through `make deps`, or build the PDF C ABI bridge alone
 with `make pdf-deps`. Optional WASM PDF staging is `make wasm-pdf-deps`.
-The PDF/CMS transport delegates signing to `src/signatures/` and is integrated
+The PDF/CMS transport delegates signing to `src/security/` and is integrated
 into the public native/Python/WASM document workflows. The RABE module exports buffer operations only and compiles
 with the backend's `serde` + `ac17-cp` features.
 

@@ -25,6 +25,8 @@ extern "C"
                       size_t ctLen, CByteArray *msgOut);
 
     int CIRCL_Ed448_PublicKey(const uint8_t *seed57, uint8_t *public57);
+    int CIRCL_MLDSA_Key(int parameter, const uint8_t *encoded, size_t length,
+                        uint8_t *public_key, size_t public_len, uint8_t *expanded, size_t expanded_len);
     int CIRCL_Ed448_Sign(const uint8_t *seed57, const uint8_t *message,
                          size_t length, uint8_t *signature114);
     int CIRCL_Ed448_Verify(const uint8_t *public57, const uint8_t *message,

@@ -20,6 +20,13 @@ attributes restrict ABE decryption and do not themselves certify signing identit
 These additions require matching 6.2 bindings/runtime; stable installation links
 are independent of the development checkout selected with `VERSION_FILE=VERSION-DEV`.
 
+**6.2.1-beta (source build only):** default PKCS#8 signing keys, PKCS#12
+identity exchange and offline CRL validation are available in the updated source.
+PFX exports use RFC 9879 PBMAC1 with PBKDF2-HMAC-SHA256 and HMAC-SHA256;
+legacy PKCS#12 MACs remain import-only.
+The public **6.2.0 SDK does not include these features**. See
+[key exchange and offline CRLs](docs/post-quantum-digital-signature/offline-pki.md).
+
 ## Quick install
 
 ### Python

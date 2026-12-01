@@ -1,5 +1,6 @@
 LIBRARY libcircl_ffi
 EXPORTS
+    CIRCL_MLDSA_Key
     CIRCL_Ed448_PublicKey
     CIRCL_Ed448_Sign
     CIRCL_Ed448_Verify

@@ -4,4 +4,5 @@
 namespace hcpabe_cli
 {
     int runSignatureCommand(int argc, char *argv[]);
+    int runKeyFormatCommand(int argc, char *argv[]);
 } // namespace hcpabe_cli

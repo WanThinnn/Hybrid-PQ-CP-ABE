@@ -136,6 +136,8 @@ from .user_profile import UserProfile, SignatureAlgorithm, DocumentFormat
 from .models.user_keys import UserSigningKeys
 __all__ += ["UserProfile", "SignatureAlgorithm", "DocumentFormat", "UserSigningKeys"]
 from .signatures import SignatureKey, verify_signature, verify_pdf, pdf_certificate, verify_certificate_chain, verify_ciphertext, decrypt_pdf, verify_csr
+from .signatures import check_certificate_crl, verify_certificate_chain_with_crls, RevocationStatus, Pkcs12Identity
+__all__ += ["check_certificate_crl", "verify_certificate_chain_with_crls", "RevocationStatus", "Pkcs12Identity"]
 __all__ += ["SignatureKey", "verify_signature", "verify_pdf", "pdf_certificate", "verify_certificate_chain", "verify_ciphertext", "decrypt_pdf", "verify_csr"]
 from .signatures import verify_document, document_certificate, decrypt_and_verify_document, decrypt_and_verify_document_file
 __all__ += ["verify_document", "document_certificate", "decrypt_and_verify_document", "decrypt_and_verify_document_file"]

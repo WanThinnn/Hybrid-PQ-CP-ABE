@@ -9,9 +9,12 @@
 namespace signature_keys
 {
     using Key = std::unique_ptr<HCPABESignatureKey, decltype(&digital_signature_key_free)>;
-    // Private SDK format, contains expanded ML-DSA keys, not RFC seed/PKCS#8.
+    // Default DER PKCS#8; legacy seedless composite profiles retain their old
+    // representation internally. decode accepts both legacy SDK and DER formats.
     CryptoPP::SecByteBlock encode(const HCPABESignatureKey &key);
     Key decode(const unsigned char *data, size_t size);
+    CryptoPP::SecByteBlock pkcs8_encode(const HCPABESignatureKey &key);
+    Key pkcs8_decode(const unsigned char *data, size_t size);
     const std::vector<unsigned char> &public_key(const HCPABESignatureKey &key);
     int algorithm(const HCPABESignatureKey &key);
     const HCPABESignatureKey *profile_key(const HCPABEUserProfile *profile);

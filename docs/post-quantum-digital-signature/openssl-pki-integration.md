@@ -17,7 +17,7 @@ Intermediate CA (OpenSSL, ML-DSA-87)
     v
 Leaf certificate (issued by OpenSSL)
     |
-    +-- matching private key remains in the SDK format
+    +-- matching private key remains local (PKCS#8 in 6.2.1-beta source builds; SDK format in public 6.2.0)
     |
     v
 PDF signing and verification (PQ-CP-ABE SDK)
@@ -431,7 +431,7 @@ CyberFortress Intermediate ML-DSA-87 CA
         v
 Elio ML-DSA-87 leaf certificate
         |
-        +-- leaf_sk.key stays in SDK format
+        +-- leaf_sk.key stays local (PKCS#8 in 6.2.1-beta source builds; SDK format in public 6.2.0)
         |
         v
 PQ-CP-ABE document_encrypt

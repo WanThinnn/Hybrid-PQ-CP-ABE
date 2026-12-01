@@ -81,6 +81,22 @@ jobs:
       - name: Test 6.1 CLI
         run: python -m unittest discover -s bindings/python/tests -p test_cli_61.py -v
 
+      - name: Test offline PKI when supplied by the downloaded release
+        env:
+          PYTHONPATH: bindings/python
+        shell: bash
+        run: |
+          python tests/test_password_file_readers.py
+          python - <<'PY'
+          import subprocess
+          import sys
+          from pq_cp_abe._native import abe_lib
+          if hasattr(abe_lib, 'digital_signature_export_pkcs12_with_mac_iterations'):
+              subprocess.run([sys.executable, '-m', 'unittest', 'discover', '-s', 'bindings/python/tests', '-p', 'test_offline_pki.py', '-v'], check=True)
+          else:
+              print('Downloaded runtime predates 6.2.1-beta offline PKI; no newer-runtime test is applied to public 6.2.0.')
+          PY
+
       - name: Install Python wheel build tools
         run: python -m pip install --upgrade build
 

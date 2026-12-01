@@ -11,7 +11,7 @@ if errorlevel 1 exit /b 1
 cl.exe /nologo /MD /GS /sdl /guard:cf /O2 /Z7 /EHsc /utf-8 /std:c++17 ^
   /Iinclude /Ibuild\deps\windows\include /Ibuild\deps\windows\include\liboqs /Ibindings\ffi\circl\include ^
   src\main.cpp src\cli\abe-commands.cpp src\cli\buffer-commands.cpp src\cli\command-help.cpp ^
-  src\cli\command-parser.cpp src\cli\signature-commands.cpp ^
+  src\cli\command-parser.cpp src\cli\signature-commands.cpp src\cli\key-format-commands.cpp ^
   /Febuild\artifacts\windows\pq-cp-abe.exe ^
   build\artifacts\windows\libhybrid-pq-cp-abe.lib ^
   build\deps\windows\lib\cryptopp\libcryptopp.lib ^

@@ -13,6 +13,7 @@ from ..signatures import (SignatureKey, verify_document, verify_ciphertext,
                          decrypt_and_verify_document_file)
 from ..user_profile import SignatureAlgorithm, DocumentFormat
 from ..utils.errors import check_status
+from .key_formats import POSITIONS as _KEY_FORMAT_POSITIONS, run as _key_format_command
 
 _SCHEMES = {scheme.name.lower(): scheme for scheme in Scheme}
 _SIGNATURE_ALGORITHMS = {
@@ -57,6 +58,8 @@ _SIGNATURE_COMMANDS = {"signature_keygen", "signature_csr", "signature_cert", "d
 _ALIASES = {"setup-pqc": "setup", "encrypt-pqc": "encrypt", "decrypt-pqc": "decrypt"}
 _ACTIONS = {"setup": "with-signing-keys", "encrypt": "sign", "decrypt": "verify"}
 _SIGNATURE_FIELDS = {"signing-key", "verification-key"}
+_POSITIONS.update(_KEY_FORMAT_POSITIONS)
+_SIGNATURE_COMMANDS.update(_KEY_FORMAT_POSITIONS)
 
 
 class _NamedArgument(argparse.Action):
@@ -85,6 +88,11 @@ def _command_usage(command):
         positional = " ".join(f"[<{field}>]" if field in _SIGNATURE_FIELDS else f"<{field}>" for field in fields)
         return f"Usage: pq-cp-abe --{canonical} {named}\n   or: pq-cp-abe {command} {positional}"
     fields = " ".join(f"<{field}>" for field in _POSITIONS[canonical])
+    if canonical in _KEY_FORMAT_POSITIONS:
+        return (f"Usage: pq-cp-abe {canonical} {fields}\n"
+                "Options: --password-file FILE (first UTF-8 line, excluding LF/CRLF; required for PKCS#12),\n"
+                "         --intermediate FILE (repeat), --crl FILE (repeat; '-' is missing), --at UNIX,\n"
+                "         --mac-iterations N (PFX export only; default 600000)")
     action = _ACTIONS.get(canonical.removesuffix("_buffer"))
     return f"Usage: pq-cp-abe {canonical} {fields}" + (f" [--{action}]" if action else "")
 
@@ -100,6 +108,9 @@ def _parser():
                "  Buffers           setup_buffer, genkey_buffer, encrypt_buffer, decrypt_buffer\n"
                "  CoverCrypt        add_dimension, add_attribute\n"
                "  Secure Documents  signature_keygen, signature_csr, signature_cert\n"
+               "  Key Exchange      signature_export_pkcs8, signature_import_pkcs8\n"
+               "                    signature_export_pkcs12, signature_import_pkcs12\n"
+               "  Offline CRLs      certificate_check_crl, certificate_verify_chain_crls\n"
                "                    document_sign, document_verify, document_encrypt, document_decrypt\n"
                "                    ciphertext_sign, ciphertext_verify, document_countersign, document_migrate\n"
                "  Info              version, help")
@@ -122,6 +133,10 @@ def _parser():
     parser.add_argument("--allow-old-revision", action="store_true", help="Do not require the selected signature to cover the final PDF revision")
     parser.add_argument("--metadata", default="", help="Request metadata bound by ciphertext signatures")
     parser.add_argument("--valid-days", type=int, default=365, help="Self-signed certificate validity in days")
+    parser.add_argument("--password-file", help="First UTF-8 line, excluding LF/CRLF")
+    parser.add_argument("--mac-iterations", type=int, help="PFX export PBMAC1 iterations, 1..1000000 (default 600000)")
+    parser.add_argument("--intermediate", action="append", default=[], help="Intermediate/extra certificate DER; repeat in path order")
+    parser.add_argument("--crl", action="append", default=[], help="Offline DER CRL per non-anchor edge; '-' means missing")
     parser.add_argument("--version", "-v", action="store_true")
     parser.add_argument("--test", action="store_true", help="Run the native self-test")
     parser.add_argument("--pqc", action="store_true", help=argparse.SUPPRESS)
@@ -143,6 +158,8 @@ def _resolve(parser, options):
         parser.exit(2, f"{parser.prog}: {message}\n{_command_usage(invoked)}\n")
 
     base = command.removesuffix("_buffer")
+    if command not in _KEY_FORMAT_POSITIONS and (options.password_file is not None or options.intermediate or options.crl or options.mac_iterations is not None):
+        fail("Container/CRL options require a container or CRL command")
     action = _ACTIONS.get(base)
     for flag in _ACTIONS.values():
         if getattr(options, flag.replace("-", "_")) and action != flag:
@@ -238,6 +255,8 @@ def _document_format(options):
 
 
 def _signature_command(command, args, options):
+    if command in _KEY_FORMAT_POSITIONS:
+        return _key_format_command(command, args, options)
     fmt = _document_format(options)
     scheme = _SCHEMES[options.scheme]
     aes_bits = options.aes_bits or 256
@@ -312,8 +331,7 @@ class _nullcontext:
 
 def _run(command, args, options, signed, modern_signing):
     if command in _SIGNATURE_COMMANDS:
-        _signature_command(command, args, options)
-        return
+        return _signature_command(command, args, options)
     scheme = _SCHEMES[options.scheme]
     if command == "setup":
         if signed:
@@ -388,7 +406,7 @@ def main(argv=None):
     try:
         for name in previous:
             os.environ[name] = env[name]
-        _run(command, args, options, signed, modern_signing)
+        result = _run(command, args, options, signed, modern_signing)
     except Exception as error:
         print(f"pq-cp-abe: {error}", file=sys.stderr)
         return 1
@@ -398,7 +416,7 @@ def main(argv=None):
                 del os.environ[name]
             else:
                 os.environ[name] = value
-    return 0
+    return result or 0
 
 
 if __name__ == "__main__":

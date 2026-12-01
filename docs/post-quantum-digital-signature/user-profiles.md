@@ -219,10 +219,11 @@ The local demo certificate above is not a production identity system. In
 production, enroll the profile's CSR/public key through the actual CA or
 application trust process.
 
-## Private signing format v1
+## Private signing formats
 
-`signing.key` uses the SDK-specific `HCPASK01` format, not RFC seed serialization
-or PKCS#8: 8-byte magic/version, one-byte algorithm selector, raw public key,
+**6.2.1-beta source builds** create `signing.key` as unencrypted DER PKCS#8.
+The public 6.2.0 SDK retains the SDK-specific `HCPASK01` format:
+8-byte magic/version, one-byte algorithm selector, raw public key,
 expanded liboqs ML-DSA secret key, and the traditional secret component where
 applicable (32-byte Ed25519 seed, 57-byte Ed448 seed, or 48-byte big-endian
 P-384 scalar). Component sizes are determined by the selector; exact total
@@ -232,8 +233,11 @@ length is required. There is no native struct/pointer serialization.
 match `signing.key`; `signing-public.key` must match the stored public key. The
 format provides no independent identity binding or authenticated association
 between the ABE key and signing key. Filesystem access controls protect that
-association. Standalone signing handles support SDK-format import/export. Standard
-seed/PKCS#8 interchange remains outside the implemented scope.
+association. In 6.2.1-beta, standalone handles default to PKCS#8 and can also
+exchange password-protected PKCS#8 and PKCS#12 identities. Legacy `HCPASK01`
+profiles remain readable. Seedless legacy composites cannot be converted to the
+standard private-key representation; they remain usable in their legacy profile.
+See [key exchange and offline CRLs](offline-pki.md) for format and version limits.
 
 ## Server trust modes and recipient workflow
 

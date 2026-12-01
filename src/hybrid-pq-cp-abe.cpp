@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "hybrid_pq_cp_abe/hybrid-pq-cp-abe.h"
 #include "core/abe-internal.h"
-#include "signatures/signature-workflow-internal.h"
+#include "security/workflows/signature-workflow-internal.h"
 
 #ifdef _MSC_VER
 #include <malloc.h>

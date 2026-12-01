@@ -171,8 +171,16 @@ synchronous. Use `try/finally` and `key.close()` / `profile.close()`.
 | Files | key `encryptAndSignFile`; namespace `decryptAndVerifyFile` |
 
 Keys, certificates and documents are `Uint8Array`. DER certificate trust is
-explicit; there is no implicit PKIX or revocation lookup. `exportKey` is an
-unencrypted SDK format, not PKCS#8. File paths are Emscripten virtual paths,
+explicit; there is no implicit PKIX or revocation lookup. In **6.2.1-beta source builds**,
+`exportKey` defaults to unencrypted DER PKCS#8; public SDK 6.2.0 uses the old SDK
+format. The beta adds `exportPkcs8`, `exportPkcs12`, namespace `importPkcs8`,
+`importPkcs12`, facade `SignatureKey.fromPkcs8` / `fromPkcs12`,
+`checkCertificateCrl` and `verifyCertificateChainWithCrls`. These require the matching
+source-built runtime. See [key exchange and offline CRLs](../../post-quantum-digital-signature/offline-pki.md).
+PFX export uses RFC 9879 PBMAC1 with a 32-byte salt/key and 600000 MAC iterations;
+set `exportPkcs12(certificate, {password, macIterations: 700000})` to configure it.
+Import accepts both PBMAC1 and legacy PKCS#12 MACs.
+File paths are Emscripten virtual paths,
 including in Node; use Node filesystem APIs to transfer host file bytes.
 Profile files are not automatically durable across browser reloads.
 

@@ -3,6 +3,7 @@ import { AbeError } from '../utils/errors.mjs';
 import { SignatureAlgorithm, DocumentFormat } from '../models/enums.mjs';
 import createNative from '../runtime/native.mjs';
 import { createNativeUserProfile } from '../user_profile/native-profile.mjs';
+import { splitCertificates } from './formats.mjs';
 const signatureKeys = new WeakSet();
 export const isSignatureKey = value => signatureKeys.has(value);
 
@@ -24,6 +25,19 @@ export class SignatureKey {
     return new this(native ?? await createNative(moduleOptions), options);
   }
   static async fromEncoded(encoded, options = {}) { return this.create({ ...options, encoded }); }
+  static async fromPkcs8(encoded, { password = new Uint8Array(), ...options } = {}) {
+    const owner = await this.create({ ...options, verificationOnly: true });
+    try { owner.#key = owner.#api.importPkcs8(encoded, { password }); return owner; }
+    catch (error) { owner.close(); throw error; }
+  }
+  static async fromPkcs12(encoded, { password, ...options } = {}) {
+    const owner = await this.create({ ...options, verificationOnly: true });
+    try {
+      const identity = owner.#api.importPkcs12(encoded, { password });
+      owner.#key = identity.key;
+      return { ...identity, key: owner };
+    } catch (error) { owner.close(); throw error; }
+  }
   static async fromMlDsa(keys, options = {}) { return this.create({ ...options, ...keys }); }
   #open() { if (this.#closed) throw new Error('SignatureKey is closed'); return this.#api; }
   #signer() { this.#open(); if (!this.#key) throw new Error('Verification-only SignatureKey'); return this.#key; }
@@ -32,6 +46,8 @@ export class SignatureKey {
   get algorithm() { return this.#signer().algorithm; }
   close() { if (!this.#closed) { this.#key?.close(); this.#closed = true; } }
   exportKey() { return this.#signer().exportKey(); }
+  exportPkcs8(options) { return this.#signer().exportPkcs8(options); }
+  exportPkcs12(certificate, options) { return this.#signer().exportPkcs12(certificate, options); }
   sign(message, options) { return this.#signer().sign(message, options); }
   csr(subject) { return this.#signer().csr(subject); }
   issueCertificate(options) { return this.#signer().issueCertificate(options); }
@@ -51,12 +67,14 @@ export class SignatureKey {
   pdfCertificate(pdf, options) { return this.#open().pdfCertificate(pdf, options); }
   verifyCsr(options) { return this.#open().verifyCsr(options); }
   verifyCertificateChain(options) { return this.#open().verifyCertificateChain(options); }
+  checkCertificateCrl(options) { return this.#open().checkCertificateCrl(options); }
+  verifyCertificateChainWithCrls(options) { return this.#open().verifyCertificateChainWithCrls(options); }
   verifyCiphertext(options) { return this.#open().verifyCiphertext(options); }
 }
 
 
 const output = type => ({ output: type });
-const chain = values => ({ chain: values });
+const chain = (values, max = 16) => ({ chain: values, max });
 const empty = () => new Uint8Array();
 const bytes = value => { if (!(value instanceof Uint8Array)) throw new TypeError('Expected Uint8Array'); return value; };
 const algorithm = value => { if (!Object.values(SignatureAlgorithm).includes(value)) throw new RangeError('Invalid signature algorithm'); return value; };
@@ -94,7 +112,7 @@ export function createSignatureApi(native) {
           outputs.push({ ptr, type: value.output }); add(ptr);
           if (value.output === 'bytes') add(ptr + 4);
         } else if (value?.chain) {
-          if (!Array.isArray(value.chain) || value.chain.length > 16) throw new RangeError('Invalid certificate chain');
+          if (!Array.isArray(value.chain) || value.chain.length > value.max) throw new RangeError('Invalid certificate/CRL array');
           const buffers = value.chain.map(bytes);
           const pointers = buffers.map(input);
           const ptr = buffers.length ? allocate(4 * buffers.length) : 0;
@@ -149,6 +167,15 @@ export function createSignatureApi(native) {
     #open() { if (!this.#handle) throw new Error('SignatureKey is closed'); return this.#handle; }
     close() { if (this.#handle) { free('digital_signature_key_free', this.#handle); this.#handle = 0; } }
     exportKey() { return call('digital_signature_export_key', [this.#open(), outBytes()]); }
+    exportPkcs8({ password } = {}) {
+      return call('digital_signature_export_pkcs8', [this.#open(), bytes(password ?? empty()), Number(password !== undefined && password !== null), outBytes()]);
+    }
+    exportPkcs12(certificate, { password, certificates = [], macIterations = 600000 } = {}) {
+      if (!Number.isInteger(macIterations) || macIterations < 1 || macIterations > 1000000)
+        throw new RangeError('macIterations must be an integer in 1..1000000');
+      return call('digital_signature_export_pkcs12_with_mac_iterations',
+        [this.#open(), bytes(certificate), chain(certificates), bytes(password), macIterations, outBytes()]);
+    }
     sign(message, { context = empty() } = {}) { return call('digital_signature_sign', [this.#open(), bytes(message), bytes(context), outBytes()]); }
     csr(subject) { return call('signature_csr_create', [this.#open(), subject, outBytes()]); }
     verify(options) { this.#open(); return api.verify(options); }
@@ -158,6 +185,8 @@ export function createSignatureApi(native) {
     pdfCertificate(pdf, options) { this.#open(); return api.pdfCertificate(pdf, options); }
     verifyCsr(options) { this.#open(); return api.verifyCsr(options); }
     verifyCertificateChain(options) { this.#open(); return api.verifyCertificateChain(options); }
+    checkCertificateCrl(options) { this.#open(); return api.checkCertificateCrl(options); }
+    verifyCertificateChainWithCrls(options) { this.#open(); return api.verifyCertificateChainWithCrls(options); }
     verifyCiphertext(options) { this.#open(); return api.verifyCiphertext(options); }
     issueCertificate({ subject, notBefore, notAfter, isCa = false, subjectPublicKey = this.publicKey,
       subjectAlgorithm = this.algorithm, issuerCertificate = empty() }) {
@@ -227,6 +256,22 @@ export function createSignatureApi(native) {
       try { const [id, pk] = call('digital_signature_key_public', [handle, output('int'), outBytes()]); return new SignatureKey(handle, pk, id); }
       catch (error) { free('digital_signature_key_free', handle); throw error; }
     },
+    importPkcs8(encoded, { password = empty() } = {}) {
+      const handle = call('digital_signature_import_pkcs8', [bytes(encoded), bytes(password), output('signingHandle')]);
+      return adoptKey(handle);
+    },
+    importPkcs12(encoded, { password } = {}) {
+      const [handle, certificate, encodedChain] = call('digital_signature_import_pkcs12',
+        [bytes(encoded), bytes(password), output('signingHandle'), outBytes(), outBytes()]);
+      let certificates;
+      try {
+        certificates = splitCertificates(encodedChain);
+      } catch (error) {
+        free('digital_signature_key_free', handle);
+        throw error;
+      }
+      return { key: adoptKey(handle), certificate, certificates };
+    },
     importMlDsa({ publicKey, secretKey, parameterSet = 87 }) {
       const handle = call('digital_signature_import_ml_dsa', [parameterSet, bytes(publicKey), bytes(secretKey), output('handle')]);
       return new SignatureKey(handle, publicKey.slice(), parameterSet);
@@ -252,6 +297,13 @@ export function createSignatureApi(native) {
     verifyCertificateChain({ leaf, anchor, intermediates = [], at }) {
       call('signature_certificate_verify_chain', [bytes(leaf), chain(intermediates), bytes(anchor), seconds(at)]);
     },
+    checkCertificateCrl({ certificate, issuer, crl = empty(), at }) {
+      return call('signature_certificate_check_crl', [bytes(certificate), bytes(issuer), bytes(crl), seconds(at), output('int')]);
+    },
+    verifyCertificateChainWithCrls({ leaf, anchor, intermediates = [], crls, at }) {
+      return call('signature_certificate_verify_chain_with_crls',
+        [bytes(leaf), chain(intermediates), bytes(anchor), chain(crls, 17), seconds(at), output('int')]);
+    },
     verifyCiphertext({ envelope, serverPublicKey, algorithm: id, expectedMetadata = empty() }) {
       return call('hybrid_cpabe_verifyBuffer_ciphertext', [algorithm(id), bytes(serverPublicKey), bytes(envelope), bytes(expectedMetadata), outBytes()]);
     },
@@ -262,6 +314,13 @@ export function createSignatureApi(native) {
     },
   });
   return api;
+
+  function adoptKey(handle) {
+    try {
+      const [id, pk] = call('digital_signature_key_public', [handle, output('int'), outBytes()]);
+      return new SignatureKey(handle, pk, id);
+    } catch (error) { free('digital_signature_key_free', handle); throw error; }
+  }
 
   function ownedUserKeys(secretKey, pk, handle, id) {
     let signer;

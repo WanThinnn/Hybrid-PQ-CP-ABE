@@ -201,7 +201,7 @@ function Build-CryptoPPDll {
     $ImportLib = Join-Path $DepLibDir "cryptopp.lib"
     $FingerprintPath = Join-Path $DepLibDir ".dll-fingerprint"
     if (Test-DependencyCache "cryptopp-dll" $Fingerprint @($Dll, $ImportLib)) {
-        Write-Host "==> Crypto++ DLL: cached"
+        Write-Host "==> Crypto++: cached"
         return
     }
     $Work = Join-Path $WorkDir "cryptopp-dll"
@@ -209,16 +209,16 @@ function Build-CryptoPPDll {
     $ObjDir = Join-Path $Work "obj"
     Remove-Item $Work -Recurse -Force -ErrorAction SilentlyContinue
     New-Item -ItemType Directory -Force -Path $OutDir, $ObjDir | Out-Null
-    Write-Host "==> Crypto++ DLL ($InnerJobs jobs, MSVC x64, /MD)"
+    Write-Host "==> Crypto++ ($InnerJobs jobs, MSVC x64, /MD)"
     & msbuild "vendor\cryptopp\cryptdll.vcxproj" "/m:$InnerJobs" /p:Configuration=Release /p:Platform=x64 "/p:OutDir=$OutDir\" "/p:IntDir=$ObjDir\" "/p:ForceImportBeforeCppTargets=$DllProps"
-    if ($LASTEXITCODE -ne 0) { throw "Crypto++ DLL build failed" }
+    if ($LASTEXITCODE -ne 0) { throw "Crypto++ build failed" }
     Copy-Item (Join-Path $OutDir "cryptopp.dll") $Dll -Force
     Copy-Item (Join-Path $OutDir "cryptopp.lib") $ImportLib -Force
     & python scripts/native-dependency-cache.py record windows cryptopp-dll $Fingerprint
-    if ($LASTEXITCODE -ne 0) { throw "Cannot record Crypto++ DLL outputs" }
+    if ($LASTEXITCODE -ne 0) { throw "Cannot record Crypto++ outputs" }
     "fingerprint=$Fingerprint" | Set-Content $FingerprintPath
     Remove-Item $Work -Recurse -Force
-    Write-Host "Crypto++ DLL: $Dll"
+    Write-Host "Crypto++: $Dll"
     Write-Host "Import library: $ImportLib"
 }
 
@@ -508,6 +508,7 @@ function Build-Circl {
     $GoSum = Get-FileDigest "bindings\ffi\circl\go.sum"
     $TknBridge = Get-FileDigest "bindings\ffi\circl\tkn20.go"
     $Ed448Bridge = Get-FileDigest "bindings\ffi\circl\ed448.go"
+    $MldsaBridge = (Get-FileDigest "bindings\ffi\circl\mldsa_keys.go") + (Get-FileDigest "bindings\ffi\circl\mldsa_native.go")
     $DefHash = Get-FileDigest "bindings\ffi\circl\libcircl_ffi.def"
 
     $HeaderHash = Get-FileDigest "bindings\ffi\circl\include\circl_ffi.h"
@@ -519,7 +520,7 @@ function Build-Circl {
         throw "Windows CIRCL CGO requires MinGW-w64 gcc; detected: $GccMachine"
     }
 
-    $Fingerprint = Get-NativeFingerprint "circl" "circl|$BuildVersion|windows|$Upstream|$GoMod|$GoSum|$TknBridge|$Ed448Bridge|$DefHash|$HeaderHash|$GoVersion|$GccPath|$GccMachine|dll-c-abi|v6.2-canonical"
+    $Fingerprint = Get-NativeFingerprint "circl" "circl|$BuildVersion|windows|$Upstream|$GoMod|$GoSum|$TknBridge|$Ed448Bridge|$MldsaBridge|$DefHash|$HeaderHash|$GoVersion|$GccPath|$GccMachine|dll-c-abi|v6.2-canonical"
 
     $DepLibDir = Join-Path $LibDir "circl"
     $DepIncludeDir = Join-Path $IncludeDir "circl"

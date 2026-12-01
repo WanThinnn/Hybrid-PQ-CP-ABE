@@ -226,6 +226,18 @@ _workflow_shapes = {
 }
 
 _parameterized_exports = {
+    "digital_signature_export_pkcs8": [ctypes.c_void_p, c_ubyte_p, c_size_t, ctypes.c_int, _out_buf, _out_len],
+    "digital_signature_import_pkcs8": [c_ubyte_p, c_size_t, c_ubyte_p, c_size_t, POINTER(ctypes.c_void_p)],
+    "digital_signature_export_pkcs12": [ctypes.c_void_p, c_ubyte_p, c_size_t, ctypes.c_void_p, ctypes.c_void_p,
+        c_size_t, c_ubyte_p, c_size_t, _out_buf, _out_len],
+    "digital_signature_export_pkcs12_with_mac_iterations": [ctypes.c_void_p, c_ubyte_p, c_size_t, ctypes.c_void_p,
+        ctypes.c_void_p, c_size_t, c_ubyte_p, c_size_t, ctypes.c_uint32, _out_buf, _out_len],
+    "digital_signature_import_pkcs12": [c_ubyte_p, c_size_t, c_ubyte_p, c_size_t, POINTER(ctypes.c_void_p),
+        _out_buf, _out_len, _out_buf, _out_len],
+    "signature_certificate_check_crl": [c_ubyte_p, c_size_t, c_ubyte_p, c_size_t, c_ubyte_p, c_size_t,
+        ctypes.c_uint64, POINTER(ctypes.c_int)],
+    "signature_certificate_verify_chain_with_crls": [c_ubyte_p, c_size_t, ctypes.c_void_p, ctypes.c_void_p,
+        c_size_t, c_ubyte_p, c_size_t, ctypes.c_void_p, ctypes.c_void_p, c_size_t, ctypes.c_uint64, POINTER(ctypes.c_int)],
     "hybrid_cpabe_covercrypt_add_attributeBuffer_with_mode": [c_ubyte_p, c_size_t,
         c_char_p, c_char_p, c_char_p, ctypes.c_int, _out_buf, _out_len, _out_buf, _out_len],
     "hybrid_cpabe_genkeyBuffer_with_signing": [c_ubyte_p, c_size_t, c_char_p,
