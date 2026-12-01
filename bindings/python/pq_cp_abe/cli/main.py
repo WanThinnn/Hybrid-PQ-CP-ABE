@@ -107,12 +107,13 @@ def _parser():
                "  Files             encrypt, decrypt (also --encrypt, --decrypt)\n"
                "  Buffers           setup_buffer, genkey_buffer, encrypt_buffer, decrypt_buffer\n"
                "  CoverCrypt        add_dimension, add_attribute\n"
-               "  Secure Documents  signature_keygen, signature_csr, signature_cert\n"
-               "  Key Exchange      signature_export_pkcs8, signature_import_pkcs8\n"
+               "  Signing Identity  signature_keygen, signature_csr, signature_cert\n"
+               "  Key Containers    signature_export_pkcs8, signature_import_pkcs8\n"
                "                    signature_export_pkcs12, signature_import_pkcs12\n"
                "  Offline CRLs      certificate_check_crl, certificate_verify_chain_crls\n"
-               "                    document_sign, document_verify, document_encrypt, document_decrypt\n"
-               "                    ciphertext_sign, ciphertext_verify, document_countersign, document_migrate\n"
+               "  Documents         document_sign, document_verify, document_encrypt, document_decrypt\n"
+               "                    document_countersign, document_migrate\n"
+               "  Ciphertext        ciphertext_sign, ciphertext_verify\n"
                "  Info              version, help")
 
 
