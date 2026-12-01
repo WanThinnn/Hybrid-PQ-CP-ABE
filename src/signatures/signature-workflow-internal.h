@@ -3,6 +3,12 @@
 #include "hybrid_pq_cp_abe/hybrid-pq-cp-abe.h"
 
 namespace signature_workflows {
+    int hybrid_cpabe_genkeyBuffer_with_signing(const unsigned char *msk, size_t msk_len, const char *attributes,
+        unsigned char **user, size_t *user_len, unsigned char **pk, size_t *pk_len,
+        HCPABESignatureKey **key, CPABEScheme scheme, int algorithm);
+    int hybrid_cpabe_createUserKeysBuffer_with_signing(const unsigned char *user, size_t user_len,
+        unsigned char **copy, size_t *copy_len, unsigned char **pk, size_t *pk_len,
+        HCPABESignatureKey **key, int algorithm);
     int hybrid_cpabe_encrypt_and_sign_document_with_params(const char *,const HCPABESignatureKey *,const char *,const char *,
         const char *,const char *,HCPABEDocumentFormat,CPABEScheme,int);
     int hybrid_cpabe_decrypt_and_verify_document(const char *,const char *,const char *,const char *,

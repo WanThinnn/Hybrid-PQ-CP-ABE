@@ -232,6 +232,10 @@ _workflow_shapes = {
 }
 
 _parameterized_exports = {
+    "hybrid_cpabe_genkeyBuffer_with_signing": [c_ubyte_p, c_size_t, c_char_p,
+        _out_buf, _out_len, _out_buf, _out_len, POINTER(ctypes.c_void_p), ctypes.c_int, ctypes.c_int],
+    "hybrid_cpabe_createUserKeysBuffer_with_signing": [c_ubyte_p, c_size_t,
+        _out_buf, _out_len, _out_buf, _out_len, POINTER(ctypes.c_void_p), ctypes.c_int],
     "digital_signature_export_key": [ctypes.c_void_p, _out_buf, _out_len],
     "digital_signature_import_key": [c_ubyte_p, c_size_t, POINTER(ctypes.c_void_p)],
     "digital_signature_key_public": [ctypes.c_void_p, POINTER(ctypes.c_int), _out_buf, _out_len],

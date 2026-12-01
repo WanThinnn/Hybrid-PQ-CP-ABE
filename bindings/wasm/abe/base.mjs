@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import createNative from '../runtime/native.mjs';
 import { wrapModule } from '../api/functional.mjs';
-import { SignatureKey, isSignatureKey } from '../signatures/index.mjs';
+import { isSignatureKey } from '../signatures/index.mjs';
 
 /** Scheme objects keep configuration and a runtime reference, never keys. */
 export class BaseCPABE {
@@ -23,10 +23,9 @@ export class BaseCPABE {
   decrypt() { throw new TypeError('Implement decrypt'); }
   generateSecretKey(options) { return this.keygen(options); }
   keygenWithSigning({ algorithm = 87, ...options }) {
-    const secretKey = this.keygen(options);
-    const signer = new SignatureKey(this.native, { algorithm });
-    return Object.freeze({ secretKey, signer, get publicKey() { return signer.publicKey; }, close() { signer.close(); } });
+    return this.api.signatures.keygenWithSigning({ ...options, algorithm, scheme: this.scheme });
   }
+  createUserKeys(options) { return this.api.signatures.createUserKeys(options); }
   setupWithSigning(options) { return this.api.setupWithSigning({ ...options, scheme: this.scheme }); }
   encryptAndSign(options) { return this.api.encryptAndSign({ ...options, scheme: this.scheme }); }
   decryptAndVerify(options) { return this.api.decryptAndVerify(options); }

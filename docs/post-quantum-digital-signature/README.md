@@ -6,7 +6,7 @@ icon: lucide/file-signature
 
 # Post-Quantum PDF Signing
 
-The 6.2 document workflow embeds a CMS signature into a PDF before encrypting it
+The document workflow embeds a CMS signature into a PDF before encrypting it
 with ABE. After authorized decryption and verification, the returned plaintext
 is the signed PDF, including its embedded signature. This differs from the
 existing signed-payload APIs, which return the original unsigned file bytes.

@@ -6,7 +6,7 @@ icon: lucide/contact-round
 # User profiles
 
 See the [complete profile example](../sdk/examples/user-profiles.md) and
-[PDF signing guide](README.md) for the 6.2 document workflow.
+[PDF signing guide](README.md) for the document workflow.
 
 A user profile manages an ABE user decryption key and an independently generated
 user signing keypair. The authority/server signing pair created by setup is

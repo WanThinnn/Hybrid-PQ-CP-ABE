@@ -120,3 +120,11 @@ validation. These calls generate the signing secret in the **calling process**.
 For a secret never seen by the authority, issue the ABE key there, then create a
 `UserProfile` or `SignatureKey` on the user's device and enroll its public key.
 Existing `keygen` still returns only an ABE user key for compatibility.
+
+The combined keygen now delegates to the native
+`hybrid_cpabe_genkeyBuffer_with_signing` entry point. Clients receiving only an
+issued ABE key can use `abe.create_user_keys` / `abe.createUserKeys`, backed by
+`hybrid_cpabe_createUserKeysBuffer_with_signing`, to generate their signer
+locally. See [user key provisioning](user-key-provisioning.md) for all three
+languages, ownership and the required rebuild. These source additions have not
+been built or runtime-tested in this update.

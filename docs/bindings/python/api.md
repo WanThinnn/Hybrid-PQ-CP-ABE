@@ -289,6 +289,12 @@ UserProfile.close()
 
 ## Object workflow additions
 
+Native-backed `keygen_with_signing` and client `create_user_keys` now require
+the new exports described in [user key provisioning](../../sdk/guides/user-key-provisioning.md).
+`UserSigningKeys.from_user_key(user_key, *, algorithm=87)` is the standalone
+client class factory; it requires neither a facade nor authority secrets.
+These source additions have not been built in the current update.
+
 Main guides use objects: `PqCpAbe` owns scheme/configuration, `SignatureKey` owns
 signing, and `UserProfile` owns persistent user credentials. Functional APIs and
 the older key-level combined methods remain compatible; new combined ABE code

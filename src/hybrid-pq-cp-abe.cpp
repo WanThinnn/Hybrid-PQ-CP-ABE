@@ -378,3 +378,20 @@ int hybrid_cpabe_updateBuffer_signature_document_from_ciphertext(HCPABEDocumentF
 {
     return signature_workflows::hybrid_cpabe_updateBuffer_signature_document_from_ciphertext(format, new_key, new_certificate, new_certificate_len, abe_user_key, abe_user_key_len, old_verify_key, old_verify_key_len, ciphertext, ciphertext_len, signed_pdf, signed_pdf_len);
 }
+
+// Provisioner path: independent per-user signing keys, never the agency pair.
+int hybrid_cpabe_genkeyBuffer_with_signing(const unsigned char *msk, size_t msk_len,
+    const char *attributes, unsigned char **user, size_t *user_len,
+    unsigned char **pk, size_t *pk_len, HCPABESignatureKey **key,
+    CPABEScheme scheme, int algorithm)
+{
+    return signature_workflows::hybrid_cpabe_genkeyBuffer_with_signing(msk,msk_len,attributes,user,user_len,pk,pk_len,key,scheme,algorithm);
+}
+
+// Client path: accepts only the issued ABE key; generates the signer locally.
+int hybrid_cpabe_createUserKeysBuffer_with_signing(const unsigned char *user, size_t user_len,
+    unsigned char **copy, size_t *copy_len, unsigned char **pk, size_t *pk_len,
+    HCPABESignatureKey **key, int algorithm)
+{
+    return signature_workflows::hybrid_cpabe_createUserKeysBuffer_with_signing(user,user_len,copy,copy_len,pk,pk_len,key,algorithm);
+}

@@ -85,6 +85,7 @@ SRCS = $(SCHEMES_DIR)/ac17.cpp \
        $(CRYPTO_DIR)/ml-dsa.cpp \
        $(SIGNATURES_DIR)/composite-sign.cpp \
        $(SIGNATURES_DIR)/user-profile.cpp \
+       $(SIGNATURES_DIR)/user-keys.cpp \
        $(SIGNATURES_DIR)/pdf-signature.cpp \
        $(SIGNATURES_DIR)/signature-workflow.cpp \
        $(SIGNATURES_DIR)/document-adapter.cpp \

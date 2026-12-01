@@ -116,6 +116,33 @@ extern "C"
         unsigned char **skBuffer, size_t *skLen,
         CPABEScheme scheme);
 
+    /* Provision an ABE user key plus an independent per-user signing pair in
+     * the calling process. Never reuses the authority/server signing key.
+     * All five output locations must be distinct, not alias inputs, and initially NULL/0. Success
+     * returns an SDK ABE buffer, RAW signing public key and owned signing handle.
+     * Wipe/free the ABE buffer with freeBuffer, free public bytes with freeBuffer,
+     * and release the handle with digital_signature_key_free. No partial outputs
+     * on failure. Attributes constrain ABE only; they do not certify the signer.
+     * Both calls accept the seven HCPABE_SIGNATURE_* selectors. */
+    LIB_API int hybrid_cpabe_genkeyBuffer_with_signing(
+        const unsigned char *mskBuffer, size_t mskLen, const char *attributes,
+        unsigned char **userKey, size_t *userKeyLen,
+        unsigned char **signingPublicKey, size_t *signingPublicKeyLen,
+        HCPABESignatureKey **signingKey, CPABEScheme scheme, int algorithm);
+
+    /* CLIENT: receive an SDK user-key buffer, copy it and generate a fresh
+     * signing pair locally. Requires neither master key nor server signing key.
+     * Accepts 1 byte through 2 MiB of opaque ABE bytes (not an outer Base64 key FILE).
+     * Transport/authenticity and ABE-key validity remain caller/backend duties;
+     * this does not certify identity or cryptographically bind attributes to
+     * signing keys. The output ownership/atomic-failure contract is as above.
+     * Persist the signer with digital_signature_export_key if needed. */
+    LIB_API int hybrid_cpabe_createUserKeysBuffer_with_signing(
+        const unsigned char *userKey, size_t userKeyLen,
+        unsigned char **userKeyCopy, size_t *userKeyCopyLen,
+        unsigned char **signingPublicKey, size_t *signingPublicKeyLen,
+        HCPABESignatureKey **signingKey, int algorithm);
+
     // Encrypt from buffer
     LIB_API int hybrid_cpabe_encryptBuffer(
         const unsigned char *publicKey, size_t pkLen,

@@ -90,6 +90,8 @@ export class UserProfile {
   decryptAndVerifyDocument(ciphertext:Uint8Array,expectedCertificate:Uint8Array,options?:RevisionOptions):Uint8Array;
 }
 export interface SignatureApi {
+  keygenWithSigning(options: KeygenOptions & { scheme?: SchemeValue; algorithm?: SignatureAlgorithmValue }): UserSigningKeys;
+  createUserKeys(options: { secretKey: Uint8Array; algorithm?: SignatureAlgorithmValue }): UserSigningKeys;
   generateKey(options?: { algorithm?: SignatureAlgorithmValue }): SignatureKey;
   importKey(encoded: Uint8Array): SignatureKey;
   importMlDsa(options: KeyPair & { parameterSet?: MlDsaParameterValue }): SignatureKey;
@@ -243,6 +245,7 @@ export abstract class BaseCPABE {
   abstract decrypt(options: DecryptOptions): Uint8Array;
   generateSecretKey(options: KeygenOptions): Uint8Array;
   keygenWithSigning(options: KeygenOptions & { algorithm?: SignatureAlgorithmValue }): UserSigningKeys;
+  createUserKeys(options: { secretKey: Uint8Array; algorithm?: SignatureAlgorithmValue }): UserSigningKeys;
   setupWithSigning(options?: DsaOptions): AuthoritySigningKeys;
   encryptAndSign(options: EncryptOptions & DsaOptions & { signingKey: Uint8Array }): Uint8Array;
   decryptAndVerify(options: DecryptOptions & { verificationKey: Uint8Array }): Uint8Array;

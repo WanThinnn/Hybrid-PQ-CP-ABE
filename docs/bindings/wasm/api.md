@@ -276,6 +276,13 @@ export interface SignatureApi {
 
 ## Preferred object workflows
 
+`abe.keygenWithSigning` now delegates to native
+`hybrid_cpabe_genkeyBuffer_with_signing`. Client-only
+`abe.createUserKeys({secretKey, algorithm?})` delegates to
+`hybrid_cpabe_createUserKeysBuffer_with_signing`; it does not issue an ABE key
+or require master/server signing secrets. Both require a rebuilt WASM artifact.
+See [user key provisioning](../../sdk/guides/user-key-provisioning.md).
+
 Import `PqCpAbe`, `SignatureKey` and `UserProfile` from the package root.
 `await PqCpAbe.create(...)` initializes the ABE runtime. Reuse it with
 `new SignatureKey(abe.native, {algorithm})`, or use `SignatureKey.create(...)`

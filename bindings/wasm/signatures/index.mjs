@@ -74,7 +74,8 @@ const indexValue = value => { if (!Number.isSafeInteger(value) || value < 0) thr
 export function createSignatureApi(native) {
   function call(name, values = []) {
     if (typeof native[`_${name}`] !== 'function') throw new Error(`Native runtime does not export ${name}`);
-    const allocations = [], outputs = [], args = [], types = [];
+    const allocations = [], outputs = [], args = [], types = [], result = [];
+    let completed = false;
     const add = (value, type = 'number') => { args.push(value); types.push(type); };
     const allocate = size => {
       const ptr = native._malloc(Math.max(1, size));
@@ -112,13 +113,23 @@ export function createSignatureApi(native) {
       const status = native.ccall(name, 'number', types, args);
       if (status) throw new AbeError(status, name, native.ccall('getErrorMessage', 'string', ['number'], [status]));
       const view = new DataView(native.HEAPU8.buffer);
-      const result = outputs.map(({ ptr, type }) => {
-        if (type !== 'bytes') return type === 'int' ? view.getInt32(ptr, true) : view.getUint32(ptr, true);
-        const data = view.getUint32(ptr, true), size = view.getUint32(ptr + 4, true);
-        return native.HEAPU8.slice(data, data + size);
-      });
+      for (const { ptr, type } of outputs) {
+        if (type !== 'bytes') result.push(type === 'int' ? view.getInt32(ptr, true) : view.getUint32(ptr, true));
+        else {
+          const data = view.getUint32(ptr, true), size = view.getUint32(ptr + 4, true);
+          result.push(native.HEAPU8.slice(data, data + size));
+        }
+      }
+      completed = true;
       return result.length === 1 ? result[0] : result.length ? result : undefined;
     } finally {
+      if (!completed) {
+        for (const value of result) if (value instanceof Uint8Array) value.fill(0);
+        for (const { ptr, type } of outputs) if (type === 'signingHandle') {
+          const handle = new DataView(native.HEAPU8.buffer).getUint32(ptr, true);
+          if (handle) free('digital_signature_key_free', handle);
+        }
+      }
       for (const { ptr, type } of outputs) if (type === 'bytes') {
         const view = new DataView(native.HEAPU8.buffer);
         const data = view.getUint32(ptr, true), size = view.getUint32(ptr + 4, true);
@@ -195,6 +206,18 @@ export function createSignatureApi(native) {
     return call('hybrid_cpabe_decryptBuffer_and_verify_document',[formatId(format),bytes(abeUserKey),bytes(ciphertext),bytes(expectedCertificate),indexValue(index),seconds(at),Number(requireCurrentRevision),outBytes()]);
   }
   const api = Object.freeze({
+    keygenWithSigning({ masterSecretKey, attributes, scheme = 0, algorithm: id = 87 }) {
+      id = algorithm(id);
+      const [secretKey, pk, handle] = call('hybrid_cpabe_genkeyBuffer_with_signing',
+        [bytes(masterSecretKey), attributes, outBytes(), outBytes(), output('signingHandle'), scheme, id]);
+      return ownedUserKeys(secretKey, pk, handle, id);
+    },
+    createUserKeys({ secretKey, algorithm: id = 87 }) {
+      id = algorithm(id);
+      const [copy, pk, handle] = call('hybrid_cpabe_createUserKeysBuffer_with_signing',
+        [bytes(secretKey), outBytes(), outBytes(), output('signingHandle'), id]);
+      return ownedUserKeys(copy, pk, handle, id);
+    },
     generateKey({ algorithm: id = 87 } = {}) {
       const [pk, handle] = call('digital_signature_generate_keypair', [algorithm(id), outBytes(), output('handle')]);
       return new SignatureKey(handle, pk, id);
@@ -239,4 +262,17 @@ export function createSignatureApi(native) {
     },
   });
   return api;
+
+  function ownedUserKeys(secretKey, pk, handle, id) {
+    let signer;
+    try {
+      signer = new SignatureKey(handle, pk, id);
+      return Object.freeze({ secretKey, signer,
+        get publicKey() { return signer.publicKey; }, close() { signer.close(); } });
+    } catch (error) {
+      secretKey.fill(0);
+      if (signer) signer.close(); else free('digital_signature_key_free', handle);
+      throw error;
+    }
+  }
 }

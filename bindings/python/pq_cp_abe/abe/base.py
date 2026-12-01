@@ -38,10 +38,16 @@ class BaseCPABE(ABC):
         Attributes constrain the ABE key only, not the signing key's authority.
         For client-side signing-key generation use UserProfile.create on the client.
         """
-        from ..signatures import SignatureKey
+        from ..models.user_keys import _native_user_keys
+        from ..api.functional import _buffer
+        from ..utils.validation import text
+        return _native_user_keys("hybrid_cpabe_genkeyBuffer_with_signing",
+            (*_buffer(master_secret_key), text(attributes)), algorithm=algorithm, scheme=self.scheme)
+
+    def create_user_keys(self, user_key: bytes, *, algorithm=87):
+        """Client: accept an issued ABE buffer and generate the signing pair locally."""
         from ..models.user_keys import UserSigningKeys
-        secret = self.keygen(master_secret_key, attributes)
-        return UserSigningKeys(secret, SignatureKey.generate(algorithm))
+        return UserSigningKeys.from_user_key(user_key, algorithm=algorithm)
 
     def setup_with_signing(self, *, ml_dsa_parameter_set: MlDsaParameterSet | None = None) -> AuthoritySigningKeys:
         return api.setup_with_signing(scheme=self.scheme, ml_dsa_parameter_set=ml_dsa_parameter_set)
