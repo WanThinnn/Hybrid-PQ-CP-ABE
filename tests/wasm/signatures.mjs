@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const loader = process.argv[2] ? pathToFileURL(process.argv[2]).href : '../../lib/wasm/loader.mjs';
@@ -75,6 +75,7 @@ if(existsSync(nativeFile)) for(const entry of JSON.parse(readFileSync(nativeFile
   assert.equal(api.verifyPdf({pdf:new Uint8Array(Buffer.from(entry.pdf,'base64')),
     expectedCertificate:new Uint8Array(Buffer.from(entry.certificate,'base64'))}),entry.algorithm);
 }
+mkdirSync(new URL('../../build/tmp/', import.meta.url), { recursive: true });
 writeFileSync(new URL('../../build/tmp/pdf-signature-wasm.json',import.meta.url),JSON.stringify(interoperability));
 console.log('PASS WASM signatures: seven algorithms, CSR, PDF, profiles, both server modes, migration, trust and native interoperability');
 function empty(){return new Uint8Array();}
