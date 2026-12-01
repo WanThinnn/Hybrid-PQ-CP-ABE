@@ -173,7 +173,8 @@ else
         CXX_BASE = clang++
         SHARED_FLAG = -DBUILD_DLL -dynamiclib -Wl,-install_name,@rpath/libhybrid-pq-cp-abe.dylib
         SHARED_LIB = $(BUILD_DIR)/libhybrid-pq-cp-abe.dylib
-        LDFLAGS = -lpthread -lm
+        # pqc-underskrift's Rust iana-time-zone dependency uses CFTimeZone* symbols.
+        LDFLAGS = -lpthread -lm -framework CoreFoundation
     else
         CXX_BASE = g++
         # The CIRCL FFI static archive embeds a Go runtime. Keep archive symbols
