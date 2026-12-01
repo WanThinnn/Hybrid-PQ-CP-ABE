@@ -11,7 +11,7 @@ spec.loader.exec_module(examples)
 
 
 class DocumentationExamples(unittest.TestCase):
-    def test_real_docs_share_c_source_and_compiler_commands(self):
+    def test_real_docs_share_cpp_source_and_compiler_commands(self):
         code, _ = examples.extract_examples()
         self.assertIn('int main(void)', code)
 
@@ -20,9 +20,9 @@ class DocumentationExamples(unittest.TestCase):
             root = Path(temporary)
             for name in ('native', 'bindings'):
                 (root / 'docs' / name).mkdir(parents=True)
-            (root / 'docs/native/api.md').write_text('```c\nint main(void) {}\n```\n-std=c17\n')
-            (root / 'docs/bindings/download.md').write_text('```c\nint other(void) {}\n```\n-std=c17\n')
-            with self.assertRaisesRegex(ValueError, 'C examples differ'):
+            (root / 'docs/native/api.md').write_text('```cpp\nint main(void) {}\n```\n-std=c++17\n')
+            (root / 'docs/bindings/download.md').write_text('```cpp\nint other(void) {}\n```\n-std=c++17\n')
+            with self.assertRaisesRegex(ValueError, r'C\+\+ examples differ'):
                 examples.extract_examples(root)
 
     def test_sdk_archive_cannot_escape_destination(self):

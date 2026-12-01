@@ -41,7 +41,7 @@ directory. Setup writes `authority_pk.key` and `authority_msk.key`.
 
 Save as `demo.cpp`.
 
-```c
+```cpp
 #include <stdio.h>
 #include "hybrid_pq_cp_abe/hybrid-pq-cp-abe.h"
 
