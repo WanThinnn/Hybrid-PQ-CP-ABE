@@ -107,7 +107,7 @@ issue user keys through a trusted service and authenticate the public key
 distributed to senders. A sender needs no master secret; a recipient receives
 only the attributes they are authorized to use.
 
-For sender authentication, use `setup_with_signing`, `encrypt_and_sign` and
+For agency-authored reports, use `abe.setup_with_signing`, `abe.encrypt_and_sign` and
 `decrypt_and_verify` as shown in the [signed Python workflow](README.md#signed-encryption-ml-dsa).
 AES-GCM authenticates encrypted data but does not identify who sent it.
 

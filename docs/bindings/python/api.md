@@ -60,7 +60,10 @@ For classical schemes, instantiate `AC17CPABE()`, `TKN20CPABE()`, or `PqCpAbe(sc
 | `generate_secret_key(...)` | alias for `keygen` | `bytes` |
 | `encrypt(public_key, plaintext, policy, *, aes_key_bits=None)` | `bytes`, `bytes`, `str` | ciphertext `bytes` |
 | `decrypt(secret_key, ciphertext)` | `bytes`, `bytes` | plaintext `bytes` |
-| `setup_with_signing(*, ml_dsa_parameter_set=None)` | optional parameter set | `AuthoritySigningKeys` |
+| `setup_with_signing(*, ml_dsa_parameter_set=None)` | optional parameter set | `AuthoritySigningKeys`: authority + agency signing pair |
+| `keygen_with_signing(master_secret_key, attributes, *, algorithm=87)` | attribute issuance + independent signing choice | Owned `UserSigningKeys`; use a context manager |
+| `encrypt_and_sign_document(public_key, document, policy, *, signer, certificate, ...)` | caller-owned `SignatureKey`, pinned identity | Ciphertext using this object's scheme |
+| `decrypt_and_verify_document(secret_key, ciphertext, *, expected_certificate, ...)` | expected leaf/revision/time | Verified signed document bytes |
 | `encrypt_and_sign(public_key, signing_key, plaintext, policy, *, aes_key_bits=None, ml_dsa_parameter_set=None)` | signing key in combined format | signed ciphertext `bytes` |
 | `decrypt_and_verify(secret_key, verification_key, ciphertext)` | keys in combined format | verified plaintext `bytes` |
 
@@ -81,7 +84,8 @@ The attribute method uses the native environment mode for the newly added attrib
 | Type | Fields |
 | --- | --- |
 | `AuthorityKeys` | `public_key: bytes`, `master_secret_key: bytes` |
-| `AuthoritySigningKeys` | above + `verification_key: bytes`, `signing_key: bytes` |
+| `AuthoritySigningKeys` | above + server/agency `verification_key: bytes`, `signing_key: bytes` (Base64 buffers) |
+| `UserSigningKeys` | `secret_key: bytes`, `signer: SignatureKey`; `public_key` exposes the user signing public key; `close()` / context manager owns the signer |
 | `KeyPair` | `public_key: bytes`, `secret_key: bytes` |
 | `KemEncapsulation` | `ciphertext: bytes`, `shared_secret: bytes` |
 
@@ -173,11 +177,11 @@ loading a different DLL. Older libraries can still serve their existing APIs.
 | --- | --- |
 | `SignatureKey.generate`, `from_ml_dsa`, `from_encoded` | Own a signing handle; use a context manager or `close()` |
 | `public_key`, `algorithm`, `export` | Raw public key/selector; export is unencrypted SDK expanded secret data |
-| `sign`, `verify_signature` | Detached signature with explicit context; invalid signature returns false |
+| `signer.sign`, `SignatureKey.verify` | Detached signature with explicit context; invalid signature returns false |
 | `csr`, `verify_csr`, `issue_certificate` | DER PKCS#10/X.509; caller handles enrollment and trust |
 | `sign_document`, `verify_document`, `document_certificate` | Explicit document adapter, currently PDF; extraction is not trust |
-| `encrypt_and_sign_document`, `decrypt_and_verify_document` | Sign/embed, V3 ABE encrypt; return verified signed document |
-| `countersign_document` | Trusted-server decrypt/verify/append/re-encrypt |
+| `abe.encrypt_and_sign_document`, `abe.decrypt_and_verify_document` | Sign/embed, V3 ABE encrypt; return verified signed document |
+| `abe.countersign_document` | Trusted-server decrypt/verify/append/re-encrypt |
 | `sign_ciphertext`, `verify_ciphertext` | Untrusted-server outer envelope with exact expected metadata |
 | `update_detached`, `update_legacy_ciphertext` | Verify old data, then create a new embedded signature |
 | `UserProfile` | Separate ABE and user signing keys; native protected directory |
@@ -191,7 +195,7 @@ See [PDF signing](../../post-quantum-digital-signature/README.md),
 [examples](../../sdk/examples/sign-and-encrypt-pdf.md) and
 [errors](../../sdk/reference/errors.md). File document operations refuse overwrite.
 
-### Complete signature/profile call signatures
+### Functional equivalent and low-level key/profile call signatures { #complete-signatureprofile-call-signatures }
 
 The following inventory is extracted from the implementation for this docs
 update. Leading `cls`/`self` is omitted; properties are listed without a call.

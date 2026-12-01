@@ -69,12 +69,14 @@ extern "C"
      * throughout their call; nonzero lengths require non-NULL pointers.
      * Outputs must be distinct, initialized to NULL/0; do not alias input memory.
      *
-     * Algorithm identifiers correspond to RFC 10073 and RFC 10082.
-     * attrs_hash is PH(DER(SignedAttrs)) (64 bytes). The C++ SDK must perform the
-     * RFC 10073 SignPreHashed/VerifyPreHashed operation with ctx="" and correct label.
-     * Do NOT pass this hash directly to generic OQS_SIG_sign: it is not Composite.
+     * Selectors 0..3 use Composite RFC 10073/10082; 44/65/87 use pure ML-DSA CMS
+     * (RFC 9882). The historical attrs_hash field contains the signing input:
+     * Composite: PH(DER(SignedAttrs)), 64 bytes, for SignPreHashed/VerifyPreHashed
+     * with ctx="" and the correct label. Pure ML-DSA: full DER SignedAttrs, to be
+     * signed/verified without prehash and with an empty context. Do not pass a
+     * Composite prehash directly to generic OQS_SIG_sign.
      *
-     * Certificate input is DER X.509 whose SPKI declares the selected Composite OID.
+     * Certificate input is DER X.509 whose SPKI declares the selected algorithm OID.
      * chain is an optional array of DER certificates; pass NULL and chain_count=0
      * for no chain. chain_lens must have chain_count elements.
      *
@@ -87,7 +89,7 @@ extern "C"
      * on the same thread. Exported functions catch Rust panics.
      */
 
-    /* Prepare a PDF for a SINGLE invisible CMS Composite signature. */
+    /* Prepare an incremental PDF update adding one invisible CMS signature. */
     int32_t pqpdf_prepare(
         const uint8_t *pdf, size_t pdf_len,
         const uint8_t *certificate_der, size_t certificate_len,
@@ -96,14 +98,15 @@ extern "C"
         pqpdf_prepared **state,
         pqpdf_buffer *attrs_hash);
 
-    /* Consumes and clears *state. signature = raw RFC 10073 Composite signature. */
+    /* Once finalization begins, consumes/clears *state. Signature is raw ML-DSA
+     * or the RFC 10073 Composite encoding according to the selected algorithm. */
     int32_t pqpdf_finalize(
         pqpdf_prepared **state,
         const uint8_t *signature, size_t signature_len,
         pqpdf_buffer *signed_pdf);
 
-    /* Extract structurally validated Composite signing inputs for SDK verification.
-     * index is zero-based among Composite CMS signatures (not all PDF signatures).
+    /* Extract structurally validated signing inputs for SDK verification.
+     * index is zero-based among supported ML-DSA/Composite CMS signatures.
      * A return of PQPDF_OK means only structural/digest checks passed, NOT valid
      * cryptography, key ownership, PKIX trust, revocation or timestamp status. */
     int32_t pqpdf_extract(

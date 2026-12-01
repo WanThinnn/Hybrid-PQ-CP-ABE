@@ -55,8 +55,9 @@ ciphertexts, consistent with the legacy API.
 
 Buffer results use `freeBuffer`. On failure, new buffer entry points leave
 valid output locations NULL/0, and verification never returns unauthenticated
-plaintext. All output pointer/length locations must be distinct. File writers
-retain the legacy overwrite semantics. File-based setup may create ABE files
+plaintext. All output pointer/length locations must be distinct. Legacy file
+writers retain their overwrite behavior; new document file writers refuse
+overwrite. File-based setup may create ABE files
 before a later signing-key write fails, as with legacy setup.
 
 ## V3 wire format

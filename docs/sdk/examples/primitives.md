@@ -52,7 +52,7 @@ assert dsa.verify(b"message", signature, keys.public_key)
 
 Primitive keys are raw bytes; authority setup's combined signing keys have a
 Base64 layer. To import those into a `SignatureKey`, decode that layer first.
-See [parameter contracts](../../native/parameters.md) and the
+See [parameter contracts](../reference/parameters-and-wire-format.md) and the
 [Python](../../bindings/python/api.md)/[JS](../../bindings/wasm/api.md) class APIs.
 
 

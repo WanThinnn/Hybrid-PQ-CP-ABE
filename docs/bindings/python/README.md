@@ -67,7 +67,7 @@ assert abe.decrypt(user_key, encrypted) == b"Confidential report"
 
 The object defaults to `Scheme.COVERCRYPT` and `KemMode.HYBRIDIZED`. When using CoverCrypt, supply a dimensions JSON object or set `HCPABE_COVERCRYPT_CONFIG` to an existing JSON file before constructing the object. The object snapshots configuration at construction.
 
-## Signed encryption — ML-DSA
+## Agency signed-payload encryption — ML-DSA { #signed-encryption-ml-dsa }
 
 ~~~python
 from pq_cp_abe import KemMode, MlDsaParameterSet, PqCpAbe
@@ -77,6 +77,7 @@ abe = PqCpAbe(
     mode=KemMode.POST_QUANTUM,
 )
 parameter = MlDsaParameterSet.ML_DSA_65
+# Agency/server signs its own report; this private key is not shared with users.
 keys = abe.setup_with_signing(ml_dsa_parameter_set=parameter)
 user_key = abe.keygen(keys.master_secret_key, "role::admin")
 
@@ -88,7 +89,11 @@ plaintext = abe.decrypt_and_verify(user_key, keys.verification_key, ciphertext)
 assert plaintext == b"Signed document"
 ~~~
 
-`setup_with_signing()` generates an **additional** signing/verification keypair; it does not sign the generated ABE keys. Use `decrypt_and_verify` to obtain verified plaintext. Plain `decrypt` is **not** a substitute for signature verification on signed ciphertext.
+`setup_with_signing()` generates an **additional server/agency** signing/verification keypair; it does not sign the generated ABE keys. Use `decrypt_and_verify` to obtain verified plaintext. Plain `decrypt` is **not** a substitute for signature verification on signed ciphertext.
+
+For user-submitted signed PDFs, use `abe.keygen_with_signing(...)` and pass
+`user.signer` to `abe.encrypt_and_sign_document(...)`. The agency signing secret
+above stays with the agency. See [per-user signing keys](../../sdk/guides/authority-and-keys.md#per-user-signing-keys).
 
 ## Other ABE schemes
 

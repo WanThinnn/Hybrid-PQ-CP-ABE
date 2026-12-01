@@ -26,16 +26,16 @@ CoverCrypt through its common CP-ABE interface; the configured `hybridized` or
 `post_quantum` mode supplies post-quantum protection, while `classic` does not.
 
 !!! note
-    This library provides two distinct PQC capabilities: optional **ML-DSA-87**
+    This library provides two distinct PQC capabilities: optional **ML-DSA-44/65/87 or composite**
     signatures in the Sign-then-Encrypt flow through `liboqs`, and native
     **CoverCrypt** key encapsulation with **ML-KEM-768** in `hybridized` or
-    `post_quantum` mode. ML-DSA-87 signatures alone do not make AC17 or TKN20
+    `post_quantum` mode. Signatures alone do not make AC17 or TKN20
     quantum-resistant.
 
 !!! important
     AC17 and TKN20 remain classical pairing-based ABE. CoverCrypt uses
     Curve25519 + ML-KEM-768 by default (`hybridized` mode), or can be configured
-    for `post_quantum` or `classic` mode. ML-DSA-87 signing is optional and
+    for `post_quantum` or `classic` mode. ML-DSA signing is optional and
     independent of the CoverCrypt mode. Historical v5.2 benchmark results below
     describe AC17/TKN20 only.
 
@@ -50,7 +50,8 @@ Use the [published benchmarks](benchmarks.md) to inspect measured workloads
 alongside these architectural details.
 
 For a complete WebAssembly build on Linux (AC17, TKN20, CoverCrypt, AES-GCM and
-ML-DSA-87), run `make wasm -j8` and `make wasm-test -j8` after installing the
+ML-DSA-44/65/87 and composite document signatures), run `make wasm -j8` and
+`make wasm-test -j8` after installing the
 toolchains in [bindings/wasm/README.md](../../bindings/wasm/README.md). The standalone
 `Makefile.wasm` builds the static archive and browser/Node.js package separately
 from native DLL/SO outputs.
@@ -63,7 +64,7 @@ changing the selection does not convert existing keys or ciphertexts.
 
 Starting with v6.2, Windows core builds publish `libcircl_ffi.dll` beside the public library in
 `lib/` and beside the CLI in `build/artifacts/windows/`. `libcpabe_tkn20.dll` remains
-a v6.1 compatibility alias with the same `TKN20_*` ABI. Native release packages also retain the legacy `lib/deps/tkn20/` and `include/tkn20/` paths so existing v6.1 build scripts keep working. Python bindings load the public library and its runtime dependencies from `lib/`.
+a v6.1 compatibility alias with the same `TKN20_*` ABI. Native release packages also retain the legacy `lib/deps/tkn20/` and `include/tkn20/` paths so existing v6.1 build scripts keep working. Python wheels load the public library and its runtime dependencies from package `_libs/`; source checkouts can use the repository `lib/` fallback or an explicit `HCPABE_NATIVE_LIBRARY` override.
 
 ```text
 src/hybrid-pq-cp-abe.cpp       Public interface and forwarding
@@ -72,7 +73,8 @@ src/core/abe-genkey.cpp        User-key generation
 src/core/abe-encrypt.cpp       Encryption and optional signing
 src/core/abe-decrypt.cpp       Decryption and optional verification
 src/schemes/                  ac17.cpp, tkn20.cpp, covercrypt.cpp
-src/crypto/                   aes-gcm.cpp, ml-dsa.cpp
+src/crypto/                   AES-GCM, ML-DSA, ML-KEM primitives
+src/signatures/               signature keys, profiles, PDF/CMS and ABE document workflows
 ```
 
 All three scheme adapters provide the same eight operations in
@@ -86,7 +88,7 @@ configuration. Set `HCPABE_COVERCRYPT_MODE` to `hybridized` (default),
 `post_quantum` or `classic`. `hybridized` combines Curve25519 with ML-KEM-768;
 `post_quantum` uses the post-quantum mode, while `classic` selects the
 classical mode. This setting controls CoverCrypt's key-encapsulation
-confidentiality; it is separate from the optional ML-DSA-87 signing flag.
+confidentiality; it is separate from the optional ML-DSA signing flag.
 Applications load their own `.env` files and map their scheme setting to the
 enum; the library reads the process environment.
 
@@ -188,6 +190,10 @@ The library uses a **hybrid KEM/DEM-style architecture**: ABE protects a
 randomly generated secret under the access policy, SHA3-256 derives the
 AES-256 key, and AES-GCM handles the bulk payload. CoverCrypt's `hybridized`
 or `post_quantum` mode uses ML-KEM-768 in the ABE encapsulation path.
+The following describes the retained **signed-payload** CLI path. Its setup
+signing pair is for the agency/server, not a private key to distribute to users.
+For per-user signing and embedded PDFs, use the [document workflow](../post-quantum-digital-signature/README.md).
+
 With `encrypt --sign`, the CLI applies **ML-DSA Sign-then-Encrypt**
 before the payload enters the hybrid encryption pipeline.
 
@@ -195,7 +201,7 @@ For the current binary format, AES-GCM authenticates the header as AAD:
 
 `[Version | Scheme | IV | Encapsulated-Key Length | Encapsulated CP-ABE Key]`
 
-The ML-DSA-87 layer signs:
+The legacy default ML-DSA-87 layer signs:
 
 `[PolicyLen | Policy | Plaintext]`
 

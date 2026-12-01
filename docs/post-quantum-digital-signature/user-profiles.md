@@ -22,7 +22,7 @@ in a user profile. Create profiles on the user's device.
 | `signing-public.key` | Raw public signing key; safe to distribute independently |
 | `profile.meta` | Version and explicit signature algorithm selector |
 
-The API takes the buffer from `generate_secret_key`/`genkeyBuffer`, writes its
+The API takes the buffer from `abe.keygen` (native `genkeyBuffer`), writes its
 Base64 file representation, and decodes that representation on load. It does
 not change ABE key semantics. Do not pass an already encoded key file or an ABE
 master key as the buffer. ABE key structure and attributes are checked by the ABE
@@ -67,28 +67,64 @@ Requires a native library containing the new profile exports. Older libraries
 can still be imported; profile operations report a capability error.
 
 ```python
-from pq_cp_abe import UserProfile, SignatureAlgorithm
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from pq_cp_abe import PqCpAbe, Scheme, UserProfile, SignatureKey, SignatureAlgorithm
 
-# abe_user_key is the buffer already issued by generate_secret_key(...).
-with UserProfile.create("alice-profile", abe_user_key,
-                        SignatureAlgorithm.ML_DSA_65_ED25519) as user:
-    signature = user.sign(b"document bytes", context=b"application context")
-    public_key = user.public_key
-
-# Later: load both user credentials once.
-with UserProfile("alice-profile") as user:
-    plaintext = user.decrypt(ciphertext)
-    # For the existing server-signed ABE payload workflow:
-    plaintext = user.decrypt_and_verify(signed_ciphertext, server_public_key)
+abe = PqCpAbe(scheme=Scheme.AC17)
+authority = abe.setup()
+# The authority issues only the ABE key; the client creates its signer locally.
+abe_user_key = abe.keygen(authority.master_secret_key, "finance admin")
+with TemporaryDirectory() as directory:
+    profile_path = Path(directory) / "alice-profile"
+    with UserProfile.create(profile_path, abe_user_key,
+                            SignatureAlgorithm.ML_DSA_65_ED25519) as user:
+        message, context = b"user approval", b"approval-v1"
+        signature, public_key = user.sign(message, context=context), user.public_key
+        assert SignatureKey.verify(message, signature, public_key, user.algorithm, context=context)
+    ciphertext = abe.encrypt(authority.public_key, b"private report", "finance and admin")
+    with UserProfile(profile_path) as user:
+        assert user.decrypt(ciphertext) == b"private report"
 ```
 
 `sign` returns a detached signature by design. For embedded PDF/CMS workflows,
-use the document-signature orchestration APIs (`document_sign`,
-`user_profile_encryptBuffer_and_sign_document_with_params`, and their Python/WASM
-wrappers) together with a certificate matching the profile signing key. The
+use `profile.sign_document` / `profile.signDocument`, or the profile
+`encrypt_and_sign_document` / `encryptAndSignDocument` methods together with a certificate matching the profile signing key. The
 profile object itself stores the ABE key and signing keypair, not the X.509
 certificate. The Python wrapper serializes its own calls and `close`; native C
 callers are responsible for the lifetime contract.
+
+## JavaScript / TypeScript
+
+```js
+import { PqCpAbe, Scheme, UserProfile, SignatureKey, SignatureAlgorithm } from '@wanthinnn/pq-cp-abe';
+const abe = await PqCpAbe.create({ scheme: Scheme.AC17 });
+const authority = abe.setup();
+const abeUserKey = abe.keygen({ masterSecretKey: authority.masterSecretKey, attributes: 'finance admin' });
+const user = await UserProfile.create({ native: abe.native, directory: '/alice-profile', abeUserKey,
+  algorithm: SignatureAlgorithm.ML_DSA_65_ED25519 });
+const verifier = new SignatureKey(abe.native, { verificationOnly: true });
+try {
+  const message = new TextEncoder().encode('user approval');
+  const signature = user.sign(message);
+  console.assert(verifier.verify({ message, signature, publicKey: user.publicKey, algorithm: user.algorithm }));
+} finally { user.close(); verifier.close(); }
+const ciphertext = abe.encrypt({ publicKey: authority.publicKey, plaintext: new TextEncoder().encode('private report'),
+  policy: 'finance and admin' });
+const reloaded = await UserProfile.load('/alice-profile', { native: abe.native });
+try { console.assert(new TextDecoder().decode(reloaded.decrypt(ciphertext)) === 'private report'); }
+finally { reloaded.close(); }
+```
+
+JavaScript profile paths are in the selected WASM runtime, not the host filesystem.
+Loading in that same runtime preserves credentials; a fresh runtime/browser reload
+requires explicit protected persistence/restoration by the application.
+
+`abe.keygen_with_signing` / `abe.keygenWithSigning` return an in-memory user signer;
+profile creation generates its own independent signing pair instead. Choose one
+provisioning route; do not call both expecting them to share a signing identity.
+Both routes generate secrets in the calling process. Attributes authorize ABE
+decryption; certificate enrollment/application checks establish signing identity.
 
 ## Private signing format v1
 

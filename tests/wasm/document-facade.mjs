@@ -64,6 +64,11 @@ try {
   assert.throws(()=>first.decryptAndVerifyDocumentFile({privateKeyFile:'/class.sk',certificateFile:'/class.cert',
     ciphertextFile:'/class.ct',outputFile:'/class.out'}));
   const profile=await UserProfile.create({native,directory:'/class-user',abeUserKey:secret,algorithm:44});
+  for(const context of [new Uint8Array(),Uint8Array.of(1,2,3)]) {
+    const message=Uint8Array.of(4,5,6);
+    const signature=context.length ? profile.sign(message,{context}) : profile.sign(message);
+    assert.equal(signer.verify({message,signature,context,publicKey:profile.publicKey,algorithm:profile.algorithm}),true);
+  }
   const cert=profile.certificate({subject:'CN=Profile',notBefore:now-60,notAfter:now+3600});
   signer.verifyDocument({document:profile.signDocument(pdf,cert),expectedCertificate:cert});
   profile.close();const reloaded=await UserProfile.load('/class-user',{native});reloaded.close();

@@ -26,6 +26,7 @@ abe = PqCpAbe(
     mode=KemMode.HYBRIDIZED,
 )
 parameter = MlDsaParameterSet.ML_DSA_65
+# Agency/server signs its own report; this private key is not shared with users.
 keys = abe.setup_with_signing(ml_dsa_parameter_set=parameter)
 user_key = abe.keygen(keys.master_secret_key, "department::finance")
 
@@ -58,7 +59,7 @@ When adding an attribute, the native runtime reads the mode from
 Use package-level functions when passing the scheme per operation or working
 with files. Native failures raise `AbeError` and its subclasses.
 
-See the [functional API reference](https://wanthinnn.github.io/pq-cp-abe/bindings/python/api/#functional-api) for the retained package-level functions.
+See the [functional API reference](https://wanthinnn.github.io/pq-cp-abe/bindings/python/api/#functional-operations) for the retained package-level functions.
 
 File operations include `setup_files`, `generate_secret_key_file`,
 `encrypt_file`, and `decrypt_file`. For signed setup, use

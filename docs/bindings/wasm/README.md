@@ -60,6 +60,13 @@ For a runnable complete example, see the [npm quick-start README](../../../bindi
 
 Use `setupWithSigning({mlDsaParameterSet})` to generate additional ML-DSA signing/verification material, `encryptAndSign` to sign during encryption, and `decryptAndVerify` to validate before returning plaintext. **Signing-key setup does not sign the ABE public/master keys.**
 
+For user signing, `abe.keygenWithSigning({masterSecretKey, attributes, algorithm})`
+returns a distinct signer and ABE user key. Pass the signer into
+`abe.encryptAndSignDocument`; `abe.decryptAndVerifyDocument` returns the signed PDF.
+Use `SignatureKey` independently for signing-only work, or `UserProfile` for
+persisted credentials. The setup signing secret remains with the server.
+See [PDF signing](../../post-quantum-digital-signature/README.md).
+
 ### Functional equivalent
 
 The package retains `instance.api` and standalone factories for compatibility.

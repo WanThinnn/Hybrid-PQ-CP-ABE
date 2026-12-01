@@ -1,8 +1,10 @@
 # WebAssembly build on Linux, macOS, and Windows
 
 Initialize `PqCpAbe` or a scheme class with its asynchronous `.create()` method.
-Use `instance.api` for functional methods, including file operations in WASM.
-The default Emscripten factory is available for compatibility. [JavaScript SDK guide](https://github.com/WanThinnn/Hybrid-PQ-CP-ABE/tree/main/bindings/npm#functional-javascript-and-typescript-api)
+Use `SignatureKey` for independent signing, `UserProfile` for stored credentials,
+and the ABE object for combined document workflows. Functional methods remain
+available through `instance.api` for compatibility/reference.
+The default Emscripten factory is available for compatibility. [JavaScript SDK guide](https://github.com/WanThinnn/Hybrid-PQ-CP-ABE/tree/main/bindings/npm#sdk-surface)
 
 The build includes AC17, TKN20, CoverCrypt, parameterized AES-GCM, ML-DSA and
 standalone ML-KEM, and the CLI entry point.
@@ -207,7 +209,11 @@ Each build copies its deployment package to `lib/wasm`:
 
 | File | Purpose |
 | --- | --- |
-| `loader.mjs` | Async factory initializing both runtimes |
+| `loader.mjs` / `loader.d.mts` | Public class exports, compatibility factories and TypeScript declarations |
+| `pq_cp_abe.mjs`, `abe/` | Scheme-configured ABE facade and adapters |
+| `signatures/` | SignatureKey class and signature/CMS marshaling |
+| `user_profile/` | Persistent-profile class and profile operations |
+| `primitives/`, `models/`, `runtime/`, `utils/`, `api/` | Primitive classes, types, runtime and functional compatibility |
 | `hybrid-pq-cp-abe.mjs` | Emscripten module factory |
 | `hybrid-pq-cp-abe.wasm` | C++/Rust/Crypto++/liboqs module |
 | `circl_ffi.wasm` | Canonical CIRCL Go runtime for TKN20 and Ed448 |
@@ -222,14 +228,16 @@ Import `loader.mjs` from Node.js or a browser served over HTTP(S). [npm package 
 ```js
 import { PqCpAbe, Scheme } from './lib/wasm/loader.mjs';
 
-const { api } = await PqCpAbe.create();
-console.log(api.getVersion());
-api.native.FS.mkdir('/keys');
-api.setupFiles({ outputPath: '/keys/demo', scheme: Scheme.TKN20 });
+const abe = await PqCpAbe.create({ scheme: Scheme.TKN20 });
+const authority = abe.setup();
+const secretKey = abe.keygen({ masterSecretKey: authority.masterSecretKey, attributes: 'admin' });
+const ciphertext = abe.encrypt({ publicKey: authority.publicKey,
+  plaintext: new TextEncoder().encode('hello'), policy: 'admin' });
+console.log(new TextDecoder().decode(abe.decrypt({ secretKey, ciphertext })));
 ```
 
 File APIs use Emscripten's in-memory filesystem. Transfer data with
-`api.native.FS.writeFile` and `api.native.FS.readFile`. For CoverCrypt in memory,
+`abe.native.FS.writeFile` and `abe.native.FS.readFile`. For CoverCrypt in memory,
 pass `config` to `CoverCryptABE.create` or call `api.covercryptSetup` with JSON.
 For CoverCrypt file setup, write the JSON to the WASM filesystem and set
 `module.ENV.HCPABE_COVERCRYPT_CONFIG` in a `preRun` callback.

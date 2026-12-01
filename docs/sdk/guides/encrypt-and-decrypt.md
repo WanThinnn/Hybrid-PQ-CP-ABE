@@ -51,7 +51,7 @@ Current file helpers are not a streaming encryption interface.
 Selecting `aes_key_bits` chooses a parameterized V3 writer. Legacy entry points
 retain V2 semantics. Current readers accept V1/V2/V3, but old SDKs cannot read V3.
 Preserve the full ciphertext, including its authenticated header. See
-[parameters and wire format](../../native/parameters.md).
+[parameters and wire format](../reference/parameters-and-wire-format.md).
 
 ## Authenticate the result
 

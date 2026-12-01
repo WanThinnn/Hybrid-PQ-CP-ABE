@@ -12,12 +12,13 @@ icon: lucide/house
 
 **PQ-CP-ABE** is a **ciphertext-policy attribute-based encryption (CP-ABE)** library and access control SDK for **Python**, **JavaScript / WebAssembly**, native **C/C++**, the command line and **HashiCorp Vault**.
 
-CoverCrypt provides post-quantum attribute-based encryption with ML-KEM-based key encapsulation, while optional ML-DSA signatures provide message authenticity.
+CoverCrypt provides post-quantum attribute-based encryption with ML-KEM-based key encapsulation. ML-DSA signatures add authenticity, either PQC-only or as a composite hybrid with Ed25519, Ed448 or ECDSA P-384, and can be embedded in PDF files, alone or combined with encryption.
 
 <div class="pq-actions" markdown>
 
 [Get started with Python](bindings/python/README.md){ .md-button .md-button--primary }
 [Use JavaScript / WASM](bindings/wasm/README.md){ .md-button }
+[Native C/C++](native/api/){ .md-button }
 [View on GitHub](https://github.com/WanThinnn/Hybrid-PQ-CP-ABE){ .md-button }
 
 </div>

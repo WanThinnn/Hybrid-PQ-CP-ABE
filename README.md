@@ -8,6 +8,18 @@ A cross-platform post-quantum ciphertext-policy attribute-based encryption SDK f
   <img src="./docs/assets/og-preview.png" alt="OG-Preview" width="900"/>
 </p>
 
+## SDK 6.2 workflows
+
+The [full SDK guide](docs/sdk/README.md) covers ABE authorities, independent
+user signing keys, embedded PDF/CMS, profiles, trusted-server countersigning,
+untrusted ciphertext envelopes and verified migration. Main Python/JavaScript
+examples use `PqCpAbe`, `SignatureKey` and `UserProfile`; native examples use C APIs.
+`setup_with_signing` / `setupWithSigning` create the agency signing pair.
+`keygen_with_signing` / `keygenWithSigning` provision distinct user signing keys;
+attributes restrict ABE decryption and do not themselves certify signing identity.
+These additions require matching 6.2 bindings/runtime; stable installation links
+are independent of the development checkout selected with `VERSION_FILE=VERSION-DEV`.
+
 ## Quick install
 
 ### Python
@@ -22,7 +34,7 @@ python -m pq_cp_abe --test
 
 The import name is `pq_cp_abe`. Wheels bundle the native runtime for Windows
 x64, Linux x64, and macOS Intel and Apple Silicon. For local wheel installation
-and examples using the classes and functional API, see the
+and examples using the object API, see the
 [Python bindings guide](bindings/python/README.md).
 
 
@@ -34,13 +46,17 @@ Install the WebAssembly SDK with npm on Node.js 18 or newer.
 npm install @wanthinnn/pq-cp-abe
 ```
 
-Save this example as `demo.mjs` and run `node demo.mjs` to check the version.
+Save this example as `demo.mjs` and run `node demo.mjs` to encrypt and decrypt a message.
 
 ```js
-import { PqCpAbe } from '@wanthinnn/pq-cp-abe';
+import { PqCpAbe, Scheme } from '@wanthinnn/pq-cp-abe';
 
-const { api } = await PqCpAbe.create();
-console.log(api.getVersion());
+const abe = await PqCpAbe.create({ scheme: Scheme.AC17 });
+const authority = abe.setup();
+const secretKey = abe.keygen({ masterSecretKey: authority.masterSecretKey, attributes: 'admin' });
+const ciphertext = abe.encrypt({ publicKey: authority.publicKey,
+  plaintext: new TextEncoder().encode('hello'), policy: 'admin' });
+console.log(new TextDecoder().decode(abe.decrypt({ secretKey, ciphertext })));
 ```
 
 Run the bundled self-test with `npx @wanthinnn/pq-cp-abe --test`.

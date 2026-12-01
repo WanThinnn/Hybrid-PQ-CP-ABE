@@ -1,56 +1,70 @@
 # pqc-underskrift FFI bridge
 
-A small Rust-to-C ABI bridge around the vendored `pqc-underskrift` PDF/CMS
-engine. The package depends on the local fork with `external-composite` only.
-It **does not** implement private-key generation, ML-DSA, Ed25519, Ed448, or
-ECDSA signing/verification. The C++ SDK must perform the full Composite
-SignPreHashed/VerifyPreHashed operation (RFC 10073); this module handles
-CMS (RFC 10082) and PDF embedding.
+Rust-to-C bridge for the vendored PDF/CMS engine, built with
+`external-composite`. It prepares/parses document, CMS, X.509 and CSR structures;
+private keys never enter this bridge. C++ in `src/signatures/` performs actual
+cryptographic signing and verification using the SDK's existing providers.
 
-## Public C ABI
+## Integration and algorithms
 
-See [include/pqc_underskrift_ffi.h](include/pqc_underskrift_ffi.h):
+The bridge is linked into native SDK and Python/WASM/npm document workflows.
+All seven SDK selectors are supported: pure ML-DSA-44/65/87 and the four hybrids
+with Ed25519, Ed448 or ECDSA P-384. Use public SDK document APIs in applications;
+this internal ABI has its own status and ownership contracts.
 
-1. `pqpdf_prepare`: PDF and Composite X.509 DER to opaque state and 64-byte
-   SignedAttrs pre-hash. Optional DER certificate chain supported.
-2. `pqpdf_finalize`: consumes the state, accepts **raw** external Composite
-   signature, returns signed PDF with incremental CMS update.
-3. `pqpdf_extract`: returns signer certificate, Composite signature, pre-hash
-   and whether the signature covers the final PDF revision. **Not cryptographic
-   verification** or certificate-chain trust.
-4. `pqpdf_prepared_free`, `pqpdf_buffer_free`,
-   `pqpdf_verification_free`, `pqpdf_last_error`.
+## Internal C ABI
 
-The ABI exposes no Rust structs except an opaque handle; buffers are
-allocated/freed by Rust and must not be freed using C/C++ `free` or `delete`.
-The raw Composite signature is encoded in CMS `SignerInfo.signature` by
-`underskrift`.
+See [pqc_underskrift_ffi.h](include/pqc_underskrift_ffi.h):
 
-## Build
+| Family | Operations and contract |
+| --- | --- |
+| PDF preparation | `pqpdf_prepare`: opaque state and signing input |
+| PDF finalization | `pqpdf_finalize`: externally produced signature to CMS/PDF |
+| PDF extraction | `pqpdf_extract`: signing input, signature, certificate and revision coverage after structural/digest checks |
+| Certificates | `pqcert_prepare`, `pqcert_finalize`, `pqcert_inspect`, `pqcert_information_free` |
+| CSR | `pqcsr_prepare`, `pqcsr_finalize`, `pqcsr_inspect` |
+| Ownership/diagnostics | `pqpdf_prepared_free`, `pqpdf_buffer_free`, `pqpdf_verification_free`, `pqpdf_last_error` |
 
-```bash
+The historical field name `attrs_hash` means **signing input**: pure ML-DSA uses
+DER SignedAttrs (RFC 9882); composites use the specified 64-byte prehash
+(RFC 10082/10073). Do not substitute one for the other or sign a composite
+prehash with generic ML-DSA signing.
+
+Initialize byte outputs to NULL/0, keep outputs distinct and inputs alive during
+calls. Free Rust-owned buffers with the matching bridge free function, never
+C/C++ `free`/`delete`. Invalid signature input can leave prepare state available
+for correction; once finalization begins it consumes/nulls state, including on
+CMS overflow. Abandon unused state with `pqpdf_prepared_free`.
+
+The ABI exposes opaque state plus C buffer/information structs from the header.
+Successful extraction is not proof of a valid signature, trusted signer,
+certificate chain, revocation or timestamp status. C++ performs the cryptographic
+checks before releasing a verified document.
+
+## Build and acceptance
+
+```sh
 cargo build --manifest-path bindings/ffi/pqc-underskrift/Cargo.toml --release --locked
 cargo test --manifest-path bindings/ffi/pqc-underskrift/Cargo.toml --locked
 make pdf-deps
+make wasm-pdf-deps
 ```
 
-Native dependency staging provides both static and shared C ABI libraries
-under `build/deps/<platform>/lib/pqc-underskrift/` and a public C header
-under `build/deps/<platform>/include/pqc-underskrift/`.
-The Cargo package is `pqc-underskrift-ffi`; the library basename and header are
-`pqc_underskrift_ffi` and `pqc_underskrift_ffi.h`. C entry points retain the
-`pqpdf_` prefix for the PDF/CMS operations.
-The old standalone `underskrift.lib` is superseded by the bridge archive to
-avoid duplicate Rust runtime linkage. The **opt-in WASM static archive** has
-been built with Emscripten 7.0.0 and Rust nightly on Ubuntu WSL via
-`make wasm-pdf-deps -j6`. This does **not** mean PDF signing is exposed by the
-main SDK's JS/WASM runtime; the C++ linker/JS exports and cryptographic signer
-remain separate future work.
+Native staging provides static/shared libraries and the header under
+`build/deps/<platform>/`. WASM staging provides a static archive linked into the
+main module. Crate name is `pqc-underskrift-ffi`; artifact/header basename is
+`pqc_underskrift_ffi`. Do not also link the superseded standalone Rust library.
 
-## Boundaries
+FFI tests cover ownership, structural rejection and Contents overflow.
+Native/Python/WASM tests exercise real signatures and combined ABE workflows.
+See [PDF signing](../../../docs/post-quantum-digital-signature/README.md) and
+[native acceptance](../../../tests/windows/test-signature-hardening.cmd).
 
-This phase supports invisible one-signer PDF CMS Composite signatures and
-structural verification only. No Composite X.509 certificate issuer, no
-private-key API, no crypto verification, no PAdES interoperability guarantee,
-no external timestamp/LTV. The bridge has not yet been linked into the native
-CP-ABE API or Python/npm SDK.
+## Scope
+
+SDK orchestration supports approval signatures and incremental multiple
+signatures. Unsupported certification/field-lock policies fail closed.
+Certificate/CSR encoding and restricted inspection are implemented. General
+PKIX path discovery, network revocation, external timestamp/LTV services and
+universal PDF-reader compatibility are not promised. SDK verification,
+certificate trust and reader support are separate checks.

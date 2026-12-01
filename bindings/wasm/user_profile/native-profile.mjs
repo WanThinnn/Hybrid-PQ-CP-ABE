@@ -11,7 +11,7 @@ return class UserProfile {
     close() { if (this.#handle) { free('user_profile_free', this.#handle); this.#handle = 0; } }
     get publicKey() { return call('user_profile_public_key', [this.#open(), output('int'), outBytes()])[1]; }
     get algorithm() { return call('user_profile_public_key', [this.#open(), output('int'), outBytes()])[0]; }
-    sign(message, { context = empty() } = {}) { return call('user_profile_sign', [this.#open(), bytes(message), bytes(context), outBytes()]); }
+    sign(message, { context = new Uint8Array() } = {}) { return call('user_profile_sign', [this.#open(), bytes(message), bytes(context), outBytes()]); }
     decrypt(ciphertext) { return call('user_profile_decrypt', [this.#open(), bytes(ciphertext), outBytes()]); }
     decryptAndVerify(ciphertext, serverPublicKey) {
       return call('user_profile_decrypt_and_verify', [this.#open(), bytes(serverPublicKey), bytes(ciphertext), outBytes()]);

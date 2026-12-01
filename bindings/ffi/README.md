@@ -12,7 +12,7 @@ language-facing SDKs or separately versioned Python/JavaScript packages.
 | `rabe/` | Rust | C ABI (`rabe_ffi.h`) | Vendored RABE, AC17 CP-ABE only |
 
 **Public-facing integrations** remain alongside this directory:
-`bindings/python/` (native extension SDK), `bindings/wasm/`
+`bindings/python/` (ctypes SDK over the native library), `bindings/wasm/`
 (browser/Node WebAssembly SDK), and `bindings/npm/` (npm packaging).
 
 The common dependency source lives in `vendor/`. The Rust crates reference it
@@ -21,8 +21,8 @@ using `../../../vendor/...`; the Go module also resolves CIRCL through
 
 Build dependencies through `make deps`, or build the PDF C ABI bridge alone
 with `make pdf-deps`. Optional WASM PDF staging is `make wasm-pdf-deps`.
-The PDF/CMS transport remains separate from the native Composite signer in
-`src/signatures/`. The RABE module exports buffer operations only and compiles
+The PDF/CMS transport delegates signing to `src/signatures/` and is integrated
+into the public native/Python/WASM document workflows. The RABE module exports buffer operations only and compiles
 with the backend's `serde` + `ac17-cp` features.
 
 Moving one of these modules requires updating its Cargo/Go relative path

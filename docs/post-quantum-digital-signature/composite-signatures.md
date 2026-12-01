@@ -5,7 +5,7 @@ icon: lucide/fingerprint
 
 # Signature algorithms and keys
 
-Part of the [6.2 PDF signing guide](README.md).
+Part of the [Post-Quantum PDF Signing guide](README.md).
 
 The native module in `src/signatures/composite-sign.cpp` supports seven
 explicit algorithm selectors. No automatic fallback or downgrade is performed.

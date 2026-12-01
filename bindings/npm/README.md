@@ -26,7 +26,7 @@ const abe = await PqCpAbe.create({
 console.log(abe.api.getVersion());
 ~~~
 
-`PqCpAbe` defaults to CoverCrypt. Its object API provides `setup()`, `keygen()`, `encrypt()` and `decrypt()`, plus `setupWithSigning()`, `encryptAndSign()` and `decryptAndVerify()` for optional ML-DSA signing. Pass `scheme` to select AC17 or TKN20. See the [API guide](https://github.com/WanThinnn/Hybrid-PQ-CP-ABE/blob/main/docs/bindings/wasm/api.md) for complete methods and examples.
+`PqCpAbe` defaults to CoverCrypt. Its object API provides `setup()`, `keygen()`, `encrypt()` and `decrypt()`, plus agency signed-payload APIs. For user documents use `keygenWithSigning()`, `encryptAndSignDocument()` and `decryptAndVerifyDocument()` with an independent signer. Pass `scheme` to select AC17 or TKN20. See the [API guide](https://github.com/WanThinnn/Hybrid-PQ-CP-ABE/blob/main/docs/bindings/wasm/api.md) for complete methods and examples.
 
 ## SDK surface
 

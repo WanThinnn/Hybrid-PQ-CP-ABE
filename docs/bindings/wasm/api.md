@@ -59,7 +59,10 @@ For AC17 and TKN20 use `scheme: Scheme.AC17` or `Scheme.TKN20`, or construct `AC
 | `generateSecretKey(options)` | alias of keygen | user key |
 | `encrypt({publicKey, plaintext, policy, aesKeyBits?})` | key/data bytes + policy | ciphertext bytes |
 | `decrypt({secretKey, ciphertext})` | bytes | plaintext bytes |
-| `setupWithSigning({mlDsaParameterSet?})` | optional 44/65/87 | four authority/signing-key byte arrays |
+| `setupWithSigning({mlDsaParameterSet?})` | optional 44/65/87 | authority keys + agency signing pair |
+| `keygenWithSigning({masterSecretKey, attributes, algorithm?})` | user attributes, one of seven signing choices | Owned `UserSigningKeys` |
+| `encryptAndSignDocument({publicKey, document, policy, signer, certificate, ...})` | independent user signer | Signed document inside ABE ciphertext |
+| `decryptAndVerifyDocument({secretKey, ciphertext, expectedCertificate, ...})` | pinned leaf/revision/time | Verified signed document |
 | `encryptAndSign({publicKey, signingKey, plaintext, policy, aesKeyBits?, mlDsaParameterSet?})` | signing key in combined format | signed ciphertext |
 | `decryptAndVerify({secretKey, verificationKey, ciphertext})` | user key and verification key | verified plaintext |
 
@@ -144,9 +147,10 @@ See the [native parameter and V3 format guide](../../native/parameters.md) and [
 functional factory. The default export, `createHybridCPABE`, provides the raw
 Emscripten module for integrations using `ccall`, `FS`, or `ENV`.
 
-## Signature and document API
+## Functional equivalent: signature namespace { #signature-and-document-api }
 
-`createPqCpAbe()` / `createHybridCpAbe()` return an SDK whose `signatures`
+Main examples use the class workflows [below](#preferred-object-workflows).
+For existing functional integrations, `createPqCpAbe()` / `createHybridCpAbe()` return an SDK whose `signatures`
 property is the public signature namespace. Import `SignatureAlgorithm` and
 `DocumentFormat` from the same package. Do not call private Rust/Go FFI exports.
 Factories initialize asynchronously; operations on initialized handles are

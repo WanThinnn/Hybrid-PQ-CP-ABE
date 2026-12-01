@@ -51,6 +51,7 @@ checkout with `VERSION_FILE=VERSION-DEV` until 6.2 is released.
 | CoverCrypt classic, post-quantum, hybridized modes and authority growth | Yes | Yes | Yes |
 | AES-GCM, ML-KEM and raw ML-DSA primitives | Dedicated headers | Functions + primitive classes | Functions + primitive classes |
 | Existing signed ABE payloads | Buffer + file APIs | `encrypt_and_sign` | `encryptAndSign` |
+| Per-user signing pair with attribute-key issuance | Compose native keygen + signing APIs | `abe.keygen_with_signing` | `abe.keygenWithSigning` |
 | Seven signature algorithms and SDK key import/export | Opaque key handles | `SignatureKey` | `SignatureKey` |
 | Embedded PDF/CMS and explicit certificate verification | Yes | Yes | Yes |
 | CSR, certificate issuance and restricted ordered-chain checks | Yes | Yes | Yes |
@@ -76,10 +77,10 @@ different legacy/default choices of each interface.
 
 - [Python](../bindings/python/api.md)
 - [JavaScript / TypeScript](../bindings/wasm/api.md)
-- [C and C++](../native/api.md)
+- [C and C++](reference/c-and-cpp.md)
 - [Command line](reference/command-line.md)
 - [Errors and return codes](reference/errors.md)
-- [Parameters and wire format](../native/parameters.md)
+- [Parameters and wire format](reference/parameters-and-wire-format.md)
 
 For scheme security assumptions see [Architecture](../architecture/README.md).
 For compilation and packaging see [Native Building](../native/build-from-source.md).
