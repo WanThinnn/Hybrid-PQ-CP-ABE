@@ -376,6 +376,18 @@ cl /std:c++17 /EHsc /MD /I include main.cpp /link /LIBPATH:lib ^
 For the shared SDK, compile with the same `/MD` runtime model and link
 `libhybrid-pq-cp-abe_dll.lib` instead.
 
+Windows release linking modes are:
+
+| Mode | Link libraries | Runtime files |
+| --- | --- | --- |
+| Shared SDK | `libhybrid-pq-cp-abe_dll.lib` | `libhybrid-pq-cp-abe.dll` + `libcircl_ffi.dll` |
+| Static SDK core | `libhybrid-pq-cp-abe.lib` + `libcircl_ffi.lib` + required Windows system libraries | `libcircl_ffi.dll` |
+
+Therefore, `libhybrid-pq-cp-abe.lib` removes the Hybrid PQ-CP-ABE DLL dependency
+from the final application, but it does **not** remove the CIRCL DLL dependency.
+The current v6.2 Windows distribution does not provide a fully static CIRCL
+archive for MSVC consumers.
+
 Buffers allocated by the SDK must be released by the corresponding SDK-provided
 release function (for example `freeBuffer`) rather than application-side `free`
 or `delete[]`.

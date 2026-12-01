@@ -81,6 +81,16 @@ loaded through `libcircl_ffi.dll`.
 `libhybrid-pq-cp-abe_dll.lib`; its DLL is installed in `bin/`. Starting with v6.2,
 `libcircl_ffi` is the only CIRCL binary/runtime shipped for TKN20 and Ed448.
 
+### Windows linking modes
+
+| Mode | Link libraries | Runtime files |
+| --- | --- | --- |
+| Shared SDK | `libhybrid-pq-cp-abe_dll.lib` | `libhybrid-pq-cp-abe.dll` + `libcircl_ffi.dll` |
+| Static SDK core | `libhybrid-pq-cp-abe.lib` + `libcircl_ffi.lib` + required Windows system libraries | `libcircl_ffi.dll` |
+
+The static mode above is **static-core linking**, not a fully static executable.
+The Hybrid PQ-CP-ABE core is linked into the EXE, but CIRCL remains a runtime DLL.
+
 Memory returned by the SDK must be released with SDK-provided release functions
 such as `freeBuffer`; do not replace those calls with application-side `free` or
 `delete[]`.
