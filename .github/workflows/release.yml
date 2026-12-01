@@ -228,7 +228,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          choco upgrade openssl --version=3.6.1 --allow-downgrade --yes --no-progress
+          choco upgrade openssl --yes --no-progress
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $opensslBin = Join-Path $env:ProgramFiles 'OpenSSL-Win64\bin'
           if (-not (Test-Path (Join-Path $opensslBin 'openssl.exe'))) {
