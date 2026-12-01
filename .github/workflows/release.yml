@@ -230,7 +230,7 @@ jobs:
         run: |
           choco upgrade openssl --yes --no-progress
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $opensslBin = Join-Path $env:ProgramFiles 'OpenSSL-Win64\bin'
+          $opensslBin = Join-Path $env:ProgramFiles 'OpenSSL\bin'
           if (-not (Test-Path (Join-Path $opensslBin 'openssl.exe'))) {
             throw 'OpenSSL binary was not installed at the expected location.'
           }
