@@ -98,15 +98,13 @@ above stays with the agency. See [per-user signing keys](../../sdk/guides/author
 ## Other ABE schemes
 
 ~~~python
-from pq_cp_abe import AC17CPABE, TKN20CPABE, PqCpAbe, Scheme
+from pq_cp_abe import PqCpAbe, Scheme
 
-ac17 = AC17CPABE()
-tkn20 = TKN20CPABE()
-facade = PqCpAbe(scheme=Scheme.AC17)
-keys = facade.setup()
-user = facade.keygen(keys.master_secret_key, "admin it")
-ciphertext = facade.encrypt(keys.public_key, b"hello", "admin and it")
-assert facade.decrypt(user, ciphertext) == b"hello"
+abe = PqCpAbe(scheme=Scheme.AC17)
+keys = abe.setup()
+user = abe.keygen(keys.master_secret_key, "admin it")
+ciphertext = abe.encrypt(keys.public_key, b"hello", "admin and it")
+assert abe.decrypt(user, ciphertext) == b"hello"
 ~~~
 
 Keys and policies are scheme-specific. Decryption derives the scheme from the ciphertext; **keys are not interchangeable across schemes**. AC17/TKN20 remain classical ABE even if ML-DSA signatures are enabled.

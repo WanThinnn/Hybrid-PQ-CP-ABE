@@ -45,7 +45,7 @@ const abe = await PqCpAbe.create({
   },
   mode: KemMode.HYBRIDIZED,
 });
-console.log(abe.api.getVersion());
+console.log(abe.scheme);
 ~~~
 
 `PqCpAbe.create` asynchronously initializes the WASM runtimes. After initialization, cryptographic methods are synchronous; expensive operations can block the browser main thread. Use a Web Worker when appropriate.

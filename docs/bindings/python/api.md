@@ -14,6 +14,12 @@ For a complete workflow rather than individual signatures, follow the
 [Python file-encryption tutorial](encrypt-files.md). To understand backend and
 mode selection, use the [scheme comparison](../../architecture/scheme-comparison.md).
 
+For new application code, start with the **class interface**: `PqCpAbe` for ABE
+workflows, `SignatureKey` for standalone signatures, `UserProfile` for persisted
+user credentials, and the primitive classes for raw AES-GCM/ML-DSA/ML-KEM. The
+functional API remains public for compatibility and file-oriented/low-level use,
+but tutorials and new examples use classes consistently.
+
 ~~~python
 from pq_cp_abe import (
     PqCpAbe, BaseCPABE, AC17CPABE, TKN20CPABE, CoverCryptABE,
@@ -89,9 +95,12 @@ The attribute method uses the native environment mode for the newly added attrib
 | `KeyPair` | `public_key: bytes`, `secret_key: bytes` |
 | `KemEncapsulation` | `ciphertext: bytes`, `shared_secret: bytes` |
 
-## Functional operations
+## Functional operations — compatibility/reference { #functional-operations }
 
-Import via `from pq_cp_abe import setup, encrypt, ...` or `from pq_cp_abe.api import functional as api`.
+Use this section when maintaining a functional integration or when a file helper
+has no class equivalent. For new in-memory application workflows, prefer the
+class interface above. Import via `from pq_cp_abe import setup, encrypt, ...` or
+`from pq_cp_abe.api import functional as api`.
 
 **In-memory ABE**
 
@@ -293,7 +302,8 @@ Native-backed `keygen_with_signing` and client `create_user_keys` now require
 the new exports described in [user key provisioning](../../sdk/guides/user-key-provisioning.md).
 `UserSigningKeys.from_user_key(user_key, *, algorithm=87)` is the standalone
 client class factory; it requires neither a facade nor authority secrets.
-These source additions have not been built in the current update.
+These calls require a matching 6.2 native library; older native artifacts do not
+expose the corresponding user-key exports.
 
 Main guides use objects: `PqCpAbe` owns scheme/configuration, `SignatureKey` owns
 signing, and `UserProfile` owns persistent user credentials. Functional APIs and

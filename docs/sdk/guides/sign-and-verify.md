@@ -9,7 +9,7 @@ Choose the signature layer that matches what the recipient must verify.
 
 | Goal | API | Result |
 | --- | --- | --- |
-| Sign arbitrary bytes | `SignatureKey.sign` + `SignatureKey.verify` | Detached signature |
+| Sign arbitrary bytes or files | `SignatureKey.sign` + `SignatureKey.verify` | Detached signature |
 | Existing ABE signed payload | `abe.encrypt_and_sign` + `abe.decrypt_and_verify` | Verified original bytes |
 | Signature remains inside recovered PDF | Document signing/encryption APIs | PDF with embedded CMS signature |
 | Server authenticates an opaque encrypted package | `signer.sign_ciphertext` + `SignatureKey.verify_ciphertext` | Signed ciphertext envelope |
@@ -40,6 +40,53 @@ Contexts are bytes of length 0–255. A verifier needs the same context and exac
 message. Raw ML-DSA primitives remain available through `MlDsa` or `ml_dsa_*`;
 they use raw primitive keys rather than ABE setup's Base64 key buffers.
 
+### Detached signature for any file type
+
+`SignatureKey` signs bytes, not a filename or document format. The same API
+therefore works for ZIP, DOCX, images, executables, archives, or any other file.
+The signature is stored separately; only the PDF document adapter embeds a CMS
+signature inside the document itself.
+
+```python
+from pathlib import Path
+from pq_cp_abe import SignatureKey, SignatureAlgorithm
+
+data = Path("archive.zip").read_bytes()
+with SignatureKey.generate(SignatureAlgorithm.ML_DSA_65_ED25519) as signer:
+    signature = signer.sign(data)
+    Path("archive.zip.sig").write_bytes(signature)
+    Path("archive.zip.pub").write_bytes(signer.public_key)
+    assert SignatureKey.verify(data, signature, signer.public_key, signer.algorithm)
+```
+
+```js
+import { readFile, writeFile } from 'node:fs/promises';
+import { SignatureKey, SignatureAlgorithm } from '@wanthinnn/pq-cp-abe';
+
+const signer = await SignatureKey.create({
+  algorithm: SignatureAlgorithm.ML_DSA_65_ED25519,
+});
+try {
+  const data = new Uint8Array(await readFile('archive.zip'));
+  const signature = signer.sign(data);
+  await writeFile('archive.zip.sig', signature);
+  await writeFile('archive.zip.pub', signer.publicKey);
+  console.assert(signer.verify({
+    message: data,
+    signature,
+    publicKey: signer.publicKey,
+    algorithm: signer.algorithm,
+  }));
+} finally {
+  signer.close();
+}
+```
+
+Verification must use the exact file bytes. Renaming the file does not matter;
+changing even one byte does. The SDK does not define a `.sig` container format
+for detached files, so the application is responsible for storing the signature,
+public key or certificate, algorithm identifier and any non-empty context it uses.
+
 ## Existing sign-then-encrypt
 
 `setup_with_signing` generates ABE authority keys and an authority signing pair.
@@ -60,7 +107,6 @@ Key handles support SDK-format persistence, not standard seed/PKCS#8 exchange.
 See [algorithm details](../../post-quantum-digital-signature/composite-signatures.md),
 [user profiles](../../post-quantum-digital-signature/user-profiles.md) and
 [PKI integration](../../post-quantum-digital-signature/openssl-pki-integration.md).
-
 
 ## JavaScript / TypeScript equivalent
 

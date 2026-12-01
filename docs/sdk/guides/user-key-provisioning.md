@@ -8,11 +8,12 @@ icon: lucide/key-round
 Two native workflows now back the Python/JavaScript object APIs. They create
 independent per-user signing keys and never reuse the server's signing pair.
 
-!!! note "Source update; rebuild required"
-    These APIs have been added to source without building binaries. Existing
-    DLL/SO/WASM artifacts do not gain the new exports until rebuilt. Updated
-    bindings require matching rebuilt native/WASM artifacts; no silent fallback
-    to the old binding-only composition is used.
+!!! note "Version compatibility"
+    These workflows require native/WASM artifacts that expose the matching 6.2
+    user-key APIs. A Python or JavaScript binding from this checkout must be paired
+    with a native/WASM build from the same feature set; older 6.1 artifacts do not
+    gain the new exports automatically. There is no silent fallback to the older
+    binding-only composition.
 
 ## Choose where the signing secret is generated
 

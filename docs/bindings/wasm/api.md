@@ -14,6 +14,12 @@ Follow the [JavaScript file-encryption tutorial](encrypt-files.md) to use these
 methods together in Node.js. For backend and mode selection, see the
 [scheme comparison](../../architecture/scheme-comparison.md).
 
+For new application code, use the **class interface**: `PqCpAbe` for ABE,
+`SignatureKey` for independent signatures, `UserProfile` for persisted user
+credentials, and the primitive classes for raw cryptographic operations. The
+functional facade remains supported for compatibility and lower-level access;
+tutorials and primary examples use classes.
+
 ~~~js
 import {
   PqCpAbe, AC17CPABE, TKN20CPABE, CoverCryptABE,
@@ -74,9 +80,11 @@ For AC17 and TKN20 use `scheme: Scheme.AC17` or `Scheme.TKN20`, or construct `AC
 
 CoverCrypt uses ML-KEM-768 in its post-quantum component. It rejects other `parameterSet` values; the separate `MlKem` primitive supports more variants.
 
-## Functional facade
+## Functional facade — compatibility/reference
 
-Access the functional API through `instance.api`. Pass `scheme` to functional
+Access the functional API through `instance.api` for existing integrations or
+Emscripten-FS helpers without an object equivalent. New in-memory workflows
+should prefer the classes above. Pass `scheme` to functional
 methods that select a scheme.
 
 | Method | Required fields (optional fields) | Return |
@@ -94,13 +102,8 @@ methods that select a scheme.
 | `covercryptMlKemParameterSet` | none | 768 |
 | `getVersion` | none | version string |
 
-~~~js
-import { PqCpAbe, Scheme } from '@wanthinnn/pq-cp-abe';
-
-const { api } = await PqCpAbe.create();
-const generated = api.setup({ scheme: Scheme.AC17 });
-console.log(api.getVersion(), generated.publicKey.length);
-~~~
+The functional facade is intentionally documented as a reference only; use the
+object-interface example above for new application code.
 
 ### Virtual filesystem methods
 

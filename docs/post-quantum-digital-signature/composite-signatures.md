@@ -5,7 +5,10 @@ icon: lucide/fingerprint
 
 # Signature algorithms and keys
 
-Part of the [Post-Quantum PDF Signing guide](README.md).
+These algorithms are shared by detached signatures and the PDF/CMS workflow.
+For class-based signing of arbitrary bytes or files, start with
+[Sign and verify](../sdk/guides/sign-and-verify.md); for embedded signatures, see
+the [Post-Quantum PDF Signing guide](README.md).
 
 The native module in `src/signatures/composite-sign.cpp` supports seven
 explicit algorithm selectors. No automatic fallback or downgrade is performed.

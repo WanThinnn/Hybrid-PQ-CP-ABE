@@ -93,4 +93,7 @@ for persisted user credentials. The authority pair from `setup_with_signing` /
 `setupWithSigning` belongs to the server; each user gets a distinct pair through
 `keygen_with_signing` / `keygenWithSigning`, or creates it locally in a profile.
 Signing keys are independent of attributes; enrollment binds identity/rights.
-Old functional APIs remain available in the API reference.
+For new binding integrations, this object/class style is the documented default.
+Functional APIs remain available in the API reference for compatibility and
+specialized file/low-level workflows, but they are not mixed into primary
+tutorials unless a class equivalent does not exist.

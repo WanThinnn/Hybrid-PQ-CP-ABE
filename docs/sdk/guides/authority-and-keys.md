@@ -125,6 +125,4 @@ The combined keygen now delegates to the native
 `hybrid_cpabe_genkeyBuffer_with_signing` entry point. Clients receiving only an
 issued ABE key can use `abe.create_user_keys` / `abe.createUserKeys`, backed by
 `hybrid_cpabe_createUserKeysBuffer_with_signing`, to generate their signer
-locally. See [user key provisioning](user-key-provisioning.md) for all three
-languages, ownership and the required rebuild. These source additions have not
-been built or runtime-tested in this update.
+locally. See [user key provisioning](user-key-provisioning.md) for all three languages, ownership, and version-compatibility requirements. These APIs require matching 6.2 native/WASM artifacts; older 6.1 binaries do not expose the new user-key provisioning exports.
