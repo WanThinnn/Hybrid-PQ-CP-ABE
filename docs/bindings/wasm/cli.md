@@ -117,3 +117,12 @@ npx @wanthinnn/pq-cp-abe ciphertext_verify --metadata request-123 mldsa65-ed2551
 The supported signing selectors are `mldsa44`, `mldsa65`, `mldsa87`, `mldsa44-ed25519`, `mldsa65-ed25519`, `mldsa87-ed448` and `mldsa87-ecdsa-p384`. Advanced commands `document_countersign` and `document_migrate` expose the trusted-server and legacy-migration workflows. Verification supports `--index`, `--at` and `--allow-old-revision`; `--metadata` binds application request metadata to an outer ciphertext signature.
 
 The CLI reads/writes real host files while cryptographic work runs in WASM. Signing private-key exports are unencrypted SDK expanded-key data. `signature_cert` is only a self-signed convenience flow; production PKIX/revocation and replay tracking remain outside the CLI.
+
+## Full SDK and 6.2 document workflows
+
+Use the [SDK overview](../../sdk/README.md) for the full feature map and guides.
+The 6.2 [PDF signing guide](../../post-quantum-digital-signature/README.md)
+explains embedded signatures, certificates, user profiles, both server trust
+modes and legacy migration. The [CLI reference](../../sdk/reference/command-line.md)
+lists every signature/document command. These additions require a matching 6.2
+build; installing the latest stable package may still give the previous release.

@@ -6,6 +6,10 @@ icon: lucide/boxes
 
 # What is PQ-CP-ABE?
 
+For the complete feature-oriented documentation, open the [SDK](../sdk/README.md)
+tab. It includes authority/key management, encryption, signatures, PDF workflows,
+examples and the Python, JavaScript/TypeScript, C/C++ and CLI references.
+
 Imagine a team needs to share a confidential file with anyone from the IT
 department who has an administrator role. With ordinary encryption, the sender
 usually has to manage recipients or distribute keys separately. **Ciphertext-Policy Attribute-based Encryption (CP-ABE)** lets the sender attach an access

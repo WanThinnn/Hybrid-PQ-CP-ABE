@@ -92,3 +92,12 @@ python -m pq_cp_abe ciphertext_verify --metadata request-123 mldsa65-ed25519 sig
 The seven selectors are `mldsa44`, `mldsa65`, `mldsa87`, `mldsa44-ed25519`, `mldsa65-ed25519`, `mldsa87-ed448` and `mldsa87-ecdsa-p384`. `document_countersign` implements the trusted-server workflow; `document_migrate` verifies a legacy signed ciphertext before creating a new embedded signature. PDF verification supports `--index`, `--at` and `--allow-old-revision`.
 
 The exported signing private-key file is the SDK's unencrypted expanded-key format, not PKCS#8. Protect it as a secret. `signature_cert` creates a local self-signed certificate; production trust, revocation and replay policy remain application responsibilities.
+
+## Full SDK and 6.2 document workflows
+
+Use the [SDK overview](../../sdk/README.md) for the full feature map and guides.
+The 6.2 [PDF signing guide](../../post-quantum-digital-signature/README.md)
+explains embedded signatures, certificates, user profiles, both server trust
+modes and legacy migration. The [CLI reference](../../sdk/reference/command-line.md)
+lists every signature/document command. These additions require a matching 6.2
+build; installing the latest stable package may still give the previous release.

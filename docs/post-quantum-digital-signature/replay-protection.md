@@ -1,3 +1,8 @@
+---
+title: Replay protection
+icon: lucide/shield-check
+---
+
 # Ciphertext envelope replay protection
 
 `hybrid_cpabe_verifyBuffer_ciphertext` verifies authenticity and exact expected
@@ -7,7 +12,7 @@ a separate, persistent application decision; it does not require another key.
 ## Authenticated request metadata
 
 The reference implementation is
-`examples/python/ciphertext_replay_guard.py`. It uses existing SDK functions and
+[examples/python/ciphertext_replay_guard.py](../../examples/python/ciphertext_replay_guard.py). It uses existing SDK functions and
 SQLite from the Python standard library. The sender generates a fresh random
 128-bit request ID (for example, `secrets.token_hex(16)`) and signs canonical JSON:
 

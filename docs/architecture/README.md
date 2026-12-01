@@ -13,6 +13,10 @@ shows how attribute policies, data-key protection, AES-GCM and optional signatur
 fit together. For terminology and a policy example, start with the
 [CP-ABE and post-quantum ABE overview](../bindings/README.md).
 
+For the application rationale and the relationship to ETSI's ABE specifications,
+see [Standards and references](standards-and-references.md). That mapping
+distinguishes shared research/design from verified parameter or protocol conformance.
+
 **CoverCrypt is a post-quantum attribute-based encryption scheme with access
 policies**, not merely an optional signature layer. [Cosmian's documentation](https://docs.cosmian.com/encrypt/covercrypt.html)
 describes the complete scheme as post-quantum public-key encryption with access

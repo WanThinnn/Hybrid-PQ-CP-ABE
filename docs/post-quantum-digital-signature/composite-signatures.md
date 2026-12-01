@@ -1,4 +1,11 @@
-# Native signatures (development)
+---
+title: Signature algorithms and keys
+icon: lucide/fingerprint
+---
+
+# Signature algorithms and keys
+
+Part of the [6.2 PDF signing guide](README.md).
 
 The native module in `src/signatures/composite-sign.cpp` supports seven
 explicit algorithm selectors. No automatic fallback or downgrade is performed.
@@ -79,9 +86,12 @@ initially NULL/0 and must not alias input memory. Release byte outputs with
 `freeBuffer`. A key handle has one owner: free it once, do not copy it or
 use it after free, and do not free it during another call.
 
-Standalone private-key handles remain process-local; their direct public
-import/export APIs are not implemented. User profiles now provide SDK-specific
-persistence for all seven algorithms; see [user-profiles.md](user-profiles.md).
+Private-key handles have process-local ownership. Persist them with
+`digital_signature_export_key` / `digital_signature_import_key` (Python
+`SignatureKey.export` / `from_encoded`, JS `exportKey` / `importKey`), or use
+[user profiles](user-profiles.md). The unencrypted `HCPASK01` SDK format stores
+expanded keys; it is not standard seed/PKCS#8 serialization. Protect exported
+bytes as secrets. No additional wrapping key is generated.
 liboqs supplies expanded ML-DSA keys, while RFC 10073
 private-key serialization requires a 32-byte ML-DSA seed. Expanded keys are
 not presented as RFC seed keys. No global RNG replacement is used to recover

@@ -6,7 +6,7 @@ icon: lucide/braces
 
 # API reference
 
-This is a curated reference to the **implemented v6.1-style API**, not automatically generated from docstrings. For the original implementation see [`bindings/python/pq_cp_abe/`](../../../bindings/python/pq_cp_abe/) and [Python type annotations](../../../bindings/python/pq_cp_abe/api/functional.py).
+This is a curated reference to the **implemented API, including the 6.2 development additions**, not automatically generated from docstrings. For the original implementation see [`bindings/python/pq_cp_abe/`](../../../bindings/python/pq_cp_abe/) and [Python type annotations](../../../bindings/python/pq_cp_abe/api/functional.py).
 
 ## Imports and layout
 
@@ -160,3 +160,125 @@ Functional equivalents: `aes_gcm_generate_key/encrypt/decrypt`, `ml_dsa_generate
 - A standalone `MlDsa.verify` returns `False` for an invalid signature rather than returning plaintext.
 - Explicit AES/signing parameters change the hybrid wire format to V3; decryption detects ciphertext parameters automatically. See [native parameters](../../native/parameters.md).
 - Legacy `call_*` names remain available. They retain historical return-code/data semantics and are not interchangeable with the typed modern errors.
+
+## Signature and document API
+
+Import `SignatureKey`, `SignatureAlgorithm`, `DocumentFormat`, `UserProfile` and
+the verification/document functions from `pq_cp_abe`. These require a matching
+6.2 native library. From a development checkout, `HCPABE_NATIVE_LIBRARY` can pin
+its absolute path; an invalid explicit override fails rather than silently
+loading a different DLL. Older libraries can still serve their existing APIs.
+
+| Family | Contract |
+| --- | --- |
+| `SignatureKey.generate`, `from_ml_dsa`, `from_encoded` | Own a signing handle; use a context manager or `close()` |
+| `public_key`, `algorithm`, `export` | Raw public key/selector; export is unencrypted SDK expanded secret data |
+| `sign`, `verify_signature` | Detached signature with explicit context; invalid signature returns false |
+| `csr`, `verify_csr`, `issue_certificate` | DER PKCS#10/X.509; caller handles enrollment and trust |
+| `sign_document`, `verify_document`, `document_certificate` | Explicit document adapter, currently PDF; extraction is not trust |
+| `encrypt_and_sign_document`, `decrypt_and_verify_document` | Sign/embed, V3 ABE encrypt; return verified signed document |
+| `countersign_document` | Trusted-server decrypt/verify/append/re-encrypt |
+| `sign_ciphertext`, `verify_ciphertext` | Untrusted-server outer envelope with exact expected metadata |
+| `update_detached`, `update_legacy_ciphertext` | Verify old data, then create a new embedded signature |
+| `UserProfile` | Separate ABE and user signing keys; native protected directory |
+
+Certificates are DER bytes; times are Unix seconds. `index=0` selects the first
+signature; `require_current_revision=True` requires final revision coverage.
+`chain` is a sequence of DER certificates; chain verification uses explicit
+ordered intermediates and anchor, with no general path discovery/revocation.
+
+See [PDF signing](../../post-quantum-digital-signature/README.md),
+[examples](../../sdk/examples/sign-and-encrypt-pdf.md) and
+[errors](../../sdk/reference/errors.md). File document operations refuse overwrite.
+
+### Complete signature/profile call signatures
+
+The following inventory is extracted from the implementation for this docs
+update. Leading `cls`/`self` is omitted; properties are listed without a call.
+Helper/private methods are intentionally excluded.
+
+```python
+verify_signature(message, signature, public_key, algorithm, *, context=b'')
+```
+
+```python
+verify_csr(csr, expected_public_key, algorithm)
+```
+
+```python
+verify_pdf(pdf, expected_certificate, *, index=0, at=None, require_current_revision=True)
+```
+
+```python
+verify_document(document, expected_certificate, *, format=DocumentFormat.PDF, index=0, at=None, require_current_revision=True)
+```
+
+```python
+pdf_certificate(pdf, *, index=0)
+```
+
+```python
+document_certificate(document, *, format=DocumentFormat.PDF, index=0)
+```
+
+```python
+verify_certificate_chain(leaf, anchor, *, intermediates=(), at=None)
+```
+
+```python
+verify_ciphertext(envelope, server_public_key, algorithm, *, expected_metadata=b'')
+```
+
+```python
+decrypt_pdf(abe_user_key, ciphertext, expected_certificate, *, index=0, at=None, require_current_revision=True)
+```
+
+```python
+decrypt_and_verify_document(abe_user_key, ciphertext, expected_certificate, *, format=DocumentFormat.PDF, index=0, at=None, require_current_revision=True)
+```
+
+```python
+decrypt_and_verify_document_file(private_key_file, certificate_file, ciphertext_file, output_file, *, format=DocumentFormat.PDF, index=0, at=None, require_current_revision=True)
+```
+
+#### SignatureKey
+
+```python
+SignatureKey.generate(algorithm=SignatureAlgorithm.ML_DSA_87)
+SignatureKey.from_ml_dsa(public_key, secret_key, parameter_set=87)
+SignatureKey.from_encoded(encoded)
+SignatureKey.export()
+SignatureKey.sign(message, *, context=b'')
+SignatureKey.csr(subject)
+SignatureKey.issue_certificate(subject, *, not_before, not_after, is_ca=False, subject_public_key=None, subject_algorithm=None, issuer_certificate=None)
+SignatureKey.sign_pdf(pdf, certificate, *, chain=())
+SignatureKey.sign_document(document, certificate, *, format=DocumentFormat.PDF, chain=())
+SignatureKey.encrypt_and_sign_document(document, certificate, abe_public_key, policy, *, format=DocumentFormat.PDF, chain=(), scheme=Scheme.AC17, aes_key_bits=256)
+SignatureKey.encrypt_and_sign_file(public_key_file, certificate_file, document_file, policy, output_file, *, format=DocumentFormat.PDF, scheme=Scheme.AC17, aes_key_bits=256)
+SignatureKey.sign_ciphertext(ciphertext, *, metadata=b'')
+SignatureKey.countersign_document(ciphertext, user_certificate, server_certificate, abe_user_key, abe_public_key, policy, *, format=DocumentFormat.PDF, chain=(), scheme=Scheme.AC17, aes_key_bits=256, at=None)
+SignatureKey.update_detached(document, old_signature, old_public_key, old_algorithm, new_certificate, *, format=DocumentFormat.PDF, old_context=b'')
+SignatureKey.update_legacy_ciphertext(ciphertext, abe_user_key, old_verification_key, new_certificate, *, format=DocumentFormat.PDF)
+SignatureKey.update_legacy_file(certificate_file, abe_private_key_file, old_verify_key_file, ciphertext_file, output_file, *, format=DocumentFormat.PDF)
+SignatureKey.close()
+```
+
+#### UserProfile
+
+```python
+UserProfile.__init__(directory)
+UserProfile.create(directory, abe_user_key: bytes, algorithm=SignatureAlgorithm.ML_DSA_87)
+UserProfile.public_key
+UserProfile.algorithm
+UserProfile.sign(message: bytes, *, context: bytes=b'')
+UserProfile.decrypt(ciphertext: bytes)
+UserProfile.decrypt_and_verify(ciphertext: bytes, server_public_key: bytes)
+UserProfile.certificate(subject, *, not_before, not_after, is_ca=False)
+UserProfile.csr(subject)
+UserProfile.sign_pdf(pdf, certificate, *, chain=())
+UserProfile.sign_document(document, certificate, *, format=DocumentFormat.PDF, chain=())
+UserProfile.encrypt_and_sign_document(document, certificate, abe_public_key, policy, *, format=DocumentFormat.PDF, chain=(), scheme=0, aes_key_bits=256)
+UserProfile.decrypt_pdf(ciphertext, expected_certificate, *, index=0, at=None, require_current_revision=True)
+UserProfile.decrypt_and_verify_document(ciphertext, expected_certificate, *, format=DocumentFormat.PDF, index=0, at=None, require_current_revision=True)
+UserProfile.close()
+```

@@ -1,0 +1,61 @@
+---
+title: Encrypt and decrypt
+icon: lucide/lock-keyhole
+---
+
+# Encrypt and decrypt
+
+ABE protects the key material used for an AES-GCM encrypted payload. A policy
+controls which user attribute keys can recover it. Ciphertext records its scheme
+and format; decryption detects them automatically.
+
+```python
+from pq_cp_abe import setup, generate_secret_key, encrypt, decrypt, Scheme
+
+keys = setup(scheme=Scheme.AC17)
+user = generate_secret_key(keys.master_secret_key, "finance admin", scheme=Scheme.AC17)
+encrypted = encrypt(keys.public_key, b"Quarterly report", "finance and admin",
+                    scheme=Scheme.AC17, aes_key_bits=256)
+assert decrypt(user, encrypted) == b"Quarterly report"
+```
+
+## Choose a scheme and post-quantum mode
+
+| Choice | Meaning |
+| --- | --- |
+| AC17 | Traditional pairing-based CP-ABE |
+| TKN20 | Traditional pairing-based CP-ABE via CIRCL |
+| CoverCrypt `CLASSIC` | Classical key encapsulation |
+| CoverCrypt `POST_QUANTUM` | Post-quantum encapsulation supported by this provider |
+| CoverCrypt `HYBRIDIZED` | Combines classical and post-quantum encapsulation |
+
+CoverCrypt's integrated ML-KEM parameter set is **768**. Standalone ML-KEM
+512/768/1024 selectors do not change it. Adding ML-DSA to AC17/TKN20 authenticates
+data; it does not make their ABE confidentiality post-quantum. See the
+[scheme comparison](../../architecture/scheme-comparison.md) for assumptions.
+
+## Policies
+
+Use attributes from the chosen authority. AC17/TKN20 examples use `and` and `or`;
+CoverCrypt uses its defined dimensions and expressions such as
+`Department::Finance && Level::Admin`. Avoid interpolating untrusted input into
+policy strings. Apply application authorization before issuing attribute keys.
+
+## Files, buffers and formats
+
+Python `encrypt_file` / `decrypt_file`, native file entry points and CLI commands
+use host paths. WASM file functions use its virtual filesystem; copy host or
+browser bytes into/out of that filesystem explicitly. Buffer APIs accept bytes.
+Current file helpers are not a streaming encryption interface.
+
+Selecting `aes_key_bits` chooses a parameterized V3 writer. Legacy entry points
+retain V2 semantics. Current readers accept V1/V2/V3, but old SDKs cannot read V3.
+Preserve the full ciphertext, including its authenticated header. See
+[parameters and wire format](../../native/parameters.md).
+
+## Authenticate the result
+
+Successful AES-GCM decryption establishes payload integrity, not an author's
+identity. Use [sign and verify](sign-and-verify.md) for signed arbitrary bytes,
+or [PDF signing](../../post-quantum-digital-signature/README.md) when the recovered
+PDF must retain an embedded signature.

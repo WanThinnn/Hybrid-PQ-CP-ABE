@@ -143,3 +143,122 @@ See the [native parameter and V3 format guide](../../native/parameters.md) and [
 `createPqCpAbe` and `createHybridCpAbe` are aliases for the standalone
 functional factory. The default export, `createHybridCPABE`, provides the raw
 Emscripten module for integrations using `ccall`, `FS`, or `ENV`.
+
+## Signature and document API
+
+`createPqCpAbe()` / `createHybridCpAbe()` return an SDK whose `signatures`
+property is the public signature namespace. Import `SignatureAlgorithm` and
+`DocumentFormat` from the same package. Do not call private Rust/Go FFI exports.
+Factories initialize asynchronously; operations on initialized handles are
+synchronous. Use `try/finally` and `key.close()` / `profile.close()`.
+
+| Family | Operations |
+| --- | --- |
+| Keys | `generateKey`, `importKey`, `importMlDsa`, handle `exportKey` |
+| Detached | key `sign`, namespace `verify` |
+| PKI | key `csr`, `issueCertificate`; namespace `verifyCsr`, `verifyCertificateChain` |
+| Documents | key `signDocument`, `encryptAndSignDocument`; namespace `verifyDocument`, `documentCertificate`, `decryptAndVerifyDocument` |
+| Server | key `countersignDocument`, `signCiphertext`; namespace `verifyCiphertext` |
+| Migration | key `updateDetached`, `updateLegacyCiphertext`, `updateLegacyFile` |
+| Profiles | `createUserProfile`, `loadUserProfile`, profile signing/decryption methods |
+| Files | key `encryptAndSignFile`; namespace `decryptAndVerifyFile` |
+
+Keys, certificates and documents are `Uint8Array`. DER certificate trust is
+explicit; there is no implicit PKIX or revocation lookup. `exportKey` is an
+unencrypted SDK format, not PKCS#8. File paths are Emscripten virtual paths,
+including in Node; use Node filesystem APIs to transfer host file bytes.
+Profile files are not automatically durable across browser reloads.
+
+Generic document fields are `document`/`format`; PDF conveniences and several
+migration/countersign options retain the `pdf` field. Use the exact declarations
+below rather than inferring field names from another binding.
+
+[Browser example](../../sdk/examples/browser.md) ·
+[PDF guide](../../post-quantum-digital-signature/README.md) ·
+[Errors](../../sdk/reference/errors.md)
+
+### Complete signature TypeScript interfaces
+
+This section reproduces the signature interfaces from `loader.d.mts`; the
+existing sections above cover ABE, primitive, file and compatibility interfaces.
+
+```typescript
+export type SignatureAlgorithmValue = 0 | 1 | 2 | 3 | 44 | 65 | 87;
+export const DocumentFormat: Readonly<{ PDF: 1 }>;
+export type DocumentFormatValue = typeof DocumentFormat[keyof typeof DocumentFormat];
+export type UnixSeconds = number | bigint;
+export interface CertificateOptions {
+  subject: string; notBefore: UnixSeconds; notAfter: UnixSeconds; isCa?: boolean;
+}
+export interface PdfEncryptionOptions {
+  pdf: Uint8Array; certificate: Uint8Array; abePublicKey: Uint8Array; policy: string;
+  scheme?: SchemeValue; aesKeyBits?: 128 | 192 | 256; certificates?: Uint8Array[];
+}
+export type DocumentEncryptionOptions = Omit<PdfEncryptionOptions,'pdf'> & { format?: DocumentFormatValue } &
+  ({ document: Uint8Array; pdf?: never } | { pdf: Uint8Array; document?: never });
+export interface RevisionOptions { index?: number; at?: UnixSeconds; requireCurrentRevision?: boolean; format?: DocumentFormatValue }
+export interface SignatureKey {
+  readonly publicKey: Uint8Array; readonly algorithm: SignatureAlgorithmValue;
+  close(): void;
+  exportKey(): Uint8Array;
+  sign(message: Uint8Array, options?: { context?: Uint8Array }): Uint8Array;
+  csr(subject: string): Uint8Array;
+  issueCertificate(options: CertificateOptions & {
+    subjectPublicKey?: Uint8Array; subjectAlgorithm?: SignatureAlgorithmValue; issuerCertificate?: Uint8Array;
+  }): Uint8Array;
+  signPdf(pdf: Uint8Array, certificate: Uint8Array, options?: { certificates?: Uint8Array[] }): Uint8Array;
+  signDocument(document: Uint8Array, certificate: Uint8Array, options?: { format?: DocumentFormatValue; certificates?: Uint8Array[] }): Uint8Array;
+  encryptAndSignDocument(options: DocumentEncryptionOptions): Uint8Array;
+  encryptAndSignFile(options: { publicKeyFile:string;certificateFile:string;documentFile:string;policy:string;
+    outputFile:string;format?:DocumentFormatValue;scheme?:SchemeValue;aesKeyBits?:128|192|256 }):void;
+  signCiphertext(ciphertext: Uint8Array, options?: { metadata?: Uint8Array }): Uint8Array;
+  countersignDocument(options: {
+    ciphertext: Uint8Array; userCertificate: Uint8Array; serverCertificate: Uint8Array;
+    abeUserKey: Uint8Array; abePublicKey: Uint8Array; policy: string; scheme?: SchemeValue;
+    aesKeyBits?: 128 | 192 | 256; certificates?: Uint8Array[]; at?: UnixSeconds;format?:DocumentFormatValue;
+  }): Uint8Array;
+  updateDetached(options: { pdf: Uint8Array; oldSignature: Uint8Array; oldPublicKey: Uint8Array;
+    oldAlgorithm: SignatureAlgorithmValue; newCertificate: Uint8Array; oldContext?: Uint8Array }): Uint8Array;
+  updateLegacyCiphertext(options: { ciphertext: Uint8Array; abeUserKey: Uint8Array;
+    oldVerificationKey: Uint8Array; newCertificate: Uint8Array;format?:DocumentFormatValue }): Uint8Array;
+  updateLegacyFile(options:{certificateFile:string;abePrivateKeyFile:string;oldVerifyKeyFile:string;ciphertextFile:string;
+    outputFile:string;format?:DocumentFormatValue}):void;
+}
+/** Paths are in Emscripten's virtual filesystem. Explicitly close native handles. */
+export interface UserProfile {
+  readonly publicKey: Uint8Array; readonly algorithm: SignatureAlgorithmValue;
+  close(): void;
+  sign(message: Uint8Array, options?: { context?: Uint8Array }): Uint8Array;
+  decrypt(ciphertext: Uint8Array): Uint8Array;
+  decryptAndVerify(ciphertext: Uint8Array, serverPublicKey: Uint8Array): Uint8Array;
+  certificate(options: CertificateOptions): Uint8Array;
+  csr(subject: string): Uint8Array;
+  signPdf(pdf: Uint8Array, certificate: Uint8Array, options?: { certificates?: Uint8Array[] }): Uint8Array;
+  signDocument(document: Uint8Array, certificate: Uint8Array, options?: { format?: DocumentFormatValue; certificates?: Uint8Array[] }): Uint8Array;
+  encryptAndSignDocument(options: DocumentEncryptionOptions): Uint8Array;
+  decryptPdf(ciphertext: Uint8Array, expectedCertificate: Uint8Array, options?: RevisionOptions): Uint8Array;
+  decryptAndVerifyDocument(ciphertext:Uint8Array,expectedCertificate:Uint8Array,options?:RevisionOptions):Uint8Array;
+}
+export interface SignatureApi {
+  generateKey(options?: { algorithm?: SignatureAlgorithmValue }): SignatureKey;
+  importKey(encoded: Uint8Array): SignatureKey;
+  importMlDsa(options: KeyPair & { parameterSet?: MlDsaParameterValue }): SignatureKey;
+  createUserProfile(options: { directory: string; abeUserKey: Uint8Array; algorithm?: SignatureAlgorithmValue }): UserProfile;
+  loadUserProfile(directory: string): UserProfile;
+  verify(options: { message: Uint8Array; signature: Uint8Array; publicKey: Uint8Array;
+    algorithm: SignatureAlgorithmValue; context?: Uint8Array }): boolean;
+  verifyCsr(options: { csr: Uint8Array; expectedPublicKey: Uint8Array; algorithm: SignatureAlgorithmValue }): void;
+  verifyPdf(options: RevisionOptions & { pdf: Uint8Array; expectedCertificate: Uint8Array }): SignatureAlgorithmValue;
+  verifyDocument(options:RevisionOptions & {document:Uint8Array;expectedCertificate:Uint8Array}):SignatureAlgorithmValue;
+  pdfCertificate(pdf: Uint8Array, options?: { index?: number }): Uint8Array;
+  documentCertificate(document:Uint8Array,options?:{format?:DocumentFormatValue;index?:number}):Uint8Array;
+  verifyCertificateChain(options: { leaf: Uint8Array; anchor: Uint8Array; intermediates?: Uint8Array[]; at?: UnixSeconds }): void;
+  verifyCiphertext(options: { envelope: Uint8Array; serverPublicKey: Uint8Array;
+    algorithm: SignatureAlgorithmValue; expectedMetadata?: Uint8Array }): Uint8Array;
+  decryptPdf(options: RevisionOptions & { abeUserKey: Uint8Array; ciphertext: Uint8Array;
+    expectedCertificate: Uint8Array }): Uint8Array;
+  decryptAndVerifyDocument(options:RevisionOptions & {abeUserKey:Uint8Array;ciphertext:Uint8Array;expectedCertificate:Uint8Array}):Uint8Array;
+  decryptAndVerifyFile(options:{privateKeyFile:string;certificateFile:string;ciphertextFile:string;outputFile:string;
+    format?:DocumentFormatValue;index?:number;at?:UnixSeconds;requireCurrentRevision?:boolean}):void;
+}
+```

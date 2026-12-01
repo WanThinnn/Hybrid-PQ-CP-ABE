@@ -108,3 +108,12 @@ AC17/TKN20 are **classical ABE**; optional ML-DSA does not make their key encaps
 - Avoid AES-GCM nonce reuse. Standalone ML-KEM decapsulation is not sender authentication.
 - WASM isolates linear memory but is not a secure key vault against malicious code executing in the same application.
 - Explicit `aesKeyBits` / `mlDsaParameterSet` select the newer V3 hybrid ciphertext format; consult [parameters](../../native/parameters.md) for compatibility with older releases.
+
+## Full SDK and 6.2 document workflows
+
+Use the [SDK overview](../../sdk/README.md) for the full feature map and guides.
+The 6.2 [PDF signing guide](../../post-quantum-digital-signature/README.md)
+explains embedded signatures, certificates, user profiles, both server trust
+modes and legacy migration. The [CLI reference](../../sdk/reference/command-line.md)
+lists every signature/document command. These additions require a matching 6.2
+build; installing the latest stable package may still give the previous release.

@@ -125,3 +125,12 @@ Passing explicit `aes_key_bits` or `ml_dsa_parameter_set` in encryption selects 
 - Authority growth via `CoverCryptABE.add_dimension` / `add_attribute` returns an updated **public key and master secret key**. Persist both; old issued rights are not revoked automatically.
 - In-memory `keygen` is stateless with respect to persistent authority metadata. Consult [architecture notes](../../architecture/README.md) about CoverCrypt issuance/tracing and concurrent file updates.
 - Exceptions in the modern Python API include `AbeError`, `PolicyMismatchError` and `SignatureInvalidError`. Do not expose failed-decryption output.
+
+## Full SDK and 6.2 document workflows
+
+Use the [SDK overview](../../sdk/README.md) for the full feature map and guides.
+The 6.2 [PDF signing guide](../../post-quantum-digital-signature/README.md)
+explains embedded signatures, certificates, user profiles, both server trust
+modes and legacy migration. The [CLI reference](../../sdk/reference/command-line.md)
+lists every signature/document command. These additions require a matching 6.2
+build; installing the latest stable package may still give the previous release.

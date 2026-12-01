@@ -213,3 +213,185 @@ The `_with_params` encryptors emit V3. Use the compatible existing encrypt
 functions when an older runtime must read the ciphertext. Release each
 library-owned output buffer with `freeBuffer` from the same library.
 [Parameter and buffer contracts](parameters.md) · [Public C header](../../include/hybrid_pq_cp_abe/hybrid-pq-cp-abe.h)
+
+## 6.2 signatures, profiles and documents
+
+Use `crypto-params.h` for enums/constants. The ABE umbrella retains the primary
+`hybrid_cpabe_*` entry points, including document encryption, decryption,
+countersigning, ciphertext envelopes and migration. Dedicated headers organize
+primitives, key handles, document adapters, PDF/PKI and user profiles. All public
+headers can be included by C or C++ callers.
+
+`digital_signature_*` accepts all seven selectors; `composite_signature_*`
+accepts only four composite algorithms. Key handles are owned opaque values;
+free them once with the matching key-free function, not `freeBuffer`. Initialize
+byte outputs to NULL/0, keep them distinct and free them through `freeBuffer`.
+Never free a handle while another operation uses it.
+
+`digital_signature_export_key` / `import_key` use unencrypted `HCPASK01` expanded
+keys, not standard seed/PKCS#8. Raw setup ML-DSA keys need their Base64 layer
+decoded before `digital_signature_import_ml_dsa`. User profiles preserve
+separate ABE and signing secrets without generating an extra wrapping key.
+
+`hybrid_cpabe_encryptBuffer_and_sign_document_with_params` embeds the document
+signature and creates the signed package before ABE encryption. Its decrypt
+counterpart returns the signed document after verifying package and CMS.
+Legacy `hybrid_cpabe_encryptBuffer_and_sign_with_params` remains a signed-payload
+operation. PDF uses `HCPABE_DOCUMENT_PDF`; other formats fail closed.
+
+Trusted countersign requires an authorized ABE key. Opaque ciphertext signing
+does not decrypt and needs application replay admission. See
+[PDF workflows](../post-quantum-digital-signature/README.md),
+[replay protection](../post-quantum-digital-signature/replay-protection.md) and
+[errors](../sdk/reference/errors.md).
+
+## Complete public C declaration inventory
+
+Grouped by the owning header, including retained compatibility exports. These
+are actual `LIB_API` declarations from this checkout; include the headers to
+obtain their types and platform export/calling conventions. Internal C++ scheme
+helpers and Rust/Go bridge ABIs are not public SDK substitutes.
+
+### api.h
+
+```c
+const char *getVersion(void);
+const char *getErrorMessage(int errorCode);
+void freeBuffer(unsigned char *buffer);
+```
+
+### hybrid-pq-cp-abe.h
+
+```c
+int setup(const char *path);
+int setup_with_scheme(const char *path, CPABEScheme scheme);
+int hybrid_cpabe_setup_with_pqc(const char *path);
+int hybrid_cpabe_setup_with_pqc_scheme(const char *path, CPABEScheme scheme);
+int generateSecretKey(const char *masterKeyFile, const char *attributes, const char *privateKeyFile);
+int generateSecretKey_with_scheme(const char *masterKeyFile, const char *attributes, const char *privateKeyFile, CPABEScheme scheme);
+int hybrid_cpabe_encrypt(const char *publicKeyFile, const char *plaintextFile, const char *policy, const char *ciphertextFile);
+int hybrid_cpabe_encrypt_with_scheme(const char *publicKeyFile, const char *plaintextFile, const char *policy, const char *ciphertextFile, CPABEScheme scheme);
+int hybrid_cpabe_decrypt(const char *privateKeyFile, const char *ciphertextFile, const char *recovertextFile);
+int hybrid_cpabe_encrypt_and_sign(const char *publicKeyFile, const char *pqcPrivateKeyFile, const char *plaintextFile, const char *policy, const char *ciphertextFile);
+int hybrid_cpabe_decrypt_and_verify(const char *privateKeyFile, const char *pqcPublicKeyFile, const char *ciphertextFile, const char *recovertextFile);
+int hybrid_cpabe_setupBuffer_with_scheme( unsigned char **pkBuffer, size_t *pkLen, unsigned char **mskBuffer, size_t *mskLen, CPABEScheme scheme);
+int hybrid_cpabe_setupBuffer_with_pqc_scheme( unsigned char **abePkBuffer, size_t *abePkLen, unsigned char **abeMskBuffer, size_t *abeMskLen, unsigned char **pqcPkBuffer, size_t *pqcPkLen, unsigned char **pqcMskBuffer, size_t *pqcMskLen, CPABEScheme scheme);
+int hybrid_cpabe_genkeyBuffer_with_scheme( const unsigned char *mskBuffer, size_t mskLen, const char *attributes, unsigned char **skBuffer, size_t *skLen, CPABEScheme scheme);
+int hybrid_cpabe_encryptBuffer( const unsigned char *publicKey, size_t pkLen, const unsigned char *plaintext, size_t ptLen, const char *policy, unsigned char **ciphertext, size_t *ctLen);
+int hybrid_cpabe_encryptBuffer_with_scheme( const unsigned char *publicKey, size_t pkLen, const unsigned char *plaintext, size_t ptLen, const char *policy, unsigned char **ciphertext, size_t *ctLen, CPABEScheme scheme);
+int hybrid_cpabe_encrypt_and_sign_with_scheme( const char *publicKeyFile, const char *pqcPrivateKeyFile, const char *plaintextFile, const char *policy, const char *ciphertextFile, CPABEScheme scheme);
+int hybrid_cpabe_encryptBuffer_and_sign_with_scheme( const unsigned char *publicKey, size_t pkLen, const unsigned char *pqcPrivKey, size_t pqcPrivLen, const unsigned char *plaintext, size_t ptLen, const char *policy, unsigned char **ciphertext, size_t *ctLen, CPABEScheme scheme);
+int hybrid_cpabe_encryptBuffer_and_sign( const unsigned char *publicKey, size_t pkLen, const unsigned char *pqcPrivKey, size_t pqcPrivLen, const unsigned char *plaintext, size_t ptLen, const char *policy, unsigned char **ciphertext, size_t *ctLen);
+int hybrid_cpabe_decryptBuffer( const unsigned char *privateKey, size_t skLen, const unsigned char *ciphertext, size_t ctLen, unsigned char **plaintext, size_t *ptLen);
+int hybrid_cpabe_decryptBuffer_and_verify( const unsigned char *privateKey, size_t skLen, const unsigned char *pqcPubKey, size_t pqcPubLen, const unsigned char *ciphertext, size_t ctLen, unsigned char **plaintext, size_t *ptLen);
+int hybrid_cpabe_encryptBuffer_with_params( const unsigned char *pk, size_t pk_len, const unsigned char *plaintext, size_t pt_len, const char *policy, unsigned char **ct, size_t *ct_len, CPABEScheme scheme, int aes_key_bits);
+int hybrid_cpabe_encryptBuffer_and_sign_with_params( const unsigned char *pk, size_t pk_len, const unsigned char *signing_key, size_t signing_key_len, const unsigned char *plaintext, size_t pt_len, const char *policy, unsigned char **ct, size_t *ct_len, CPABEScheme scheme, int aes_key_bits, int ml_dsa_parameter_set);
+int hybrid_cpabe_encrypt_with_params( const char *pk_path, const char *plaintext_path, const char *policy, const char *ct_path, CPABEScheme scheme, int aes_key_bits);
+int hybrid_cpabe_encrypt_and_sign_with_params( const char *pk_path, const char *signing_key_path, const char *plaintext_path, const char *policy, const char *ct_path, CPABEScheme scheme, int aes_key_bits, int ml_dsa_parameter_set);
+int hybrid_cpabe_setupBuffer_with_ml_dsa( unsigned char **pk, size_t *pk_len, unsigned char **msk, size_t *msk_len, unsigned char **verification_key, size_t *verification_key_len, unsigned char **signing_key, size_t *signing_key_len, CPABEScheme scheme, int ml_dsa_parameter_set);
+int hybrid_cpabe_setup_with_ml_dsa(const char *path, CPABEScheme scheme, int ml_dsa_parameter_set);
+int hybrid_cpabe_setup_with_signing_keys(const char *path, CPABEScheme scheme, int ml_dsa_parameter_set);
+int hybrid_cpabe_covercrypt_ml_kem_parameter_set(void);
+int hybrid_cpabe_encryptBuffer_and_sign_document_with_params(HCPABEDocumentFormat format, const HCPABESignatureKey *user_key, const unsigned char *certificate, size_t certificate_len, const unsigned char *const *chain, const size_t *chain_lens, size_t chain_count, const unsigned char *abe_pk, size_t abe_pk_len, CPABEScheme scheme, int aes_bits, const unsigned char *document, size_t document_len, const char *policy, unsigned char **ciphertext, size_t *ciphertext_len);
+int hybrid_cpabe_decryptBuffer_and_verify_document(HCPABEDocumentFormat format, const unsigned char *abe_user_key, size_t abe_user_key_len, const unsigned char *ciphertext, size_t ciphertext_len, const unsigned char *expected_certificate, size_t expected_certificate_len, size_t signature_index, uint64_t verification_time, int require_current_revision, unsigned char **document, size_t *document_len);
+int hybrid_cpabe_countersignBuffer_document_with_params(HCPABEDocumentFormat format, const HCPABESignatureKey *server_key, const unsigned char *server_certificate, size_t server_certificate_len, const unsigned char *const *chain, const size_t *chain_lens, size_t chain_count, const unsigned char *abe_user_key, size_t abe_user_key_len, const unsigned char *ciphertext, size_t ciphertext_len, const unsigned char *user_certificate, size_t user_certificate_len, uint64_t verification_time, const unsigned char *abe_pk, size_t abe_pk_len, CPABEScheme scheme, int aes_bits, const char *policy, unsigned char **updated_ciphertext, size_t *updated_ciphertext_len);
+int hybrid_cpabe_updateBuffer_signature_document_from_detached(HCPABEDocumentFormat format, const HCPABESignatureKey *new_key, const unsigned char *new_certificate, size_t new_certificate_len, const unsigned char *document, size_t document_len, int old_algorithm, const unsigned char *old_pk, size_t old_pk_len, const unsigned char *old_signature, size_t old_signature_len, const unsigned char *old_context, size_t old_context_len, unsigned char **signed_pdf, size_t *signed_pdf_len);
+int hybrid_cpabe_updateBuffer_signature_document_from_ciphertext(HCPABEDocumentFormat format, const HCPABESignatureKey *new_key, const unsigned char *new_certificate, size_t new_certificate_len, const unsigned char *abe_user_key, size_t abe_user_key_len, const unsigned char *old_verify_key, size_t old_verify_key_len, const unsigned char *ciphertext, size_t ciphertext_len, unsigned char **signed_pdf, size_t *signed_pdf_len);
+int hybrid_cpabe_encrypt_and_sign_document_with_params(const char *public_key_file, const HCPABESignatureKey *signing_key, const char *certificate_file, const char *document_file, const char *policy, const char *ciphertext_file, HCPABEDocumentFormat format, CPABEScheme scheme, int aes_bits);
+int hybrid_cpabe_decrypt_and_verify_document(const char *private_key_file, const char *expected_certificate_file, const char *ciphertext_file, const char *document_file, HCPABEDocumentFormat format, size_t signature_index, uint64_t verification_time, int require_current_revision);
+int hybrid_cpabe_update_signature_document_from_ciphertext(const HCPABESignatureKey *new_signing_key, const char *new_certificate_file, const char *abe_private_key_file, const char *old_verify_key_file, const char *ciphertext_file, const char *document_file, HCPABEDocumentFormat format);
+int hybrid_cpabe_signBuffer_ciphertext(const HCPABESignatureKey *server_key, const unsigned char *ciphertext, size_t ciphertext_len, const unsigned char *metadata, size_t metadata_len, unsigned char **signed_envelope, size_t *signed_envelope_len);
+int hybrid_cpabe_verifyBuffer_ciphertext(int server_algorithm, const unsigned char *server_pk, size_t server_pk_len, const unsigned char *envelope, size_t envelope_len, const unsigned char *expected_metadata, size_t expected_metadata_len, unsigned char **ciphertext, size_t *ciphertext_len);
+int hybrid_cpabe_covercrypt_setupBuffer_from_json( const char *configJson, int mode, unsigned char **pkOut, size_t *pkLen, unsigned char **mskOut, size_t *mskOutLen);
+int hybrid_cpabe_covercrypt_add_dimensionBuffer_with_mode( const unsigned char *msk, size_t mskLen, const char *dimensionJson, int mode, unsigned char **pkOut, size_t *pkLen, unsigned char **mskOut, size_t *mskOutLen);
+int hybrid_cpabe_covercrypt_add_attributeBuffer( const unsigned char *msk, size_t mskLen, const char *dimension, const char *attribute, const char *afterOrNull, unsigned char **pkOut, size_t *pkLen, unsigned char **mskOut, size_t *mskOutLen);
+int hybrid_cpabe_covercrypt_add_dimensionBuffer( const unsigned char *msk, size_t mskLen, const char *dimensionJson, unsigned char **pkOut, size_t *pkLen, unsigned char **mskOut, size_t *mskOutLen);
+int hybrid_cpabe_covercrypt_add_attribute( const char *mskFile, const char *dimension, const char *attribute, const char *afterOrNull, const char *outPrefix);
+int hybrid_cpabe_covercrypt_add_dimension( const char *mskFile, const char *dimensionJson, const char *outPrefix);
+```
+
+### aes-gcm.h
+
+```c
+int aes_gcm_generate_key(int key_size_bits, unsigned char **key, size_t *key_len);
+int aes_gcm_encrypt( const unsigned char *key, size_t key_len, const unsigned char *iv, size_t iv_len, const unsigned char *plaintext, size_t pt_len, const unsigned char *aad, size_t aad_len, unsigned char **ciphertext, size_t *ct_len);
+int aes_gcm_decrypt( const unsigned char *key, size_t key_len, const unsigned char *iv, size_t iv_len, const unsigned char *ciphertext, size_t ct_len, const unsigned char *aad, size_t aad_len, unsigned char **plaintext, size_t *pt_len);
+```
+
+### ml-dsa.h
+
+```c
+int ml_dsa_87_generate_keypair(unsigned char **pk, size_t *pk_len, unsigned char **sk, size_t *sk_len);
+int ml_dsa_87_sign(const unsigned char *msg, size_t msg_len, const unsigned char *sk, unsigned char **sig, size_t *sig_len);
+int ml_dsa_87_verify(const unsigned char *msg, size_t msg_len, const unsigned char *sig, size_t sig_len, const unsigned char *pk);
+int ml_dsa_get_sizes(int parameter_set, size_t *pk_len, size_t *sk_len, size_t *sig_len);
+int ml_dsa_generate_keypair(int parameter_set, unsigned char **pk, size_t *pk_len, unsigned char **sk, size_t *sk_len);
+int ml_dsa_sign(int parameter_set, const unsigned char *msg, size_t msg_len, const unsigned char *sk, size_t sk_len, unsigned char **sig, size_t *sig_len);
+int ml_dsa_verify(int parameter_set, const unsigned char *msg, size_t msg_len, const unsigned char *sig, size_t sig_len, const unsigned char *pk, size_t pk_len);
+```
+
+### ml-kem.h
+
+```c
+int ml_kem_get_sizes(int parameter_set, size_t *pk_len, size_t *sk_len, size_t *ct_len, size_t *ss_len);
+int ml_kem_generate_keypair(int parameter_set, unsigned char **pk, size_t *pk_len, unsigned char **sk, size_t *sk_len);
+int ml_kem_encapsulate(int parameter_set, const unsigned char *pk, size_t pk_len, unsigned char **ct, size_t *ct_len, unsigned char **ss, size_t *ss_len);
+int ml_kem_decapsulate(int parameter_set, const unsigned char *sk, size_t sk_len, const unsigned char *ct, size_t ct_len, unsigned char **ss, size_t *ss_len);
+```
+
+### composite-signature.h
+
+```c
+int composite_signature_generate_keypair(int algorithm, unsigned char **pk, size_t *pk_len, HCPABECompositeKey **key);
+void composite_signature_key_free(HCPABECompositeKey *key);
+int composite_signature_sign(const HCPABECompositeKey *key, const unsigned char *message, size_t message_len, const unsigned char *context, size_t context_len, unsigned char **signature, size_t *signature_len);
+int composite_signature_sign_prehashed(const HCPABECompositeKey *key, const unsigned char *prehash, size_t prehash_len, const unsigned char *context, size_t context_len, unsigned char **signature, size_t *signature_len);
+int composite_signature_verify(int algorithm, const unsigned char *message, size_t message_len, const unsigned char *context, size_t context_len, const unsigned char *signature, size_t signature_len, const unsigned char *pk, size_t pk_len);
+int composite_signature_verify_prehashed(int algorithm, const unsigned char *prehash, size_t prehash_len, const unsigned char *context, size_t context_len, const unsigned char *signature, size_t signature_len, const unsigned char *pk, size_t pk_len);
+int digital_signature_generate_keypair(int algorithm, unsigned char **pk, size_t *pk_len, HCPABESignatureKey **key);
+void digital_signature_key_free(HCPABESignatureKey *key);
+int digital_signature_export_key(const HCPABESignatureKey *key, unsigned char **encoded, size_t *encoded_len);
+int digital_signature_import_key(const unsigned char *encoded, size_t encoded_len, HCPABESignatureKey **key);
+int digital_signature_key_public(const HCPABESignatureKey *key, int *algorithm, unsigned char **pk, size_t *pk_len);
+int digital_signature_sign(const HCPABESignatureKey *key, const unsigned char *message, size_t message_len, const unsigned char *context, size_t context_len, unsigned char **signature, size_t *signature_len);
+int digital_signature_verify(int algorithm, const unsigned char *message, size_t message_len, const unsigned char *context, size_t context_len, const unsigned char *signature, size_t signature_len, const unsigned char *pk, size_t pk_len);
+```
+
+### document-signature.h
+
+```c
+int user_profile_encryptBuffer_and_sign_document_with_params(HCPABEDocumentFormat format, const HCPABEUserProfile *profile, const unsigned char *certificate, size_t certificate_len, const unsigned char *const *chain, const size_t *chain_lens, size_t chain_count, const unsigned char *abe_pk, size_t abe_pk_len, CPABEScheme scheme, int aes_bits, const unsigned char *document, size_t document_len, const char *policy, unsigned char **ciphertext, size_t *ciphertext_len);
+int user_profile_decryptBuffer_and_verify_document(HCPABEDocumentFormat format, const HCPABEUserProfile *profile, const unsigned char *ciphertext, size_t ciphertext_len, const unsigned char *expected_certificate, size_t expected_certificate_len, size_t signature_index, uint64_t verification_time, int require_current_revision, unsigned char **document, size_t *document_len);
+int document_signature_sign(HCPABEDocumentFormat format, const HCPABESignatureKey *key, const unsigned char *certificate, size_t certificate_len, const unsigned char *const *chain, const size_t *chain_lens, size_t chain_count, const unsigned char *document, size_t document_len, unsigned char **signed_document, size_t *signed_document_len);
+int user_profile_sign_document(HCPABEDocumentFormat format,const HCPABEUserProfile *profile, const unsigned char *certificate,size_t certificate_len,const unsigned char *const *chain, const size_t *chain_lens,size_t chain_count,const unsigned char *document,size_t document_len, unsigned char **signed_document,size_t *signed_document_len);
+int document_signature_verify(HCPABEDocumentFormat format, const unsigned char *document, size_t document_len, size_t index, const unsigned char *expected_certificate, size_t expected_certificate_len, uint64_t verification_time, int require_current_revision, int *algorithm);
+int document_signature_certificate(HCPABEDocumentFormat format, const unsigned char *document, size_t document_len, size_t index, unsigned char **certificate, size_t *certificate_len);
+```
+
+### pdf-signature.h
+
+```c
+int signature_certificate_issue(const HCPABESignatureKey *issuer_key, int subject_algorithm, const unsigned char *subject_pk, size_t subject_pk_len, const char *subject_name, uint64_t not_before, uint64_t not_after, int is_ca, const unsigned char *issuer_certificate, size_t issuer_certificate_len, unsigned char **certificate, size_t *certificate_len);
+int signature_csr_create(const HCPABESignatureKey *key, const char *subject_name, unsigned char **csr, size_t *csr_len);
+int user_profile_csr(const HCPABEUserProfile *profile, const char *subject_name, unsigned char **csr, size_t *csr_len);
+int signature_csr_verify(const unsigned char *csr,size_t csr_len,int algorithm, const unsigned char *expected_pk,size_t expected_pk_len);
+int signature_certificate_verify_chain(const unsigned char *leaf, size_t leaf_len, const unsigned char *const *intermediates, const size_t *intermediate_lens, size_t count, const unsigned char *anchor, size_t anchor_len, uint64_t verification_time);
+int pdf_signature_sign(const HCPABESignatureKey *key, const unsigned char *certificate, size_t certificate_len, const unsigned char *const *chain, const size_t *chain_lens, size_t chain_count, const unsigned char *pdf, size_t pdf_len, unsigned char **signed_pdf, size_t *signed_pdf_len);
+int pdf_signature_verify(const unsigned char *pdf, size_t pdf_len, size_t index, const unsigned char *expected_certificate, size_t expected_certificate_len, uint64_t verification_time, int require_current_revision, int *algorithm);
+int pdf_signature_certificate(const unsigned char *pdf, size_t pdf_len, size_t index, unsigned char **certificate, size_t *certificate_len);
+int user_profile_certificate(const HCPABEUserProfile *profile, const char *subject_name, uint64_t not_before, uint64_t not_after, int is_ca, unsigned char **certificate, size_t *certificate_len);
+int user_profile_sign_pdf(const HCPABEUserProfile *profile, const unsigned char *certificate, size_t certificate_len, const unsigned char *const *chain, const size_t *chain_lens, size_t chain_count, const unsigned char *pdf, size_t pdf_len, unsigned char **signed_pdf, size_t *signed_pdf_len);
+int digital_signature_import_ml_dsa(int parameter, const unsigned char *pk, size_t pk_len, const unsigned char *sk, size_t sk_len, HCPABESignatureKey **key);
+```
+
+### user-profile.h
+
+```c
+int user_profile_create(const char *directory, const unsigned char *abe_user_key, size_t abe_user_key_len, int signature_algorithm);
+int user_profile_load(const char *directory, HCPABEUserProfile **profile);
+void user_profile_free(HCPABEUserProfile *profile);
+int user_profile_public_key(const HCPABEUserProfile *profile, int *algorithm, unsigned char **public_key, size_t *public_key_len);
+int user_profile_sign(const HCPABEUserProfile *profile, const unsigned char *message, size_t message_len, const unsigned char *context, size_t context_len, unsigned char **signature, size_t *signature_len);
+int user_profile_decrypt(const HCPABEUserProfile *profile, const unsigned char *ciphertext, size_t ciphertext_len, unsigned char **plaintext, size_t *plaintext_len);
+int user_profile_decrypt_and_verify(const HCPABEUserProfile *profile, const unsigned char *server_public_key, size_t server_public_key_len, const unsigned char *ciphertext, size_t ciphertext_len, unsigned char **plaintext, size_t *plaintext_len);
+```

@@ -1,0 +1,85 @@
+---
+title: SDK overview
+description: Full SDK guides, examples and API reference for CP-ABE and post-quantum document signatures.
+icon: lucide/library
+---
+
+# SDK
+
+Build policy-controlled encryption, detached signatures and signed PDF workflows
+with the native C/C++ library, Python bindings or JavaScript/TypeScript WASM API.
+This section covers the **6.2 development feature set**. Stable download buttons
+and the site version badge still follow `VERSION`; a stable 6.1 package does not
+necessarily contain the new 6.2 exports. Build from the matching development
+checkout with `VERSION_FILE=VERSION-DEV` until 6.2 is released.
+
+## Choose a workflow
+
+<div class="grid cards" markdown>
+
+- :lucide-key-round: **Manage an authority**
+
+    Create ABE keys, issue attribute keys and update CoverCrypt dimensions.
+
+    [Authority and keys](guides/authority-and-keys.md)
+
+- :lucide-lock-keyhole: **Protect data by policy**
+
+    Select AC17, TKN20 or CoverCrypt, then encrypt buffers or files.
+
+    [Encrypt and decrypt](guides/encrypt-and-decrypt.md)
+
+- :lucide-file-check: **Authenticate bytes**
+
+    Use ML-DSA or a composite signature, or preserve the existing signed-payload workflow.
+
+    [Sign and verify](guides/sign-and-verify.md)
+
+- :lucide-file-signature: **Embed signatures in PDFs**
+
+    Sign, encrypt, verify, countersign and migrate legacy signed documents.
+
+    [Post-Quantum PDF Signing](../post-quantum-digital-signature/README.md)
+
+</div>
+
+## Feature map
+
+| Capability | C/C++ | Python | JavaScript / WASM |
+| --- | --- | --- | --- |
+| AC17, TKN20 and CoverCrypt setup/keygen/encrypt/decrypt | Public C ABI | Functional + object API | Functional + object API |
+| CoverCrypt classic, post-quantum, hybridized modes and authority growth | Yes | Yes | Yes |
+| AES-GCM, ML-KEM and raw ML-DSA primitives | Dedicated headers | Functions + primitive classes | Functions + primitive classes |
+| Existing signed ABE payloads | Buffer + file APIs | `encrypt_and_sign` | `encryptAndSign` |
+| Seven signature algorithms and SDK key import/export | Opaque key handles | `SignatureKey` | `sdk.signatures` key handles |
+| Embedded PDF/CMS and explicit certificate verification | Yes | Yes | Yes |
+| CSR, certificate issuance and restricted ordered-chain checks | Yes | Yes | Yes |
+| Local user profiles | Native filesystem | Native filesystem | WASM virtual filesystem |
+| Trusted countersign / untrusted ciphertext signing | Yes | Yes | Yes |
+| Detached/legacy ciphertext migration | Yes | Yes | Yes |
+| File operations | Host filesystem | Host filesystem | Virtual filesystem; host I/O through Node/browser |
+| Command line | Native executable | Python CLI | Node CLI |
+
+PDF is the first document adapter. The document APIs accept an explicit format;
+unsupported formats fail closed. DOCX/OOXML signing is not implemented.
+
+## Examples
+
+Start with [finance report encryption](examples/encrypt-files.md),
+[signed payloads](examples/sign-and-encrypt.md), or a
+[signed and encrypted PDF](examples/sign-and-encrypt-pdf.md).
+Browser, user-profile, primitive and server/migration examples are included in
+the sidebar. Examples select algorithms explicitly rather than relying on the
+different legacy/default choices of each interface.
+
+## API reference
+
+- [Python](../bindings/python/api.md)
+- [JavaScript / TypeScript](../bindings/wasm/api.md)
+- [C and C++](../native/api.md)
+- [Command line](reference/command-line.md)
+- [Errors and return codes](reference/errors.md)
+- [Parameters and wire format](../native/parameters.md)
+
+For scheme security assumptions see [Architecture](../architecture/README.md).
+For compilation and packaging see [Native Building](../native/build-from-source.md).

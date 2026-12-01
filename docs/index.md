@@ -174,6 +174,10 @@ For **post-quantum CP-ABE**, choose **CoverCrypt**, the SDK's post-quantum ABE b
 
 ## Reference
 
+The [full SDK documentation](sdk/README.md) provides feature guides, complete
+API references and runnable examples, including the 6.2
+[Post-Quantum PDF Signing](post-quantum-digital-signature/README.md) workflow.
+
 [Parameters and ciphertext format](native/parameters.md) ·
 [Build from source](native/build.md) ·
 [Benchmarks](architecture/benchmarks.md) ·

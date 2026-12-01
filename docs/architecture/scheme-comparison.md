@@ -24,6 +24,13 @@ For terminology, start with [what post-quantum CP-ABE means](post-quantum-cp-abe
 | Optional ML-DSA signatures | Supported | Supported | Supported, independently of KEM mode |
 
 The common interface does not make policies or serialized keys interchangeable.
+
+ETSI TS 104 015 describes the CoverCrypt-related hybrid access-control design,
+and TS 103 532 includes the FAME family related to AC17. The current CoverCrypt
+build is not an exact listed TS 104 015 parameter set. See
+[Standards and references](standards-and-references.md) for sources and the
+scope of this mapping; no ETSI conformance or certification is claimed here.
+
 Keep each authority's keys with its scheme. Selecting a different backend does
 not convert ciphertext or grant an existing user key new rights.
 

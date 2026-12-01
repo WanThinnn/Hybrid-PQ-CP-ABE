@@ -1,3 +1,8 @@
+---
+title: OpenSSL PKI integration
+icon: lucide/badge-check
+---
+
 # OpenSSL PKI integration with the native SDK
 
 This example shows how to combine OpenSSL with the native PQ-CP-ABE SDK for a
@@ -620,3 +625,12 @@ recovered-signed.pdf
 This is the useful integration boundary for the SDK: OpenSSL provides the PKI
 and CA-issued identity, while PQ-CP-ABE combines that identity with
 attribute-based access control and document-signature verification.
+
+
+## Reader compatibility scope
+
+The project targets ML-DSA recognition in Edge/Chromium 150 and later; hybrid
+composite recognition is not assumed. Earlier viewer observations in this guide
+are historical, not universal results for newer versions. SDK signature
+verification, certificate trust and reader support are separate checks. See
+[PDF signing limits](README.md#migration-and-limitations) for current scope.

@@ -30,9 +30,11 @@ set cannot be reused with another.
 
 ## Public entry points
 
-Include `hybrid_pq_cp_abe/crypto-params.h` for the named parameter constants
-and public API declarations. It includes the existing umbrella header, which
-continues to declare all exports so existing consumers and WASM extraction work.
+Include `hybrid_pq_cp_abe/crypto-params.h` for parameter enums/constants.
+ABE operations are declared in `hybrid-pq-cp-abe.h`; primitives use `aes-gcm.h`,
+`ml-dsa.h`, `ml-kem.h`; key-handle signatures use `composite-signature.h`.
+Document adapter and PDF/PKI APIs use `document-signature.h` and `pdf-signature.h`,
+and profiles use `user-profile.h`. The umbrella includes these for compatibility.
 
 - `hybrid_cpabe_setupBuffer_with_ml_dsa(..., scheme, ml_dsa_parameter_set)`
 - `hybrid_cpabe_setup_with_ml_dsa(path, scheme, ml_dsa_parameter_set)`
@@ -114,3 +116,33 @@ CoverCrypt uses ML-KEM-768 for its post-quantum encapsulation component.
 `make test` includes `tests/cpp/params_test.cpp`: the matrix covers all three ABE
 schemes, all AES/ML-DSA combinations, binary/empty messages, file operations,
 legacy defaults, parameter tampering, truncation and policy denial.
+
+## 6.2 document and signature envelopes
+
+| Format | Purpose | Authentication |
+| --- | --- | --- |
+| `HCPASK01` | Unencrypted SDK signing-key persistence | Import validates key structure and pair consistency; protect storage |
+| `HCPADOC1` | Signed document packet inside V3 ABE | Context `HCPABE-DOCUMENT-PAYLOAD-V1`; binds format, signing selector, scheme, AES size, policy and signed document |
+| `HCPACT01` | Signed opaque ciphertext envelope | Context `HCPABE-CIPHERTEXT-V1`; binds selector, exact metadata and ciphertext |
+
+Document packet framing: 8-byte magic, one-byte format/selector/scheme/AES-key-byte-length,
+u32 little-endian policy length, u64 little-endian document length, policy,
+document, signature. The fixed prefix is 24 bytes. The packet is encrypted with
+the existing V3 writer and the embedded CMS signature is verified separately.
+
+Ciphertext envelope framing: 8-byte magic, one-byte selector, u32 little-endian
+metadata length, u64 little-endian ciphertext length, metadata, ciphertext,
+signature. The fixed prefix is 21 bytes. The verifier pins the selector/public
+key and requires byte-for-byte expected metadata before releasing ciphertext.
+Neither framing is PDF syntax or a standard interoperable CMS key container.
+
+Document/envelope operations currently bound document/ciphertext inputs to
+64 MiB, document policy to 16 KiB, and outer metadata to 64 KiB. File helpers
+have additional read bounds. These are bounded-buffer APIs, not streaming APIs.
+No replay state lives inside either packet: use [persistent admission](../post-quantum-digital-signature/replay-protection.md).
+
+Existing signed-payload APIs retain their original behavior. New document APIs
+return signed PDF bytes after decryption; they do not silently change legacy
+plaintext. V1 has no scheme selector and implies AC17. Migration tests construct
+V1 independently and exercise V2/V3 across all three schemes. Old SDKs do not
+gain new format support from a header or filename change.

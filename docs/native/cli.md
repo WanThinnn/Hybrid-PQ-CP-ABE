@@ -138,3 +138,12 @@ pq-cp-abe ciphertext_verify --metadata request-123 mldsa65-ed25519 signing.pub d
 Supported signature selectors are `mldsa44`, `mldsa65`, `mldsa87`, `mldsa44-ed25519`, `mldsa65-ed25519`, `mldsa87-ed448` and `mldsa87-ecdsa-p384`. Advanced commands are `document_countersign` for the trusted-server decrypt/verify/countersign/re-encrypt flow and `document_migrate` for converting a verified legacy signed ciphertext into a newly embedded document signature.
 
 Verification accepts `--index N`, `--at UNIX_SECONDS` and `--allow-old-revision`. The certificate supplied to `document_verify` is pinned explicitly; the CLI does not perform network revocation lookup. `signature_cert` is a self-signed convenience command, not a production CA/PKIX enrollment service. Signing-key exports are unencrypted SDK expanded-key data and must be protected as secrets. Applications using `ciphertext_sign` remain responsible for nonce/request-id storage and replay prevention.
+
+## Full SDK and 6.2 document workflows
+
+Use the [SDK overview](../sdk/README.md) for the full feature map and guides.
+The 6.2 [PDF signing guide](../post-quantum-digital-signature/README.md)
+explains embedded signatures, certificates, user profiles, both server trust
+modes and legacy migration. The [CLI reference](../sdk/reference/command-line.md)
+lists every signature/document command. These additions require a matching 6.2
+build; installing the latest stable package may still give the previous release.
