@@ -1,5 +1,6 @@
 ---
 title: Key Exchange and Offline CRLs
+icon: lucide/key-round
 description: Default PKCS#8 signing keys, password-protected PKCS#12 identities and offline certificate revocation.
 ---
 
