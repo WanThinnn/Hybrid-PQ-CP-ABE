@@ -345,6 +345,41 @@ with `%SDK%` in place of `$SDK`. MSVC remains another option in a configured
 developer shell; the native library source build above continues to use MSVC
 on Windows.
 
+### Windows MSVC runtime policy
+
+Official Windows release binaries are built with the **dynamic MSVC runtime**:
+
+```text
+Release: /MD
+Debug:   /MDd
+```
+
+Consumers of the official prebuilt Windows SDK must compile with the matching
+runtime model. Do not mix an application built with `/MT` or `/MTd` with the
+prebuilt SDK libraries. MSVC records the selected runtime model in object files,
+so mixing `/MD` and `/MT` produces `LNK2038 RuntimeLibrary` mismatches and
+can also lead to duplicate CRT symbols such as `LNK2005` or `LNK4098`.
+
+This applies to both the static SDK archive and the shared-library import library.
+`libhybrid-pq-cp-abe.lib` is a static SDK library, but the executable is not
+fully static: the MSVC CRT remains dynamically linked under `/MD`, and the
+CIRCL bridge is loaded through `libcircl_ffi.dll` on Windows.
+
+For a static-SDK consumer:
+
+```bat
+cl /std:c++17 /EHsc /MD /I include main.cpp /link /LIBPATH:lib ^
+  libhybrid-pq-cp-abe.lib libcircl_ffi.lib ^
+  bcrypt.lib advapi32.lib ntdll.lib userenv.lib ws2_32.lib
+```
+
+For the shared SDK, compile with the same `/MD` runtime model and link
+`libhybrid-pq-cp-abe_dll.lib` instead.
+
+Buffers allocated by the SDK must be released by the corresponding SDK-provided
+release function (for example `freeBuffer`) rather than application-side `free`
+or `delete[]`.
+
 ### Choose the C++ standard
 
 The native Makefile defaults to `CXX_STANDARD ?= c++17`. Override it on the

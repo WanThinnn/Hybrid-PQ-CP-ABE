@@ -43,6 +43,9 @@ if ($bin.Contains(';')) { throw 'The installation path must not contain a semico
 New-Item -ItemType Directory -Force -Path $bin, $include, $lib | Out-Null
 Copy-Item -LiteralPath $exeSource -Destination (Join-Path $bin 'pq-cp-abe.exe') -Force
 Copy-Item -LiteralPath $dllSource -Destination (Join-Path $bin 'libcircl_ffi.dll') -Force
+# Keep the CIRCL runtime alongside the SDK libraries for consumers copying lib/.
+# bin/ also needs its own copy so the installed CLI can load the DLL from PATH.
+Copy-Item -LiteralPath $dllSource -Destination (Join-Path $lib 'libcircl_ffi.dll') -Force
 Copy-Item -LiteralPath $librarySources[1] -Destination (Join-Path $bin 'libhybrid-pq-cp-abe.dll') -Force
 Copy-Item -Path (Join-Path $includeSource '*') -Destination $include -Recurse -Force
 foreach ($librarySource in $librarySources) {

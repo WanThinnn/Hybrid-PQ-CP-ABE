@@ -49,7 +49,8 @@ build toolchain.
   Use `DESTDIR` to stage a package without installing into the live system.
 - Windows installs to `%LOCALAPPDATA%\Programs\pq-cp-abe` by default, with the
   CLI and runtime DLLs in `bin/`, public headers in `include/`, and native
-  libraries in `lib/`. It adds `bin/` to User PATH. Run
+  libraries in `lib/`. The CIRCL runtime `libcircl_ffi.dll` is also copied
+  to `lib/` beside `libcircl_ffi.lib` for SDK consumers. It adds `bin/` to User PATH. Run
   `make install PREFIX="C:/path/to/prefix"` to choose another prefix, or
   `make install UPDATE_PATH=0` to stage files without changing User PATH. Open
   a new terminal after updating User PATH.
@@ -59,15 +60,30 @@ x64 developer shell (for example, x64 Native Tools CMD). This is a separate
 step from running the prebuilt CLI. Use the installed SDK paths when linking:
 
 ```bat
-cl /I"%LOCALAPPDATA%\Programs\pq-cp-abe\include" /c app.cpp
+cl /std:c++17 /EHsc /MD /I"%LOCALAPPDATA%\Programs\pq-cp-abe\include" /c app.cpp
 cl app.obj /link /LIBPATH:"%LOCALAPPDATA%\Programs\pq-cp-abe\lib" ^
   libhybrid-pq-cp-abe.lib libcircl_ffi.lib bcrypt.lib advapi32.lib ntdll.lib userenv.lib ws2_32.lib
 ```
 
-The static library includes the project and bundled native dependencies;
-`libcircl_ffi.lib` links the CIRCL runtime DLL used by TKN20 and Ed448. The shared-library import library is
+!!! important "MSVC runtime must match the SDK"
+    Official Windows release binaries use the dynamic MSVC runtime: `/MD` for
+    Release builds and `/MDd` for Debug builds. Applications linking the
+    prebuilt SDK must use the same runtime model. Do **not** compile the
+    application with `/MT` or `/MTd` and then link it against the official
+    prebuilt `.lib` files; MSVC will report `LNK2038 RuntimeLibrary` mismatches
+    and may also report duplicate CRT symbols such as `LNK2005` or `LNK4098`.
+
+The static library includes the project and bundled native dependencies, but a
+"static SDK library" does **not** mean a fully static Windows executable. The
+MSVC CRT remains dynamic because the official build uses `/MD`, and CIRCL is
+loaded through `libcircl_ffi.dll`.
+`libcircl_ffi.lib` is the import library for the CIRCL runtime DLL used by TKN20 and Ed448. The shared-library import library is
 `libhybrid-pq-cp-abe_dll.lib`; its DLL is installed in `bin/`. Starting with v6.2,
 `libcircl_ffi` is the only CIRCL binary/runtime shipped for TKN20 and Ed448.
+
+Memory returned by the SDK must be released with SDK-provided release functions
+such as `freeBuffer`; do not replace those calls with application-side `free` or
+`delete[]`.
 
 ```sh
 Usage: pq-cp-abe <command> [options] [arguments]

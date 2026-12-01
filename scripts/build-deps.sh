@@ -272,7 +272,11 @@ build_rabe() (
   lock="$(hash_file bindings/ffi/rabe/Cargo.lock)"
   header="$(hash_file bindings/ffi/rabe/include/rabe_ffi.h)"
   rustc_info="$(rustc -vV)"
-  fingerprint="$(native_fingerprint rabe "rabe|$BUILD_VERSION|$PLATFORM|$upstream|$lock|$header|$rustc_info|release|panic=unwind|lto=false")"
+  local stack_fixer=""
+  if [[ "$PLATFORM" == "linux" ]]; then
+    stack_fixer="$(hash_file scripts/fix-linux-gnu-stack.py)"
+  fi
+  fingerprint="$(native_fingerprint rabe "rabe|$BUILD_VERSION|$PLATFORM|$upstream|$lock|$header|$rustc_info|release|panic=unwind|lto=false|linux_stack_fixer=$stack_fixer")"
   outlib="$LIB_DIR/rabe/librabe_ffi.a"
 
   local shared_name="librabe_ffi.so"
@@ -293,6 +297,9 @@ build_rabe() (
     CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_PANIC=unwind CARGO_TARGET_DIR="$work" cargo build --locked --jobs "$INNER_JOBS" --manifest-path bindings/ffi/rabe/Cargo.toml --release
   fi
 
+  if [[ "$PLATFORM" == "linux" ]]; then
+    python3 scripts/fix-linux-gnu-stack.py "$work/release/librabe_ffi.a"
+  fi
   cp "$work/release/librabe_ffi.a" "$outlib"
   cp bindings/ffi/rabe/include/rabe_ffi.h "$INCLUDE_DIR/rabe/rabe_ffi.h"
   if [[ "$PLATFORM" == "macos" ]]; then
