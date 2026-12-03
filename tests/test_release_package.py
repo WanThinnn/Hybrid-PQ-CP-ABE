@@ -252,19 +252,30 @@ class ReleasePackageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             inputs = ["build/artifacts/linux/vault/vault-plugin-abe", "LICENSE", "NOTICE", "VERSION",
-                      "plugins/vault/README.md", "plugins/vault/docs/testing.md", "plugins/vault/docs/authority.md", "scripts/covercrypt-demo.json"]
+                      "plugins/vault/README.md", "plugins/vault/docs/testing.md", "plugins/vault/docs/authority.md",
+                      "plugins/vault/docs/licensing.md", "plugins/vault/vault-plugin-abe/go.mod", "scripts/covercrypt-demo.json"]
             for name in inputs:
                 path = root / name
                 path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_bytes(b"fixture-package-input")
+                path.write_bytes((ROOT / name).read_bytes() if name in (
+                    "plugins/vault/docs/licensing.md", "plugins/vault/vault-plugin-abe/go.mod") else b"fixture-package-input")
             with self.assertRaises(FileNotFoundError):
                 PACKAGE.stage_vault_package(root, root / "package")
             library = root / "build/artifacts/linux/vault/libhybrid-pq-cp-abe.so"
             library.write_bytes(b"fixture-library")
             package = root / "package"
             PACKAGE.stage_vault_package(root, package)
-            for name in ("vault-plugin-abe", library.name, "config/covercrypt-demo.json", "PACKAGE.md", "docs/authority.md", "docs/testing.md"):
+            for name in ("vault-plugin-abe", library.name, "config/covercrypt-demo.json", "PACKAGE.md", "docs/authority.md",
+                         "docs/testing.md", "docs/licensing.md", "licenses/vault/go.mod"):
                 self.assertTrue((package / name).is_file(), name)
+            archive = root / "package.zip"
+            PACKAGE.write_archive(package, archive)
+            with zipfile.ZipFile(archive) as zipped:
+                self.assertEqual(zipped.read("package/docs/licensing.md"),
+                                 (ROOT / "plugins/vault/docs/licensing.md").read_bytes())
+                self.assertEqual(zipped.read("package/licenses/vault/go.mod"),
+                                 (ROOT / "plugins/vault/vault-plugin-abe/go.mod").read_bytes())
+                self.assertIn(b"docs/licensing.md", zipped.read("package/PACKAGE.md"))
 
             dev_version = root / "VERSION-DEV"
             dev_version.write_text("6.2.0-beta\n", encoding="utf-8")
@@ -272,6 +283,21 @@ class ReleasePackageTests(unittest.TestCase):
             PACKAGE.stage_vault_package(root, dev_package, version_file=dev_version)
             self.assertEqual((dev_package / "VERSION").read_text(encoding="utf-8"), "6.2.0-beta\n")
             self.assertEqual((root / "VERSION").read_bytes(), b"fixture-package-input")
+
+            (root / "plugins/vault/docs/licensing.md").unlink()
+            with self.assertRaisesRegex(FileNotFoundError, "licensing.md"):
+                PACKAGE.stage_vault_package(root, root / "missing-license-guide")
+
+    def test_vault_mpl_source_links_match_pinned_modules(self):
+        import re
+        manifest = (ROOT / "plugins/vault/vault-plugin-abe/go.mod").read_text(encoding="utf-8")
+        guide = (ROOT / "plugins/vault/docs/licensing.md").read_text(encoding="utf-8")
+        for name in ("api", "sdk"):
+            module = f"github.com/hashicorp/vault/{name}"
+            version = re.search(re.escape(module) + r"\s+(v\S+)", manifest)[1]
+            self.assertIn(f"https://proxy.golang.org/{module}/@v/{version}.zip", guide)
+            self.assertIn(f"go mod download -json {module}@{version}", guide)
+        self.assertNotRegex(manifest, r"(?m)^replace\s")
 
     def test_publish_requires_linux_named_vault_asset_when_enabled(self):
         with tempfile.TemporaryDirectory() as directory:

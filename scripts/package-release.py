@@ -255,6 +255,8 @@ def stage_package(root, package, target):
 def stage_vault_package(root, package, version_file=None):
     artifacts = root / "build/artifacts/linux/vault"
     files = [require_file(artifacts / name) for name in ("vault-plugin-abe", f"{LIBRARY}.so")]
+    require_file(root / "plugins/vault/docs/licensing.md")
+    go_manifest = require_file(root / "plugins/vault/vault-plugin-abe/go.mod")
     package.mkdir(parents=True)
     for source in files:
         shutil.copy2(source, package / source.name)
@@ -264,6 +266,8 @@ def stage_vault_package(root, package, version_file=None):
     for name in ("README.md",):
         shutil.copy2(require_file(root / "plugins/vault" / name), package / name)
     shutil.copytree(root / "plugins/vault/docs", package / "docs")
+    (package / "licenses/vault").mkdir(parents=True)
+    shutil.copy2(go_manifest, package / "licenses/vault/go.mod")
     (package / "config").mkdir()
     shutil.copy2(require_file(root / "scripts/covercrypt-demo.json"), package / "config/covercrypt-demo.json")
     (package / "PACKAGE.md").write_text(
@@ -275,7 +279,9 @@ def stage_vault_package(root, package, version_file=None):
         "JSON is sent by the client and stored per mount; no server-side configuration file is required.\n"
         "Add dimensions through abe/add_dimension dimension_json=@dimension.json; retain the returned updated public key.\n"
         "This is a native Linux package; match the CPU architecture and use a compatible glibc.\n"
-        "Third-party notices are included under vendor/ and licenses/, with THIRD_PARTY_LICENSES.txt at the package root.\n", encoding="utf-8")
+        "Third-party notices are included under vendor/ and licenses/, with THIRD_PARTY_LICENSES.txt at the package root.\n"
+        "Read docs/licensing.md for the license map, MPL corresponding-source download links, and CoverCrypt production-use conditions.\n"
+        "The plugin Go manifest is included at licenses/vault/go.mod.\n", encoding="utf-8")
 
 
 def stage_emscripten_notices(package):

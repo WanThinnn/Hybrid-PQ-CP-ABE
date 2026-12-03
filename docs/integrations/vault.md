@@ -9,6 +9,16 @@ mount stores one authority and keeps its master secret in Vault storage.
 Applications can issue user keys and encrypt data through the mount.
 [Plugin source and build instructions](../../plugins/vault/README.md)
 
+## Licensing
+
+The plugin package includes components under Apache-2.0, MPL-2.0 and other
+upstream licenses. The accompanying native library includes CoverCrypt under
+BUSL-1.1 with production-use conditions. Read the
+[license map and corresponding-source guide](../../plugins/vault/docs/licensing.md)
+before deployment or redistribution. The same guide is included as
+`docs/licensing.md` in stable and beta Vault ZIPs, with exact-version Vault
+API/SDK source download links and a copy of the plugin's Go manifest.
+
 ## Install and mount
 
 Use the Linux Vault plugin release archive or build it with `make vault`.

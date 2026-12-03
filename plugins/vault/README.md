@@ -10,6 +10,14 @@ directory and links the current `lib/libhybrid-pq-cp-abe.so`. All AC17 (FAME), T
 Covercrypt, AES-GCM and ML-DSA implementations come from the main native library.
 There are no copied crypto sources, private static archives or sync scripts.
 
+## Licensing and redistribution
+
+Read [Licensing and corresponding source](docs/licensing.md) before deploying
+or redistributing the plugin. It identifies Apache-2.0 project code, MPL-2.0
+Vault API/SDK source downloads, and the CoverCrypt BUSL-1.1 conditions that also
+apply to the accompanying native library. Both stable and beta ZIPs include
+this guide, upstream license texts and the plugin's Go manifest.
+
 ## Build on Linux
 
 From the repository root on Linux (Ubuntu, Kali, Mint, etc.), using the normal native build toolchain:
