@@ -43,7 +43,7 @@ class WorkflowCompatibility(unittest.TestCase):
     def test_every_package_publishing_job_requires_explicit_true(self):
         publishing = {
             "publish-npm.yml": ("publish",),
-            "publish-pypi.yml": ("attach-wheels", "publish", "attach-macos12-native", "publish-macos12"),
+            "publish-pypi.yml": ("attach-wheels", "publish"),
             "publish-vault.yml": ("attach",),
         }
         for workflow, jobs in publishing.items():

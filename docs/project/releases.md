@@ -19,20 +19,25 @@ Actions artifacts.
    artifacts; they do not create or attach a GitHub Release. The resulting ZIP
    names and embedded `VERSION` use the selected file. Download the SDK ZIPs from
    the run's **Artifacts** section.
+   Runs using `VERSION-DEV` are labeled **Beta SDK build (VERSION-DEV)**;
+   stable-version manual runs are labeled **SDK build (VERSION)**.
 2. To build npm or Python packages, wait for that SDK run to succeed, then run
    **Build npm Package** or **Build Python Wheels** from the same source commit.
    Choose the same `version_file`, enter the SDK run's numeric `sdk_run_id`
    (the number after `/actions/runs/` in its URL), and leave `publish=false`.
-   For Python, leave `macos12_backfill=false` for this normal build path.
 3. Download `npm-package` (`.tgz`) or `python-wheel-*` (`.whl`) from the package
    run's **Artifacts** section. No GitHub Release, npm publication, or PyPI
    publication is needed.
+
+Direct users to [Download SDK: Beta builds](../bindings/download.md#beta-builds)
+for download links and platform selection. Beta npm, Python, and Vault runs
+also use **Beta ... build** titles. Versioned files identify the actual beta
+version; `VERSION-DEV` in the run title identifies the selected source file.
 
 SDK artifacts include `SHA256SUMS.txt`. Package builds check the source workflow,
 successful run status, source commit, ZIP checksum, and embedded version before
 using them. `VERSION-DEV` requires `sdk_run_id` and cannot be published. A stable
 `VERSION` build may leave `sdk_run_id` blank to use the existing GitHub Release.
-The historical macOS 12 backfill always uses its fixed tag and `VERSION`.
 
 ## Publishing
 

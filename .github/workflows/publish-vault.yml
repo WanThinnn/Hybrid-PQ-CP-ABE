@@ -1,5 +1,5 @@
 name: Build Vault Plugin
-run-name: "${{ inputs.publish && 'Publish Vault release asset' || 'Test Vault artifact only' }} (${{ inputs.version_file || 'VERSION' }})"
+run-name: "${{ inputs.publish && 'Publish Vault release asset' || (inputs.version_file == 'VERSION-DEV' && 'Beta Vault plugin build' || 'Vault plugin build') }} (${{ inputs.version_file || 'VERSION' }})"
 
 on:
   workflow_dispatch:

@@ -1,6 +1,6 @@
 ---
 title: Download SDK
-description: Download the prebuilt PQ-CP-ABE native SDK for Windows, Linux or macOS.
+description: Download stable PQ-CP-ABE SDK releases or beta builds for Windows, Linux and macOS.
 icon: lucide/download
 ---
 
@@ -8,7 +8,7 @@ icon: lucide/download
 
 For most users, downloading a prebuilt SDK is faster than building the native library from source.
 
-## Choose your platform
+## Stable release
 
 Choose the package for your platform. These links point directly to the archive, so the download starts without opening the GitHub Releases page.
 
@@ -23,6 +23,46 @@ Choose the package for your platform. These links point directly to the archive,
 [:lucide-download: **macOS 12+ · Intel**](https://github.com/WanThinnn/Hybrid-PQ-CP-ABE/releases/latest){ .md-button .pq-download-button data-platform="macos" data-arch="x86_64" }
 
 </div>
+
+## Beta builds
+
+Beta builds are available as GitHub Actions artifacts. For the current beta,
+look for SDK archives ending in `_v6.2.1-beta.zip`; Python wheels use the
+equivalent version `6.2.1b0`. The stable download buttons above continue to
+download the latest stable release.
+
+[:lucide-download: **Browse beta SDK builds**](https://github.com/WanThinnn/Hybrid-PQ-CP-ABE/actions/workflows/release.yml?query=event%3Aworkflow_dispatch){ .md-button }
+
+1. Sign in to GitHub, open the link above, and select a successful **Beta SDK build (VERSION-DEV)** run.
+2. Scroll to **Artifacts** and download the package for your platform from the
+   table below. Each SDK artifact contains a versioned ZIP and `SHA256SUMS.txt`.
+   Open the downloaded artifact archive, then extract the SDK ZIP inside it.
+3. Check the version in the SDK ZIP name and its included `VERSION` file before
+   using it. Keep headers and libraries from that same build together.
+
+| Package | Artifact | Build history |
+| --- | --- | --- |
+| Windows x86-64 SDK | `release-windows-x86_64` | [SDK builds](https://github.com/WanThinnn/Hybrid-PQ-CP-ABE/actions/workflows/release.yml?query=event%3Aworkflow_dispatch) |
+| Linux x86-64 SDK | `release-linux-x86_64` | [SDK builds](https://github.com/WanThinnn/Hybrid-PQ-CP-ABE/actions/workflows/release.yml?query=event%3Aworkflow_dispatch) |
+| macOS Intel SDK | `release-macos-x86_64` | [SDK builds](https://github.com/WanThinnn/Hybrid-PQ-CP-ABE/actions/workflows/release.yml?query=event%3Aworkflow_dispatch) |
+| macOS Apple Silicon SDK | `release-macos-arm64` | [SDK builds](https://github.com/WanThinnn/Hybrid-PQ-CP-ABE/actions/workflows/release.yml?query=event%3Aworkflow_dispatch) |
+| WebAssembly SDK | `release-wasm` | [SDK builds](https://github.com/WanThinnn/Hybrid-PQ-CP-ABE/actions/workflows/release.yml?query=event%3Aworkflow_dispatch) |
+| npm tarball (`.tgz`) | `npm-package` | [Beta npm builds](https://github.com/WanThinnn/Hybrid-PQ-CP-ABE/actions/workflows/publish-npm.yml) |
+| Python wheels (`.whl`) | `python-wheel-<platform>-<arch>` | [Beta Python builds](https://github.com/WanThinnn/Hybrid-PQ-CP-ABE/actions/workflows/publish-pypi.yml) |
+| Vault plugin ZIP | `vault-plugin-linux-x86_64` | [Beta Vault builds](https://github.com/WanThinnn/Hybrid-PQ-CP-ABE/actions/workflows/publish-vault.yml) |
+
+For npm, Python, or Vault, select a successful **Beta ... build** run and check
+the package version. npm and Python packages are built separately from SDKs,
+so they may become available later.
+
+!!! note "GitHub Actions downloads"
+    GitHub requires you to sign in and have read access to download artifacts.
+    Artifacts expire according to the repository's retention settings (the
+    default is 90 days). If a beta artifact has expired, ask the maintainer for
+    a new build. See [GitHub's artifact download guide](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts).
+
+Maintainers can follow [the manual build instructions](../project/releases.md#manual-builds-without-publishing)
+to produce new beta SDKs and packages without publishing a release.
 
 ## Use the SDK
 

@@ -1,5 +1,5 @@
 name: Build npm Package
-run-name: "${{ inputs.publish && 'Publish npm package' || 'Test npm artifact only' }} (${{ inputs.version_file || 'VERSION' }})"
+run-name: "${{ inputs.publish && 'Publish npm package' || (inputs.version_file == 'VERSION-DEV' && 'Beta npm build' || 'npm package build') }} (${{ inputs.version_file || 'VERSION' }})"
 
 on:
   workflow_dispatch:

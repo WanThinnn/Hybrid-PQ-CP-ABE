@@ -1,5 +1,5 @@
 name: Release Library
-run-name: "${{ github.event_name == 'workflow_dispatch' && 'Test SDK artifacts' || 'Publish GitHub Release' }} (${{ inputs.version_file || 'VERSION' }})"
+run-name: "${{ github.event_name != 'workflow_dispatch' && 'Publish GitHub Release' || (inputs.version_file == 'VERSION-DEV' && 'Beta SDK build' || 'SDK build') }} (${{ inputs.version_file || 'VERSION' }})"
 
 on:
   push:
