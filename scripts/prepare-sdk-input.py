@@ -52,6 +52,13 @@ def prepare(platform, arch, destination):
         if metadata["head_sha"] != os.environ["GITHUB_SHA"]:
             raise ValueError("SDK run commit differs from this checkout; select the same source ref")
         artifact = "release-wasm" if platform == "wasm" else f"release-{platform}-{arch}"
+        available = subprocess.check_output([
+            "gh", "api", "--paginate", f"repos/{repository}/actions/runs/{run_id}/artifacts",
+            "--jq", ".artifacts[] | select(.expired == false) | .name"], text=True).splitlines()
+        if f"{artifact}-v{version}" in available:
+            artifact = f"{artifact}-v{version}"
+        elif artifact not in available:
+            raise ValueError(f"SDK run has no available artifact {artifact}-v{version}")
         subprocess.run(["gh", "run", "download", run_id, "--repo", repository,
                         "--name", artifact, "--dir", str(destination)], check=True)
     else:
@@ -72,6 +79,10 @@ def prepare(platform, arch, destination):
     if output := os.environ.get("GITHUB_OUTPUT"):
         with open(output, "a", encoding="utf-8") as stream:
             stream.write(f"version={version}\narchive={archive_name}\n")
+    if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(summary, "a", encoding="utf-8") as stream:
+            stream.write(f"### Package build ({platform}/{arch})\n\nVersion: **{version}**\n\n"
+                         f"Version file: `{source}`\n\nVerified SDK archive: `{archive_name}`\n")
     return archive
 
 

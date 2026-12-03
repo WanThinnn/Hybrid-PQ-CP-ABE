@@ -19,20 +19,23 @@ Actions artifacts.
    artifacts; they do not create or attach a GitHub Release. The resulting ZIP
    names and embedded `VERSION` use the selected file. Download the SDK ZIPs from
    the run's **Artifacts** section.
-   Runs using `VERSION-DEV` are labeled **Beta SDK build (VERSION-DEV)**;
-   stable-version manual runs are labeled **SDK build (VERSION)**.
+   Runs using `VERSION-DEV` are labeled **Beta SDK build**;
+   stable-version manual runs are labeled **SDK build**. The run summary shows
+   the actual version read from the selected file, such as **Version: 6.2.1-beta**.
 2. To build npm or Python packages, wait for that SDK run to succeed, then run
    **Build npm Package** or **Build Python Wheels** from the same source commit.
    Choose the same `version_file`, enter the SDK run's numeric `sdk_run_id`
    (the number after `/actions/runs/` in its URL), and leave `publish=false`.
-3. Download `npm-package` (`.tgz`) or `python-wheel-*` (`.whl`) from the package
+3. Download `npm-package-v<VERSION>` (`.tgz`) or `python-wheel-*-v<VERSION>` (`.whl`) from the package
    run's **Artifacts** section. No GitHub Release, npm publication, or PyPI
    publication is needed.
 
 Direct users to [Download SDK: Beta builds](../bindings/download.md#beta-builds)
 for download links and platform selection. Beta npm, Python, and Vault runs
 also use **Beta ... build** titles. Versioned files identify the actual beta
-version; `VERSION-DEV` in the run title identifies the selected source file.
+version. The source file and resolved version appear in the run summary.
+Artifacts also include the actual version in their names, such as
+`vault-plugin-linux-x86_64-v6.2.1-beta`, so users can identify them before download.
 
 SDK artifacts include `SHA256SUMS.txt`. Package builds check the source workflow,
 successful run status, source commit, ZIP checksum, and embedded version before

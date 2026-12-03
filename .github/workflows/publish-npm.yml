@@ -1,5 +1,5 @@
 name: Build npm Package
-run-name: "${{ inputs.publish && 'Publish npm package' || (inputs.version_file == 'VERSION-DEV' && 'Beta npm build' || 'npm package build') }} (${{ inputs.version_file || 'VERSION' }})"
+run-name: "${{ inputs.publish && 'Publish npm package' || (inputs.version_file == 'VERSION-DEV' && 'Beta npm build' || 'npm package build') }}"
 
 on:
   workflow_dispatch:
@@ -72,7 +72,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: npm-package
+          name: npm-package-v${{ steps.release.outputs.version }}
           path: build/release/npm/*.tgz
           if-no-files-found: error
 
@@ -93,7 +93,7 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: npm-package
+          name: npm-package-v${{ needs.pack.outputs.version }}
           path: dist
 
       - name: Publish the tested tarball with npm Trusted Publishing

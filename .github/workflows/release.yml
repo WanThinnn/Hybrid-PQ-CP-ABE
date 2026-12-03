@@ -1,5 +1,5 @@
 name: Release Library
-run-name: "${{ github.event_name != 'workflow_dispatch' && 'Publish GitHub Release' || (inputs.version_file == 'VERSION-DEV' && 'Beta SDK build' || 'SDK build') }} (${{ inputs.version_file || 'VERSION' }})"
+run-name: "${{ github.event_name != 'workflow_dispatch' && 'Publish GitHub Release' || (inputs.version_file == 'VERSION-DEV' && 'Beta SDK build' || 'SDK build') }}"
 
 on:
   push:
@@ -31,6 +31,8 @@ jobs:
   license-compliance:
     name: Verify third-party licensing
     runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -42,6 +44,7 @@ jobs:
           python-version: '3.12'
 
       - name: Validate version selection and release tag
+        id: version
         shell: bash
         run: |
           case "$VERSION_FILE" in VERSION|VERSION-DEV) ;; *) echo "Invalid version file" >&2; exit 1 ;; esac
@@ -50,6 +53,8 @@ jobs:
             echo "Invalid SDK version" >&2; exit 1
           fi
           expected="v$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          printf '### SDK build\n\nVersion: **%s**\n\nVersion file: `%s`\n' "$version" "$VERSION_FILE" >> "$GITHUB_STEP_SUMMARY"
           if [[ "$GITHUB_EVENT_NAME" != workflow_dispatch && "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "$expected" ]]; then
             echo "Release tag $GITHUB_REF_NAME differs from $expected." >&2
             exit 1
@@ -294,7 +299,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: release-${{ matrix.platform }}-${{ matrix.arch }}
+          name: release-${{ matrix.platform }}-${{ matrix.arch }}-v${{ needs.license-compliance.outputs.version }}
           path: |
             build/release/libhybrid-pq-cp-abe_*.zip
             build/release/SHA256SUMS.txt
@@ -352,7 +357,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: release-wasm
+          name: release-wasm-v${{ needs.license-compliance.outputs.version }}
           path: |
             build/release/libhybrid-pq-cp-abe_wasm_*.zip
             build/release/SHA256SUMS.txt

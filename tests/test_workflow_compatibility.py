@@ -23,6 +23,10 @@ class WorkflowCompatibility(unittest.TestCase):
                 uploads = [step for job in config["jobs"].values() for step in job.get("steps", [])
                            if step.get("uses", "").startswith("actions/upload-artifact@")]
                 self.assertTrue(uploads)
+                for upload in uploads:
+                    artifact = upload.get("with", {}).get("name", "")
+                    if artifact.startswith(("release-", "npm-package", "python-wheel-", "vault-plugin-linux-")):
+                        self.assertRegex(artifact, r"-v\$\{\{ .*\.outputs\.version \}\}$")
                 if name in ("publish-npm.yml", "publish-pypi.yml"):
                     self.assertIn("sdk_run_id", inputs)
                     self.assertEqual(config["permissions"]["actions"], "read")

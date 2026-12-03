@@ -25,11 +25,18 @@ class SDKInputTests(unittest.TestCase):
         for context in (patch.object(SDK, "ROOT", self.root), patch.dict(os.environ, {
             "VERSION_FILE": "VERSION-DEV", "SDK_RUN_ID": "1234", "PUBLISH": "false",
             "GITHUB_REPOSITORY": "example/sdk", "GITHUB_SHA": "abc123", "GITHUB_OUTPUT": "",
+            "GITHUB_STEP_SUMMARY": "",
         })):
             context.start()
             self.addCleanup(context.stop)
         self.metadata = {"path": ".github/workflows/release.yml", "status": "completed",
                          "conclusion": "success", "head_sha": "abc123", "event": "workflow_dispatch"}
+
+    def api(self, command, **kwargs):
+        if "--paginate" in command:
+            return "\n".join(("release-wasm" if platform == "wasm" else f"release-{platform}-{arch}")
+                             + "-v6.2.1-beta" for platform, arch in SDK.TARGETS)
+        return json.dumps(self.metadata)
 
     def download(self, command, **kwargs):
         self.command = command
@@ -51,7 +58,7 @@ class SDKInputTests(unittest.TestCase):
     def test_artifact_selection_for_every_target(self):
         for platform, arch in sorted(SDK.TARGETS):
             with self.subTest(platform=platform, arch=arch), tempfile.TemporaryDirectory() as folder:
-                with patch.object(SDK.subprocess, "check_output", return_value=json.dumps(self.metadata)), \
+                with patch.object(SDK.subprocess, "check_output", side_effect=self.api), \
                         patch.object(SDK.subprocess, "run", side_effect=self.download):
                     self.archive_name = "libhybrid-pq-cp-abe_" + (
                         "wasm" if platform == "wasm" else
@@ -59,7 +66,7 @@ class SDKInputTests(unittest.TestCase):
                     self.archive_version = "6.2.1-beta"
                     SDK.prepare(platform, arch, Path(folder) / "input")
                 expected = "release-wasm" if platform == "wasm" else f"release-{platform}-{arch}"
-                self.assertIn(expected, self.command)
+                self.assertIn(expected + "-v6.2.1-beta", self.command)
                 self.assertEqual(self.command[:4], ["gh", "run", "download", "1234"])
 
     def test_dev_cannot_publish_or_fall_back_to_release(self):
@@ -92,7 +99,7 @@ class SDKInputTests(unittest.TestCase):
         def wrong_version(command, **kwargs):
             self.archive_version = "6.2.0"
             self.download(command, **kwargs)
-        with patch.object(SDK.subprocess, "check_output", return_value=json.dumps(self.metadata)), \
+        with patch.object(SDK.subprocess, "check_output", side_effect=self.api), \
                 patch.object(SDK.subprocess, "run", side_effect=wrong_version):
             with self.assertRaisesRegex(ValueError, "archive VERSION"):
                 self.prepare()
@@ -102,10 +109,33 @@ class SDKInputTests(unittest.TestCase):
             self.download(command, **kwargs)
             path = self.root / "download" / self.archive_name
             path.write_bytes(path.read_bytes() + b"tampered")
-        with patch.object(SDK.subprocess, "check_output", return_value=json.dumps(self.metadata)), \
+        with patch.object(SDK.subprocess, "check_output", side_effect=self.api), \
                 patch.object(SDK.subprocess, "run", side_effect=tamper):
             with self.assertRaisesRegex(ValueError, "SHA-256"):
                 self.prepare()
+
+    def test_legacy_artifact_name_remains_supported(self):
+        with patch.object(SDK.subprocess, "check_output", side_effect=[json.dumps(self.metadata), "release-wasm\n"]), \
+                patch.object(SDK.subprocess, "run", side_effect=self.download):
+            self.prepare()
+        self.assertIn("release-wasm", self.command)
+
+    def test_missing_artifact_is_rejected_before_download(self):
+        with patch.object(SDK.subprocess, "check_output", side_effect=[json.dumps(self.metadata), "release-wasm-v6.2.0\n"]), \
+                patch.object(SDK.subprocess, "run") as download:
+            with self.assertRaisesRegex(ValueError, "no available artifact"):
+                self.prepare()
+            download.assert_not_called()
+
+    def test_summary_and_output_show_resolved_version(self):
+        summary = self.root / "summary.md"
+        output = self.root / "outputs.txt"
+        with patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": str(summary), "GITHUB_OUTPUT": str(output)}), \
+                patch.object(SDK.subprocess, "check_output", side_effect=self.api), \
+                patch.object(SDK.subprocess, "run", side_effect=self.download):
+            self.prepare()
+        self.assertIn("Version: **6.2.1-beta**", summary.read_text(encoding="utf-8"))
+        self.assertIn("version=6.2.1-beta\n", output.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

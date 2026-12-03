@@ -1,5 +1,5 @@
 name: Build Python Wheels
-run-name: "${{ inputs.publish && 'Publish Python wheels' || (inputs.version_file == 'VERSION-DEV' && 'Beta Python wheels build' || 'Python wheels build') }} (${{ inputs.version_file || 'VERSION' }})"
+run-name: "${{ inputs.publish && 'Publish Python wheels' || (inputs.version_file == 'VERSION-DEV' && 'Beta Python wheels build' || 'Python wheels build') }}"
 
 on:
   workflow_dispatch:
@@ -58,6 +58,7 @@ jobs:
           python-version: ${{ matrix.platform == 'macos' && '3.14' || '3.12' }}
 
       - name: Download and verify the selected native SDK
+        id: sdk
         env:
           GH_TOKEN: ${{ github.token }}
           SDK_RUN_ID: ${{ inputs.sdk_run_id }}
@@ -159,7 +160,7 @@ jobs:
       - name: Upload tested wheel
         uses: actions/upload-artifact@v7
         with:
-          name: python-wheel-${{ matrix.platform }}-${{ matrix.arch }}
+          name: python-wheel-${{ matrix.platform }}-${{ matrix.arch }}-v${{ steps.sdk.outputs.version }}
           path: bindings/python/repaired/*.whl
           if-no-files-found: error
 

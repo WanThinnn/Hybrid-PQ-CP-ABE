@@ -1,5 +1,5 @@
 name: Build Vault Plugin
-run-name: "${{ inputs.publish && 'Publish Vault release asset' || (inputs.version_file == 'VERSION-DEV' && 'Beta Vault plugin build' || 'Vault plugin build') }} (${{ inputs.version_file || 'VERSION' }})"
+run-name: "${{ inputs.publish && 'Publish Vault release asset' || (inputs.version_file == 'VERSION-DEV' && 'Beta Vault plugin build' || 'Vault plugin build') }}"
 
 on:
   workflow_dispatch:
@@ -70,6 +70,7 @@ jobs:
             echo "Invalid SDK version" >&2; exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          printf '### Vault plugin build\n\nVersion: **%s**\n\nVersion file: `%s`\n' "$version" "$VERSION_FILE" >> "$GITHUB_STEP_SUMMARY"
           if [[ "$PUBLISH" == "true" ]]; then
             release_commit="$(gh api "repos/$GITHUB_REPOSITORY/commits/v$version" --jq .sha)"
             if [[ "$release_commit" != "$GITHUB_SHA" ]]; then
@@ -125,7 +126,7 @@ jobs:
       - name: Upload verified Vault artifact
         uses: actions/upload-artifact@v7
         with:
-          name: vault-plugin-linux-x86_64
+          name: vault-plugin-linux-x86_64-v${{ steps.version.outputs.version }}
           path: build/release/vault-plugin-abe_linux_*.zip
           if-no-files-found: error
 
@@ -149,7 +150,7 @@ jobs:
       - name: Download verified Vault artifact
         uses: actions/download-artifact@v8
         with:
-          name: vault-plugin-linux-x86_64
+          name: vault-plugin-linux-x86_64-v${{ needs.build.outputs.version }}
           path: dist
 
       - name: Upload Vault archive to the existing release
