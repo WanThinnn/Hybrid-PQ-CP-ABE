@@ -56,6 +56,25 @@ try {
   call('signature_keygen', 'mldsa65-ed25519', 'doc-signing.key', 'doc-signing.pub');
   call('signature_csr', 'doc-signing.key', 'CN=CLI Test', 'doc.csr');
   call('signature_cert', '--valid-days', '2', 'doc-signing.key', 'CN=CLI Test', 'doc.der');
+
+  writeFileSync(join(cwd, 'password-plain.txt'), Buffer.from('  example-password \t'));
+  for (const [index, ending] of [Buffer.from('\n'), Buffer.from('\r\n'), Buffer.from('\nignored second line')].entries()) {
+    writeFileSync(join(cwd, 'password-lines.txt'), Buffer.concat([Buffer.from('  example-password \t'), ending]));
+    call('signature_export_pkcs8', 'doc-signing.key', `protected-${index}.der`,
+      '--password-file', 'password-lines.txt');
+    call('signature_import_pkcs8', `protected-${index}.der`, `restored-${index}.key`,
+      '--password-file', 'password-plain.txt');
+    assert.deepEqual(readFileSync(join(cwd, `restored-${index}.key`)), readFileSync(join(cwd, 'doc-signing.key')));
+    call('signature_export_pkcs12', 'doc-signing.key', 'doc.der', `identity-${index}.p12`,
+      '--password-file', 'password-lines.txt');
+    call('signature_import_pkcs12', `identity-${index}.p12`, `pfx-${index}.key`,
+      `pfx-${index}.der`, `chain-${index}.der`, '--password-file', 'password-plain.txt');
+    assert.deepEqual(readFileSync(join(cwd, `pfx-${index}.key`)), readFileSync(join(cwd, 'doc-signing.key')));
+  }
+  writeFileSync(join(cwd, 'password-too-long.txt'), 'a'.repeat(1025));
+  invoke(['signature_export_pkcs8', 'doc-signing.key', 'too-long.der',
+    '--password-file', 'password-too-long.txt'], false);
+
   call('document_sign', 'doc-signing.key', 'doc.der', 'sample.pdf', 'signed.pdf');
   assert.match(call('document_verify', 'doc.der', 'signed.pdf').stdout, /Signature valid:/);
   call('document_encrypt', '--scheme', 'covercrypt', 'demo_pk.key', 'doc-signing.key', 'doc.der',

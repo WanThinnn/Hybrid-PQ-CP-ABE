@@ -65,11 +65,6 @@ jobs:
             --archive "build/sdk-input/$ARCHIVE" \
             --checksums "build/sdk-input/SHA256SUMS.txt"
 
-      - name: Test CLI password handling and offline PKI ABI source
-        run: |
-          node tests/wasm/offline-pki-bindings.mjs
-          node tests/wasm/password-file.mjs
-
       - uses: actions/upload-artifact@v7
         with:
           name: npm-package-v${{ steps.release.outputs.version }}

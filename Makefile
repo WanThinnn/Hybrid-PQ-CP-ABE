@@ -247,10 +247,8 @@ test-security: test-pfx-interop
 	$(VERSION_PYTHON) tests/test_unified_test_target.py
 	$(VERSION_PYTHON) tests/test_optional_openssl.py
 	$(VERSION_PYTHON) tests/test_windows_header_install.py
-	$(VERSION_PYTHON) tests/test_password_file_readers.py
 	$(VERSION_PYTHON) scripts/test-native-signatures.py --platform $(PLATFORM)
-	node tests/wasm/offline-pki-bindings.mjs
-	node tests/wasm/password-file.mjs
+
 
 .PHONY: FORCE_DEPS
 FORCE_DEPS:

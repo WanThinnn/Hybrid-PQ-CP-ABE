@@ -97,7 +97,7 @@ jobs:
           PYTHONPATH: bindings/python
         shell: bash
         run: |
-          python tests/test_password_file_readers.py
+
           python - <<'PY'
           import subprocess
           import sys

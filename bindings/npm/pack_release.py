@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Pack the WASM release ZIP and smoke-test the installed npm package."""
+"""Pack the WASM release ZIP and runtime-test the installed npm package."""
 
 import argparse
 import hashlib
@@ -148,6 +148,8 @@ def main():
         )
         subprocess.run(["node", str(entry), version], cwd=consumer, check=True)
         subprocess.run(["node", str(ROOT / "tests/wasm/signatures.mjs"),
+                        str(consumer / "node_modules" / name / "lib/wasm/loader.mjs")], cwd=consumer, check=True)
+        subprocess.run(["node", str(ROOT / "tests/wasm/key-formats.mjs"),
                         str(consumer / "node_modules" / name / "lib/wasm/loader.mjs")], cwd=consumer, check=True)
         subprocess.run(["node", str(ROOT / "tests/wasm/document-facade.mjs"),
                         str(consumer / "node_modules" / name / "lib/wasm/loader.mjs")], cwd=consumer, check=True)

@@ -79,7 +79,7 @@ jobs:
           python tests/test_workflow_compatibility.py
           VERSION_FILE=VERSION-DEV python tests/test_version_header.py
           python tests/test_sdk_input.py
-          python tests/test_password_file_readers.py
+
           python tests/test_unified_test_target.py
           python tests/test_optional_openssl.py
           python tests/test_release_package.py
@@ -214,10 +214,10 @@ jobs:
           & python -m unittest discover -s tests -p test_windows_runtime.py -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force -Path build/artifacts/windows/tests | Out-Null
-          & cl.exe /nologo /MD /EHsc /utf-8 /Ibuild/deps/windows/include tests/cpp/cryptopp_dll_smoke.cpp /Fobuild/artifacts/windows/tests/cryptopp_dll_smoke.obj /Febuild/artifacts/windows/tests/cryptopp_dll_smoke.exe /link /LIBPATH:build/deps/windows/lib/cryptopp
+          & cl.exe /nologo /MD /EHsc /utf-8 /Ibuild/deps/windows/include tests/cpp/cryptopp_dll_runtime_test.cpp /Fobuild/artifacts/windows/tests/cryptopp_dll_runtime_test.obj /Febuild/artifacts/windows/tests/cryptopp_dll_runtime_test.exe /link /LIBPATH:build/deps/windows/lib/cryptopp
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:PATH = "$PWD\build\deps\windows\lib\cryptopp;" + $env:PATH
-          & ./build/artifacts/windows/tests/cryptopp_dll_smoke.exe
+          & ./build/artifacts/windows/tests/cryptopp_dll_runtime_test.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Package and verify release archive
@@ -346,8 +346,8 @@ jobs:
       - name: Build, package and test the extracted WebAssembly SDK
         run: |
           source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
-          node tests/wasm/offline-pki-bindings.mjs
-          node tests/wasm/password-file.mjs
+
+
           make wasm -j4
           make wasm-test
           python -m unittest discover -s tests -p test_release_package.py

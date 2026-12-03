@@ -35,40 +35,6 @@ and check [the Vault module](../../plugins/vault/vault-plugin-abe/go.mod) when
 building the plugin. Windows also requires the MSVC x64 build tools and
 MinGW-w64 `gcc` for Go CGO/TKN20.
 
-The root `VERSION` file holds the official version used by the website and release
-packaging. Native and WASM builds use it by default. To build the development
-version, select `VERSION-DEV` with the `VERSION_FILE` environment variable or a
-Make command-line variable:
-
-```cmd
-:: Windows: x64 Native Tools Command Prompt
-set VERSION_FILE=VERSION-DEV
-make -j8
-:: Return to the official version in this session:
-set VERSION_FILE=
-```
-
-```powershell
-$env:VERSION_FILE = 'VERSION-DEV'
-make -j8
-Remove-Item Env:VERSION_FILE
-```
-
-```bash
-# Linux/macOS/WSL: applies only to this command
-VERSION_FILE=VERSION-DEV make -j8
-# Also works for WASM:
-make wasm VERSION_FILE=VERSION-DEV -j8
-```
-
-`make VERSION_FILE=VERSION-DEV -j8` also works in Windows cmd or PowerShell.
-Make generates `include/hybrid_pq_cp_abe/version.h` and embeds the selected value
-in the library and CLI. Switching version files works even when the selected file
-is older than the header; unchanged values preserve the header timestamp. The
-version is fixed at build time, so deployed binaries do not read either version
-file or the environment variable at runtime. This option selects the compiled
-version only; release packaging continues to use the official `VERSION` file.
-
 Linux native builds probe stack protector, stack-clash protection, glibc FORTIFY
 and PIE/linker support before compiling. FORTIFY uses level 3 when the selected
 compiler/libc support it, then level 2; the probe emits the actual flags in the
@@ -85,6 +51,35 @@ wheel and runtime regression validation is performed separately from these
 build settings.
 
 ### 2. Configure for your machine
+
+Choose the version file for this build session before configuring. The root
+`VERSION` file is the default official version; use `VERSION-DEV` for a
+development build. `configure` does not consume this variable itself, but
+setting it here keeps the same selection for dependency, native and WASM build
+commands that follow in this terminal.
+
+Windows cmd:
+
+```cmd
+set VERSION_FILE=VERSION-DEV
+```
+
+PowerShell:
+
+```powershell
+$env:VERSION_FILE = 'VERSION-DEV'
+```
+
+Linux/macOS/WSL:
+
+```bash
+export VERSION_FILE=VERSION-DEV
+```
+
+Leave `VERSION_FILE` unset to build the official version. To return to the
+official version later in the same session, clear it with `set VERSION_FILE=`
+(cmd), `Remove-Item Env:VERSION_FILE` (PowerShell), or `unset VERSION_FILE`
+(Linux/macOS/WSL).
 
 The single `configure` file checks the host toolchain without installing or
 downloading anything. Missing tools produce a nonzero exit status. Use
@@ -247,6 +242,14 @@ Temporary CMake/Cargo/Go/Crypto++ build trees are removed after success. Fingerp
 ```sh
 make -j8
 ```
+
+The build uses the `VERSION_FILE` selection made in step 2. Make generates
+`include/hybrid_pq_cp_abe/version.h` and embeds the selected value in the library
+and CLI. Switching version files works even when the selected file is older than
+the header; unchanged values preserve the header timestamp. The version is fixed
+at build time, so deployed binaries do not read either version file or the
+environment variable at runtime. This option selects the compiled version only;
+release packaging continues to use the official `VERSION` file.
 The core consumes headers and libraries directly from `build/deps/<platform>/`. Every native `make -jN` checks dependency input fingerprints and staged-output SHA-256 records before compiling the core. Unchanged dependencies retain their outputs and timestamps. Source, configuration, flags or toolchain changes rebuild the affected dependencies; missing or modified staged files also invalidate the cache. Python 3 is required (`python` on Windows, `python3` on Linux/macOS).
 
 `build/deps/<platform>/lib/.ready` is written atomically only after all five dependencies have valid output records (including the separate Crypto++ on Windows). The marker is unchanged on a cache hit. The `.integrity.json` records are local cache checks, not signed provenance or protection against someone who can replace both a binary and its checksum record. Existing caches without these records rebuild once.

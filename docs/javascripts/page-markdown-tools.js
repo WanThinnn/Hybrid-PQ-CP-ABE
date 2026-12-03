@@ -237,8 +237,42 @@ async function installMarkdownPageTools() {
     event.stopPropagation();
   });
 
+  const contentShell = content.closest(".md-content");
+  const breadcrumb = contentShell?.querySelector(":scope > .md-path");
+  const floating = Boolean(breadcrumb);
+  let mobileFloatingTop = null;
+
+  const positionFloatingTrigger = () => {
+    if (!floating || !tools.isConnected) return;
+
+    const breadcrumbRect = breadcrumb.getBoundingClientRect();
+    const triggerRect = trigger.getBoundingClientRect();
+    const desktop = window.matchMedia("(min-width: 60em)").matches;
+    const tocToggle = desktop
+      ? document.querySelector(".md-sidebar--secondary .pq-toc-toggle")
+      : null;
+    const tocToggleRect = tocToggle?.getBoundingClientRect();
+
+    let top;
+    if (tocToggleRect) {
+      top = tocToggleRect.top + (tocToggleRect.height - triggerRect.height) / 2;
+    } else {
+      if (mobileFloatingTop === null) {
+        mobileFloatingTop =
+          breadcrumbRect.top + (breadcrumbRect.height - triggerRect.height) / 2;
+      }
+      top = mobileFloatingTop;
+    }
+
+    tools.style.left = Math.round(breadcrumbRect.right - triggerRect.width) + "px";
+    tools.style.top = Math.round(top) + "px";
+  };
+
   document.addEventListener("click", () => setOpen(false), listenerOptions);
-  window.addEventListener("resize", positionMenu, listenerOptions);
+  window.addEventListener("resize", () => {
+    positionFloatingTrigger();
+    positionMenu();
+  }, listenerOptions);
   window.addEventListener("scroll", positionMenu, { passive: true, signal: listeners.signal });
 
   document.addEventListener("keydown", (event) => {
@@ -248,12 +282,10 @@ async function installMarkdownPageTools() {
     }
   }, listenerOptions);
 
-  const contentShell = content.closest(".md-content");
-  const breadcrumb = contentShell?.querySelector(":scope > .md-path");
-
-  if (breadcrumb) {
-    breadcrumb.classList.add("pq-page-context-row");
-    breadcrumb.append(tools);
+  if (floating) {
+    tools.classList.add("pq-page-tools--floating");
+    document.body.append(tools);
+    positionFloatingTrigger();
   } else {
     const anchor = content.querySelector("h1");
     if (anchor) anchor.before(tools);

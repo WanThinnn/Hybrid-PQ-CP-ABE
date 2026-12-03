@@ -329,13 +329,15 @@ def verify_wasm_runtime(root, archive, version):
             zipped.extractall(directory)
         package = Path(directory) / archive.stem
         loader = (package / "lib/wasm/loader.mjs").resolve()
-        subprocess.run(["node", str(root / "tests/wasm/smoke.mjs"), str(loader), version],
+        subprocess.run(["node", str(root / "tests/wasm/runtime-exports.mjs"), str(loader), version],
                        cwd=package, check=True)
         subprocess.run(["node", str(root / "tests/wasm/modern-api.mjs"), str(loader)],
                        cwd=package, check=True)
         subprocess.run(["node", str(root / "tests/wasm/oop.mjs"), str(loader)],
                        cwd=package, check=True)
         subprocess.run(["node", str(root / "tests/wasm/signatures.mjs"), str(loader)],
+                       cwd=package, check=True)
+        subprocess.run(["node", str(root / "tests/wasm/key-formats.mjs"), str(loader)],
                        cwd=package, check=True)
         subprocess.run(["node", str(root / "tests/wasm/document-facade.mjs"), str(loader)],
                          cwd=package, check=True)

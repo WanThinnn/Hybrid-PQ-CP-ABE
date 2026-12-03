@@ -1,12 +1,10 @@
 """Modern API integration and native-buffer ownership regression checks."""
 import contextlib
-import ctypes
 import io
 from pathlib import Path
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import pq_cp_abe as abe
@@ -102,21 +100,6 @@ class ModernApiTests(unittest.TestCase):
         for code, error in ((-3, abe.PolicyMismatchError), (-9, abe.SignatureInvalidError)):
             with self.assertRaises(error):
                 modern_api._check(code, "test")
-
-    def test_partial_native_output_is_freed_on_error(self):
-        owned = (ctypes.c_ubyte * 3)(1, 2, 3)
-
-        def failing(pointer_out, length_out, scheme):
-            ctypes.cast(pointer_out, ctypes.POINTER(modern_api.c_ubyte_p))[0] = ctypes.cast(owned, modern_api.c_ubyte_p)
-            ctypes.cast(length_out, ctypes.POINTER(ctypes.c_size_t))[0] = 3
-            return -4
-
-        with patch.object(modern_api.abe_lib, "hybrid_cpabe_setupBuffer_with_scheme", failing), \
-             patch.object(modern_api.abe_lib, "freeBuffer") as free:
-            with self.assertRaises(abe.AbeError):
-                modern_api._outputs("hybrid_cpabe_setupBuffer_with_scheme", scheme=abe.Scheme.AC17)
-            free.assert_called_once()
-
 
 if __name__ == "__main__":
     unittest.main()

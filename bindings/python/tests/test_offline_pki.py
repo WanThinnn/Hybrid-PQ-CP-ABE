@@ -4,9 +4,9 @@
 Requires an SDK binary built from the updated sources. No network is used.
 """
 from datetime import datetime, timezone
+import importlib.util
 import time
 import unittest
-import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -14,6 +14,14 @@ import tempfile
 from pq_cp_abe import (SignatureKey, SignatureAlgorithm, RevocationStatus,
                        check_certificate_crl, verify_certificate_chain_with_crls)
 from pq_cp_abe.utils.errors import AbeError
+
+
+ROOT = Path(__file__).resolve().parents[3]
+_OPENSSL_SPEC = importlib.util.spec_from_file_location(
+    "pq_cp_abe_openssl_check", ROOT / "scripts" / "check-openssl.py"
+)
+openssl_check = importlib.util.module_from_spec(_OPENSSL_SPEC)
+_OPENSSL_SPEC.loader.exec_module(openssl_check)
 
 
 def der(tag, body):
@@ -59,12 +67,16 @@ def make_crl(key, issuer, leaf, now, *, revoked=False, next_update=True, extra_e
 
 
 class OfflinePki(unittest.TestCase):
-    @unittest.skipUnless(os.environ.get("HCPABE_OPENSSL_INTEROP") == "1", "Opt in with OpenSSL supporting ML-DSA")
     def test_openssl_pkcs8_and_pfx_interoperability(self):
+        openssl, detail = openssl_check.probe_openssl()
+        if not openssl:
+            if openssl_check.require_openssl():
+                self.fail(f"OpenSSL interoperability is required: {detail}")
+            self.skipTest(detail)
         with tempfile.TemporaryDirectory() as directory, SignatureKey.generate(SignatureAlgorithm.ML_DSA_65) as key:
             root = Path(directory)
             def run(*args):
-                return subprocess.run(["openssl", *args], cwd=root, check=True, capture_output=True).stdout
+                return subprocess.run([openssl, *args], cwd=root, check=True, capture_output=True).stdout
             (root / "password").write_bytes(b"interop")
             (root / "key.der").write_bytes(key.export_pkcs8(password=b"interop"))
             run("pkey", "-inform", "DER", "-in", "key.der", "-passin", "file:password", "-out", "key.pem")

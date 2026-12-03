@@ -97,14 +97,12 @@ publish: $(MODULE) $(SDK_FILES) | $(READY)
 # Run tests against prebuilt, published artifacts only; no compilation.
 test:
 	@python3 scripts/check-build-artifacts.py "$(MODULE)" "$(STATIC)" "$(LIB_DIR)/hybrid-pq-cp-abe.mjs" "$(LIB_DIR)/hybrid-pq-cp-abe.wasm" "$(LIB_DIR)/circl_ffi.wasm" "$(LIB_DIR)/tkn20.wasm" "$(LIB_DIR)/wasm_exec.js" "$(LIB_DIR)/loader.mjs" "$(LIB_DIR)/api.mjs" "$(LIB_DIR)/pq_cp_abe.mjs" "$(LIB_DIR)/signatures/index.mjs"
-	node tests/wasm/smoke.mjs
+	node tests/wasm/runtime-exports.mjs
 	node tests/wasm/modern-api.mjs
 	node tests/wasm/oop.mjs
 	node tests/wasm/cli.mjs
 	node tests/wasm/signatures.mjs
 	node tests/wasm/key-formats.mjs
-	node tests/wasm/offline-pki-bindings.mjs
-	node tests/wasm/password-file.mjs
 	node tests/wasm/signature-negative.mjs
 	node tests/wasm/document-facade.mjs
 	node tests/wasm/user-keys.mjs
