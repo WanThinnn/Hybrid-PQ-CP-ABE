@@ -27,13 +27,13 @@ Choose the package for your platform. These links point directly to the archive,
 ## Beta builds
 
 Beta builds are available as GitHub Actions artifacts. For the current beta,
-look for SDK archives ending in `_v6.2.1-beta.zip`; Python wheels use the
-equivalent version `6.2.1b0`. The stable download buttons above continue to
+look for SDK archives ending in `_v{{ beta_version }}.zip`; Python wheels use the
+equivalent version `{{ beta_python_version }}`. The stable download buttons above continue to
 download the latest stable release.
 
 [:lucide-download: **Browse beta SDK builds**](https://github.com/WanThinnn/Hybrid-PQ-CP-ABE/actions/workflows/release.yml?query=event%3Aworkflow_dispatch){ .md-button }
 
-1. Sign in to GitHub, open the link above, and select a successful **Beta SDK build** run. Its summary shows the resolved version, such as **Version: 6.2.1-beta**.
+1. Sign in to GitHub, open the link above, and select a successful **Beta SDK build** run. Its summary shows the resolved version, such as **Version: {{ beta_version }}**.
 2. Scroll to **Artifacts** and download the package for your platform from the
    table below. Each SDK artifact contains a versioned ZIP and `SHA256SUMS.txt`.
    Open the downloaded artifact archive, then extract the SDK ZIP inside it.
@@ -42,16 +42,16 @@ download the latest stable release.
 
 | Package | Artifact | Build history |
 | --- | --- | --- |
-| Windows x86-64 SDK | `release-windows-x86_64-v6.2.1-beta` | [SDK builds](https://github.com/WanThinnn/Hybrid-PQ-CP-ABE/actions/workflows/release.yml?query=event%3Aworkflow_dispatch) |
-| Linux x86-64 SDK | `release-linux-x86_64-v6.2.1-beta` | [SDK builds](https://github.com/WanThinnn/Hybrid-PQ-CP-ABE/actions/workflows/release.yml?query=event%3Aworkflow_dispatch) |
-| macOS Intel SDK | `release-macos-x86_64-v6.2.1-beta` | [SDK builds](https://github.com/WanThinnn/Hybrid-PQ-CP-ABE/actions/workflows/release.yml?query=event%3Aworkflow_dispatch) |
-| macOS Apple Silicon SDK | `release-macos-arm64-v6.2.1-beta` | [SDK builds](https://github.com/WanThinnn/Hybrid-PQ-CP-ABE/actions/workflows/release.yml?query=event%3Aworkflow_dispatch) |
-| WebAssembly SDK | `release-wasm-v6.2.1-beta` | [SDK builds](https://github.com/WanThinnn/Hybrid-PQ-CP-ABE/actions/workflows/release.yml?query=event%3Aworkflow_dispatch) |
-| npm tarball (`.tgz`) | `npm-package-v6.2.1-beta` | [Beta npm builds](https://github.com/WanThinnn/Hybrid-PQ-CP-ABE/actions/workflows/publish-npm.yml) |
-| Python wheels (`.whl`) | `python-wheel-<platform>-<arch>-v6.2.1-beta` | [Beta Python builds](https://github.com/WanThinnn/Hybrid-PQ-CP-ABE/actions/workflows/publish-pypi.yml) |
-| Vault plugin ZIP | `vault-plugin-linux-x86_64-v6.2.1-beta` | [Beta Vault builds](https://github.com/WanThinnn/Hybrid-PQ-CP-ABE/actions/workflows/publish-vault.yml) |
+| Windows x86-64 SDK | `release-windows-x86_64-v{{ beta_version }}` | [SDK builds](https://github.com/WanThinnn/Hybrid-PQ-CP-ABE/actions/workflows/release.yml?query=event%3Aworkflow_dispatch) |
+| Linux x86-64 SDK | `release-linux-x86_64-v{{ beta_version }}` | [SDK builds](https://github.com/WanThinnn/Hybrid-PQ-CP-ABE/actions/workflows/release.yml?query=event%3Aworkflow_dispatch) |
+| macOS Intel SDK | `release-macos-x86_64-v{{ beta_version }}` | [SDK builds](https://github.com/WanThinnn/Hybrid-PQ-CP-ABE/actions/workflows/release.yml?query=event%3Aworkflow_dispatch) |
+| macOS Apple Silicon SDK | `release-macos-arm64-v{{ beta_version }}` | [SDK builds](https://github.com/WanThinnn/Hybrid-PQ-CP-ABE/actions/workflows/release.yml?query=event%3Aworkflow_dispatch) |
+| WebAssembly SDK | `release-wasm-v{{ beta_version }}` | [SDK builds](https://github.com/WanThinnn/Hybrid-PQ-CP-ABE/actions/workflows/release.yml?query=event%3Aworkflow_dispatch) |
+| npm tarball (`.tgz`) | `npm-package-v{{ beta_version }}` | [Beta npm builds](https://github.com/WanThinnn/Hybrid-PQ-CP-ABE/actions/workflows/publish-npm.yml) |
+| Python wheels (`.whl`) | `python-wheel-<platform>-<arch>-v{{ beta_version }}` | [Beta Python builds](https://github.com/WanThinnn/Hybrid-PQ-CP-ABE/actions/workflows/publish-pypi.yml) |
+| Vault plugin ZIP | `vault-plugin-linux-x86_64-v{{ beta_version }}` | [Beta Vault builds](https://github.com/WanThinnn/Hybrid-PQ-CP-ABE/actions/workflows/publish-vault.yml) |
 
-Artifact names above include the actual version automatically; the table uses 6.2.1-beta as an example. Older runs may have names without a version.
+Artifact names above include the actual version automatically; the table uses {{ beta_version }} as an example. Older runs may have names without a version.
 
 For npm, Python, or Vault, select a successful **Beta ... build** run and check
 the package version. npm and Python packages are built separately from SDKs,

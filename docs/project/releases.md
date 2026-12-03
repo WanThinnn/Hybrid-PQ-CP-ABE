@@ -21,7 +21,7 @@ Actions artifacts.
    the run's **Artifacts** section.
    Runs using `VERSION-DEV` are labeled **Beta SDK build**;
    stable-version manual runs are labeled **SDK build**. The run summary shows
-   the actual version read from the selected file, such as **Version: 6.2.1-beta**.
+   the actual version read from the selected file, such as **Version: {{ beta_version }}**.
 2. To build npm or Python packages, wait for that SDK run to succeed, then run
    **Build npm Package** or **Build Python Wheels** from the same source commit.
    Choose the same `version_file`, enter the SDK run's numeric `sdk_run_id`
@@ -35,7 +35,7 @@ for download links and platform selection. Beta npm, Python, and Vault runs
 also use **Beta ... build** titles. Versioned files identify the actual beta
 version. The source file and resolved version appear in the run summary.
 Artifacts also include the actual version in their names, such as
-`vault-plugin-linux-x86_64-v6.2.1-beta`, so users can identify them before download.
+`vault-plugin-linux-x86_64-v{{ beta_version }}`, so users can identify them before download.
 
 SDK artifacts include `SHA256SUMS.txt`. Package builds check the source workflow,
 successful run status, source commit, ZIP checksum, and embedded version before
