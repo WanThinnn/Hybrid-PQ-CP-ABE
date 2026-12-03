@@ -6,7 +6,7 @@ icon: lucide/braces
 
 # API reference
 
-This is a curated reference to the **implemented API, including the 6.2 development additions**, not automatically generated from docstrings. For the original implementation see [`bindings/python/pq_cp_abe/`](../../../bindings/python/pq_cp_abe/) and [Python type annotations](../../../bindings/python/pq_cp_abe/api/functional.py).
+This is a curated reference to the **implemented API, including the 6.2 development additions**, not automatically generated from docstrings. For the original implementation see [`bindings/python/pq_cp_abe/`](../../../bindings/python/pq_cp_abe) and [Python type annotations](../../../bindings/python/pq_cp_abe/api/functional.py).
 
 ## Imports and layout
 

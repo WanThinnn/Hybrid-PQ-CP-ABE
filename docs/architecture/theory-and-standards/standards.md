@@ -1,28 +1,11 @@
 ---
-title: Standards and references
-description: Why the SDK uses ABE, relevant ETSI specifications, and the limits of its AC17 (FAME) and CoverCrypt standards mapping.
-icon: lucide/book-open-check
+title: Standards and SDK mapping
+icon: lucide/badge-check
 ---
 
-# Standards and references
+# Standards and SDK mapping
 
-## Why ABE belongs in this SDK
-
-When an encrypted report must be readable by **Finance administrators**, the
-sender can encrypt under a policy instead of naming every recipient. An
-authority issues attribute keys; a matching recipient can decrypt even when
-storage and transport are handled by another service. This is the SDK's reason
-for combining ABE key protection with AES-GCM payload encryption.
-
-ETSI documents this approach for personal-data protection in mobile, WLAN, IoT
-and cloud scenarios. TS 103 458 addresses requirements and use cases; it is not
-an algorithm specification. Its scope and clauses 4–7 provide application
-context for policy-controlled encrypted data.
-[ETSI TS 103 458 V1.1.1 (2018-06)](https://www.etsi.org/deliver/etsi_ts/103400_103499/103458/01.01.01_60/ts_103458v010101p.pdf)
-
-ABE still needs trusted attribute issuance and key management. It cannot revoke
-a plaintext copy already obtained by a recipient. See
-[authority and keys](../sdk/guides/authority-and-keys.md).
+[Theory and standards overview](README.md)
 
 ## Relevant ETSI specifications
 
@@ -35,12 +18,11 @@ a plaintext copy already obtained by a recipient. See
 These are versioned **ETSI Technical Specifications**. Citing them does not
 establish EU legal compliance, ETSI certification or SDK conformance. The project
 has not completed a clause-by-clause conformance or interoperability assessment.
-
 ## Mapping the SDK backends
 
 **AC17 (FAME).** TS 103 532 §4.2.3 specifies CP-FAME-KEM and KP-FAME-KEM;
 Annex E cites Agrawal–Chase's 2017 FAME paper. The vendored
-[AC17 (FAME) implementation](../../vendor/rabe/src/schemes/ac17/mod.rs) identifies the
+[AC17 (FAME) implementation](../../../vendor/rabe/src/schemes/ac17/mod.rs) identifies the
 same paper. The SDK exposes the CP-ABE branch. This supports a shared algorithm
 family, not a claim that its group/hash choices, key encoding, ciphertext format
 or protocols implement the ETSI profile.
@@ -55,14 +37,16 @@ Traceability is optional (§4.2.2); it is not a tracing API promised by this SDK
 
 !!! note "The current build is not an exact listed parameter set"
     TS 104 015 §5.2 lists Curve25519 with ML-KEM-512; ML-KEM-768 is paired with
-    P-384 or Curve448. The SDK's [CoverCrypt build manifest](../../bindings/ffi/covercrypt/Cargo.toml)
+    P-384 or Curve448. The SDK's [CoverCrypt build manifest](../../../bindings/ffi/covercrypt/Cargo.toml)
     enables `curve25519` and `mlkem-768`. Shared primitives/design do not establish
     a match to a listed parameter set. Hidden-policy security in the specification
     also does not mean every SDK header or application metadata field is hidden.
 
-**TKN20.** This page makes no mapping of TKN20 to these three ETSI specifications.
-It remains a separate classical ABE backend; see [Compare schemes](scheme-comparison.md).
-
+**TKN20.** The SDK uses the CP-ABE implementation in **Cloudflare CIRCL** through
+its Go FFI bridge. See [Cloudflare CIRCL and the SDK integration](../applications-and-implementations/implementations.md#implementation-directory)
+and the [original PKC 2020 paper](https://eprint.iacr.org/2019/966).
+This page makes no mapping of TKN20 to these three ETSI specifications.
+It remains a classical ABE backend; see [Compare schemes](../scheme-comparison.md).
 ## Why signatures accompany encryption
 
 TS 103 458 Table 6.8, requirements IoT#31–32 address contributor
@@ -74,10 +58,16 @@ PDF/CMS adapter, algorithm choice or signing order.
 
 In the SDK, ABE controls decryption, while signatures authenticate the selected
 message/document/envelope. Adding ML-DSA does not make AC17 (FAME)/TKN20 confidentiality
-post-quantum. See [sign and verify](../sdk/guides/sign-and-verify.md),
-[PDF signing](../post-quantum-digital-signature/README.md) and the
-[SDK wire-format contracts](../native/parameters.md).
+post-quantum. See [sign and verify](../../sdk/guides/sign-and-verify.md),
+[PDF signing](../../post-quantum-digital-signature/README.md) and the
+[SDK wire-format contracts](../../native/parameters.md).
+## Institutional references and additional use cases
 
-Source versions checked: **1 December 2026**. Links above point to the official
-ETSI PDFs, not third-party previews. Implementation links identify the local
-evidence used for the mapping; this page is not a conformance report.
+These sources provide a basis for evaluating the design, rather than a claim
+that this SDK has been approved by the issuing organization.
+
+| Primary source | What it documents | How to use the reference |
+| --- | --- | --- |
+| [NIST IR 8450, Overview and Considerations of Access Control Based on Attribute Encryption](https://csrc.nist.gov/pubs/ir/8450/upd1/final), September 2023, updated December 2023 | ABE concepts, CP-ABE/KP-ABE distinctions, and access control in distributed environments including cloud and IoT. Section 4.1 explains the CP-ABE owner/authority/user/storage flow. | Supports the motivation for cryptographic access control and the need for attribute issuance and key-management infrastructure. It is an overview report, not a FIPS validation of an ABE implementation. |
+| [ETSI TS 103 485 V1.1.1, Mechanisms for privacy assurance and verification](https://www.etsi.org/deliver/etsi_ts/103400_103499/103485/01.01.01_60/ts_103485v010101p.pdf), Annex A.3.2 | Explains CP-ABE with attribute sets, Boolean/threshold policies and implicit authorization through decryption. | Useful for explaining why moving a ciphertext to another storage service does not, by itself, grant decryption rights. The SDK does not claim every policy operator described in this specification. |
+| [ETSI TS 103 964 V1.1.1, A Verifiable Credentials extension using Attribute-Based Encryption](https://www.etsi.org/deliver/etsi_ts/103900_103999/103964/01.01.01_60/ts_103964v010101p.pdf), February 2025 | An ABE challenge/response authorization method combined with verifiable credentials; Annex A describes a CP-ABE construction. | Demonstrates an authorization application beyond encrypted file storage. This SDK does not thereby implement the document's credential protocol, JWE format or reference points. |

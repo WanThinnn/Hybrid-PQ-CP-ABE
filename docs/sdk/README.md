@@ -1,10 +1,15 @@
 ---
-title: SDK overview
+title: SDK Documentation
 description: Full SDK guides, examples and API reference for CP-ABE and post-quantum document signatures.
 icon: lucide/library
 ---
 
-# SDK
+# SDK Documentation
+
+This is the complete SDK documentation hub: feature guides, runnable examples,
+API references, command-line usage and integration contracts for C/C++, Python
+and JavaScript/TypeScript. Use the sidebar to browse by task or language, or
+start with the workflow cards below.
 
 Build policy-controlled encryption, detached signatures and signed PDF workflows
 with the native C/C++ library, Python bindings or JavaScript/TypeScript WASM API.

@@ -18,7 +18,7 @@ CoverCrypt provides post-quantum attribute-based encryption with ML-KEM-based ke
 
 [Get started with Python](bindings/python/README.md){ .md-button .md-button--primary }
 [Use JavaScript / WASM](bindings/wasm/README.md){ .md-button }
-[Native C/C++](native/api/){ .md-button }
+[Native C/C++](native/api){ .md-button }
 [View on GitHub](https://github.com/WanThinnn/Hybrid-PQ-CP-ABE){ .md-button }
 
 </div>

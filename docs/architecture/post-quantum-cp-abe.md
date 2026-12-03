@@ -59,7 +59,7 @@ flowchart LR
 The sender needs the public key, the policy and the plaintext. The authority
 retains the master secret, and recipients hold their own issued user keys.
 For implementation and wire-format details, see the
-[cryptographic workflows](detail.md) and [ciphertext format](../native/parameters.md).
+[cryptographic workflows](theory-and-standards/cryptographic-workflows.md) and [ciphertext format](../native/parameters.md).
 
 ## Where post-quantum protection comes from
 

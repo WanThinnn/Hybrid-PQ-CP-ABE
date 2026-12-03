@@ -14,7 +14,7 @@ fit together. For terminology and a policy example, start with the
 [CP-ABE and post-quantum ABE overview](../bindings/README.md).
 
 For the application rationale and the relationship to ETSI's ABE specifications,
-see [Standards and references](standards-and-references.md). That mapping
+see [Theory and standards](theory-and-standards/README.md). That mapping
 distinguishes shared research/design from verified parameter or protocol conformance.
 
 **CoverCrypt is a post-quantum attribute-based encryption scheme with access

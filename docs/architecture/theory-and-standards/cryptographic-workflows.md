@@ -2233,7 +2233,7 @@ flowchart TD
 V3 protects a fresh 32-byte seed through ABE. The CoverCrypt adapter still
 uses AES-256-GCM to wrap that seed. The outer payload key is derived from
 the seed and header metadata for the selected AES size of 128, 192, or 256
-bits. [V3 wire format and signature binding](../native/parameters.md#v3-wire-format)
+bits. [V3 wire format and signature binding](../../native/parameters.md#v3-wire-format)
 
 ## Comparison and implementation references
 
@@ -2371,7 +2371,7 @@ append an agency signature incrementally. Untrusted servers sign opaque
 ciphertext in `HCPACT01`; they do not see or attest the PDF plaintext. Replay
 admission is persistent application state, separate from signature verification.
 
-See [Post-Quantum PDF Signing](../post-quantum-digital-signature/README.md),
-[server trust workflows](../post-quantum-digital-signature/user-profiles.md#server-trust-modes-and-recipient-workflow) and
-[wire formats](../native/parameters.md). Neither ML-DSA nor composite signatures
+See [Post-Quantum PDF Signing](../../post-quantum-digital-signature/README.md),
+[server trust workflows](../../post-quantum-digital-signature/user-profiles.md#server-trust-modes-and-recipient-workflow) and
+[wire formats](../../native/parameters.md). Neither ML-DSA nor composite signatures
 change the confidentiality assumptions of the selected ABE backend.

@@ -6,7 +6,7 @@ icon: lucide/boxes
 
 # What is PQ-CP-ABE?
 
-For the complete feature-oriented documentation, open the [SDK](../sdk/README.md)
+For the complete feature-oriented documentation, open [SDK Documentation](../sdk/README.md)
 tab. It includes authority/key management, encryption, signatures, PDF workflows,
 examples and the Python, JavaScript/TypeScript, C/C++ and CLI references.
 
@@ -113,6 +113,29 @@ key. Post-quantum protection also depends on the selected algorithms and mode:
 in this project, AC17 (FAME) and TKN20 are classical; CoverCrypt's `hybridized` and
 `post_quantum` modes use ML-KEM-768 for key encapsulation. See the
 [architecture guide](../architecture/README.md) for the mode details.
+
+## SDK application example: Cloud-Policy-Quantum-Access
+
+[Cloud-Policy-Quantum-Access (CPQA)](https://github.com/WanThinnn/Cloud-Policy-Quantum-Access)
+demonstrates how this SDK can power a cloud file-sharing application. It combines
+Django, PyCasbin ABAC, the Hybrid-PQ-CP-ABE native library and its Vault plugin
+with encrypted cloud storage.
+
+- **Policy-controlled sharing:** application authorization checks the user's
+  attributes; ABE protects each file's data-encryption key under a supported
+  sharing policy, while AES-256-GCM encrypts the file content.
+- **Cloud integration:** the project documents Supabase Storage, S3/MinIO, GCS
+  and local storage adapters, with PostgreSQL metadata and Vault key management.
+- **SDK integration:** Docker builds the native library and matching Vault
+  plugin from the same upstream source checkout. Signing and authority lifecycle
+  operations are handled alongside the application's file workflows.
+
+CPQA is a related project by the SDK author. Its documented download path is
+server-mediated, so the application and crypto services handling plaintext
+remain part of the trusted system.
+
+[Explore the app and setup guide](https://github.com/WanThinnn/Cloud-Policy-Quantum-Access#readme)
+or read the [integration architecture and source references](../architecture/applications-and-implementations/cloud-policy-quantum-access.md#sdk-application-example-cloud-policy-quantum-access).
 
 ## About the library
 

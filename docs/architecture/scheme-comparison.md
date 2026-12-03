@@ -28,7 +28,7 @@ The common interface does not make policies or serialized keys interchangeable.
 ETSI TS 104 015 describes the CoverCrypt-related hybrid access-control design,
 and TS 103 532 includes the FAME family related to AC17 (FAME). The current CoverCrypt
 build is not an exact listed TS 104 015 parameter set. See
-[Standards and references](standards-and-references.md) for sources and the
+[Standards and references](theory-and-standards/README.md) for sources and the
 scope of this mapping; no ETSI conformance or certification is claimed here.
 
 Keep each authority's keys with its scheme. Selecting a different backend does
@@ -111,4 +111,4 @@ produce benchmark timings.
 - [Python file encryption](../bindings/python/encrypt-files.md): authority setup, policy encryption, decryption and denied access.
 - [JavaScript file encryption](../bindings/wasm/encrypt-files.md): the same workflow through WASM in Node.js.
 - [Architecture and authority management](README.md): deployment details and extending CoverCrypt dimensions.
-- [Cryptographic workflows](detail.md) and [ciphertext format](../native/parameters.md): understand the shared encryption pipeline.
+- [Cryptographic workflows](theory-and-standards/cryptographic-workflows.md) and [ciphertext format](../native/parameters.md): understand the shared encryption pipeline.

@@ -175,6 +175,24 @@ class ReleasePackageTests(unittest.TestCase):
             self.assertEqual(relative, {"LICENSE", "nested/NOTICE"})
             self.assertFalse((destination / "target/LICENSE").exists())
 
+    def test_npm_stage_preserves_all_sdk_runtime_files(self):
+        # Build from the SDK manifest, independently of npm's allowlist, so a
+        # newly shipped module cannot disappear silently during npm staging.
+        runtime = {f"lib/wasm/{name}" for name in PACKAGE.WASM_FILES if not name.endswith(".a")}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            archive = root / "wasm.zip"
+            with zipfile.ZipFile(archive, "w") as zipped:
+                for name in runtime | NPM.REQUIRED_NOTICES | {"VERSION"}:
+                    zipped.writestr("wasm/" + name, VERSION if name == "VERSION" else f"fixture:{name}")
+            stage = root / "package"
+            stage.mkdir()
+            NPM.stage_package(archive, stage, VERSION)
+            for name in sorted(runtime):
+                with self.subTest(runtime=name):
+                    self.assertTrue((stage / name).is_file(), f"npm package dropped SDK runtime: {name}")
+                    self.assertEqual((stage / name).read_text(), f"fixture:{name}")
+
     def test_npm_package_requires_each_emscripten_notice(self):
         notices = {"licenses/emscripten/LICENSE", "licenses/emscripten/musl/COPYRIGHT",
                    "licenses/emscripten/libcxx/LICENSE.TXT", "licenses/emscripten/libcxxabi/LICENSE.TXT"}
