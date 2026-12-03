@@ -9,6 +9,18 @@ python -m pip install pq-cp-abe
 
 **Full documentation:** [Python SDK guide](https://wanthinnn.github.io/pq-cp-abe/bindings/python/) · [API reference](https://wanthinnn.github.io/pq-cp-abe/bindings/python/api/) · [CLI guide](https://wanthinnn.github.io/pq-cp-abe/bindings/python/cli/) · [Automatic API docs](https://wanthinnn.github.io/pq-cp-abe/bindings/python/api-generation/).
 
+## AI coding assistant skill
+
+Export the version-matched SDK usage skill into an application project:
+
+```sh
+python -m pq_cp_abe agent-kit export ./my-project
+```
+
+`python -m pq_cp_abe_agent_kit export ./my-project` exports without loading native
+crypto. Both refuse an existing project skill; installation does not modify
+agent settings automatically. See the [agent kit guide](https://wanthinnn.github.io/pq-cp-abe/sdk/agent-kit/).
+
 ## Object API
 
 For a complete runnable workflow, follow [Encrypt files with CP-ABE in Python](https://wanthinnn.github.io/pq-cp-abe/bindings/python/encrypt-files/).

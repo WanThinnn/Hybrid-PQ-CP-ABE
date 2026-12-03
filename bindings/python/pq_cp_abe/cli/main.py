@@ -114,6 +114,7 @@ def _parser():
                "  Documents         document_sign, document_verify, document_encrypt, document_decrypt\n"
                "                    document_countersign, document_migrate\n"
                "  Ciphertext        ciphertext_sign, ciphertext_verify\n"
+               "  Agent kit         agent-kit export <project>\n"
                "  Info              version, help")
 
 

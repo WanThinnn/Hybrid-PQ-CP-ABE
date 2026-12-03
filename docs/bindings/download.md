@@ -92,6 +92,11 @@ to produce new beta SDKs and packages without publishing a release.
 
 Extract the archive and use its `include/` directory for headers and `lib/` directory for linking. Keep the headers and native libraries from the **same release**.
 
+Native archives contain the SDK's public headers and libraries, rather than
+individual vendor header/library trees. Third-party license notices remain
+included. On Windows, `libcircl_ffi.dll` is a required SDK runtime companion;
+the included `libcircl_ffi.lib` is also needed when linking the static SDK core.
+
 !!! note
     The download buttons resolve the latest stable GitHub Release at page load and link to its real versioned archive, for example `libhybrid-pq-cp-abe_linux_x86_64_v6.1.0.zip`. If JavaScript is unavailable, the buttons fall back to the latest Release page. The macOS builds target macOS 12.0 or later.
 

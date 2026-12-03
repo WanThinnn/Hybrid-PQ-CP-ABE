@@ -9,11 +9,15 @@ import os
 import platform
 import shutil
 import subprocess
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from setuptools.command.build_py import build_py
 from setuptools import Distribution, setup
 from setuptools.errors import SetupError
+from pq_cp_abe_agent_kit import stage_kit
 from wheel.bdist_wheel import bdist_wheel
 from wheel.macosx_libfile import calculate_macosx_platform_tag
 
@@ -41,6 +45,13 @@ class CleanBuildPy(build_py):
                 if not (source_package / module.relative_to(built_package)).is_file():
                     module.unlink()
         super().run()
+        kit = built_package / "_agent_kit"
+        if kit.exists():
+            if kit.is_symlink() or not kit.resolve().is_relative_to(Path(self.build_lib).resolve()):
+                raise SetupError(f"Unsafe generated agent kit directory: {kit}")
+            shutil.rmtree(kit)
+        stage_kit(Path(__file__).resolve().parents[2] / "agent-kit",
+                  kit, VERSION)
         # Do not ship source-tree bytecode from local compileall/test runs.
         for cache in Path(self.build_lib).rglob("__pycache__"):
             if cache.is_dir():

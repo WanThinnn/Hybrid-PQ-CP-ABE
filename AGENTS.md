@@ -23,6 +23,7 @@ Applies to this repository on any supported host. Keep the user's current reques
 | Vault secrets engine | `plugins/vault/`, `docs/integrations/vault.md` |
 | Build and packaging | `Makefile`, `Makefile.wasm`, `configure`, `scripts/`, `.github/workflows/` |
 | Canonical documentation | `docs/`; release history in `release_notes/` |
+| Distributed consumer skill | `agent-kit/`; Python/npm exporters and SDK packagers share this source |
 | Website generator/navigation | `pq-cp-abe-web/scripts/sync_docs.py`, `pq-cp-abe-web/zensical.toml` |
 | Internal plans and audit evidence | `docs/plan/`; excluded from the public website |
 
@@ -68,5 +69,5 @@ Read the relevant `SKILL.md` before using its workflow. These are repository-loc
 | Skill | When to use | Path |
 | --- | --- | --- |
 | `pqabe-docs` | Edit documentation, navigation, screenshots, references or local web generation | [.agents/skills/pqabe-docs/SKILL.md](.agents/skills/pqabe-docs/SKILL.md) |
-| `pqabe-sdk` | Change native/FFI, Python/WASM APIs, signatures, profiles or Vault behavior | [.agents/skills/pqabe-sdk/SKILL.md](.agents/skills/pqabe-sdk/SKILL.md) |
+| `pqabe-sdk` | Change SDK behavior, compile C/C++ with static/shared libraries, or run Python/JavaScript/WASM consumers | [.agents/skills/pqabe-sdk/SKILL.md](.agents/skills/pqabe-sdk/SKILL.md) |
 | `pqabe-packaging` | Change build scripts, dependency caches, artifacts or release workflows | [.agents/skills/pqabe-packaging/SKILL.md](.agents/skills/pqabe-packaging/SKILL.md) |

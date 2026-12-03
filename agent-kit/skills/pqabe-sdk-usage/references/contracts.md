@@ -1,0 +1,13 @@
+# Security and runtime contracts
+
+- AC17 (FAME) and TKN20 are classical ABE. CoverCrypt's HYBRIDIZED mode combines classical and ML-KEM-768 encapsulation; POST_QUANTUM selects its PQ mode. Optional ML-DSA signing does not make classical ABE confidentiality post-quantum. Standalone ML-KEM selectors do not change CoverCrypt's integrated parameter set.
+- Modern Python/JS facades default to CoverCrypt; legacy/native defaults can differ. Specify the scheme when it matters. CoverCrypt needs configured dimensions and qualified policies; unsupported policy syntax must fail, not be silently dropped.
+- The authority issues rights. Keep its master secret private. A recipient changing an attribute string cannot grant itself authority-issued access. Separate each user's signing identity from server/agency signing keys. Client-only secrets must be generated on the client.
+- Distinguish unsigned ABE, legacy signed payloads, detached signatures, embedded PDF/CMS and opaque ciphertext envelopes. A legacy encrypt/sign call on a PDF does not embed a PDF signature. Use dedicated document APIs for that behavior.
+- Pin expected certificates/keys and algorithms from trusted configuration. Extracting a certificate does not establish trust. Verification must complete before consuming plaintext. Replay admission requires persistent atomic application state in addition to authentic signatures.
+- Native output buffers must use the SDK's corresponding release functions, not application `free` or `delete`. Owned handles have their own release functions. Respect byte lengths, NULL/0 outputs, raw versus encoded keys and scheme-specific key material.
+- Preserve V1/V2 compatibility; explicit parameterized calls select V3, which older SDKs cannot read. Do not downgrade a scheme, remove signature checks or switch trust anchors to work around an error.
+- On failures do not consume output files/buffers. Treat policy denial and invalid signatures as expected rejection paths; loader errors and missing exports instead require checking package version, architecture and runtime location.
+- Shipping a library does not remove third-party license obligations. Read the installed package's notices, including CoverCrypt BUSL-1.1 production conditions where applicable. Do not claim certification, universal PDF-reader compatibility or production readiness from an example run.
+
+For PDF/PKI features, consult the version-matching [SDK guides](https://wanthinnn.github.io/pq-cp-abe/sdk/) before selecting key formats, certificate-chain, revision and offline-revocation options. Package version and native feature version must agree.

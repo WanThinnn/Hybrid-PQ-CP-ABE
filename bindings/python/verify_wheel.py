@@ -29,7 +29,12 @@ def verify(wheel_path: Path):
                     "pq_cp_abe/utils/errors.py", "pq_cp_abe/utils/validation.py",
                     "pq_cp_abe/abe/base.py", "pq_cp_abe/abe/covercrypt.py", "pq_cp_abe/pq_cp_abe.py",
                     "pq_cp_abe/primitives/aes_gcm.py", "pq_cp_abe/primitives/ml_dsa.py",
-                    "pq_cp_abe/primitives/ml_kem.py", "pq_cp_abe/py.typed"}
+                    "pq_cp_abe/primitives/ml_kem.py", "pq_cp_abe/py.typed",
+                    "pq_cp_abe_agent_kit.py", "pq_cp_abe/_agent_kit/manifest.json",
+                    "pq_cp_abe/_agent_kit/skills/pqabe-sdk-usage/SKILL.md",
+                    "pq_cp_abe/_agent_kit/skills/pqabe-sdk-usage/references/native.md",
+                    "pq_cp_abe/_agent_kit/skills/pqabe-sdk-usage/references/bindings.md",
+                    "pq_cp_abe/_agent_kit/skills/pqabe-sdk-usage/references/contracts.md"}
         if EXTENSION == "dll":
             required.update({
                 lib_prefix + "libcircl_ffi.dll",
@@ -83,6 +88,19 @@ def verify(wheel_path: Path):
 
             with TemporaryDirectory(prefix="abe-tests-") as tmp:
                 directory = Path(tmp)
+                import json
+                from pq_cp_abe_agent_kit import export_kit
+                kit = Path(abe.__file__).parent / "_agent_kit"
+                exported = export_kit(kit, directory / "consumer")
+                assert json.loads((exported / "manifest.json").read_text())["sdk_version"] == expected_version
+                from pq_cp_abe.__main__ import main as cli_main
+                assert cli_main(["agent-kit", "export", str(directory / "cli-consumer")]) == 0
+                try:
+                    export_kit(kit, directory / "consumer")
+                except FileExistsError:
+                    pass
+                else:
+                    raise AssertionError("Agent kit export overwrote an existing skill")
                 schemes = (
                     ("AC17", abe.CPABE_SCHEME_AC17),
                     ("TKN20", abe.CPABE_SCHEME_TKN20),

@@ -12,10 +12,13 @@ import shutil
 import subprocess
 import tempfile
 import zipfile
+import sys
 
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
+sys.path.insert(0, str(ROOT / "bindings/python"))
+from pq_cp_abe_agent_kit import stage_kit
 RUNTIME = {
     "lib/wasm/loader.mjs", "lib/wasm/api.mjs", "lib/wasm/loader.d.mts", "lib/wasm/hybrid-pq-cp-abe.mjs",
     "lib/wasm/hybrid-pq-cp-abe.wasm", "lib/wasm/circl_ffi.wasm", "lib/wasm/tkn20.wasm",
@@ -83,9 +86,10 @@ def stage_package(archive, stage, version):
     metadata.pop("private", None)
     (stage / "package.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
     shutil.copy2(HERE / "README.md", stage / "README.md")
+    stage_kit(ROOT / "agent-kit", stage / "agent-kit", version)
     cli = stage / "bindings/wasm"
     cli.mkdir(parents=True)
-    for source in ("cli.mjs", "selftest.mjs"):
+    for source in ("cli.mjs", "selftest.mjs", "agent-kit.mjs"):
         shutil.copy2(ROOT / "bindings/wasm" / source, cli / source)
     return metadata["name"]
 
@@ -153,6 +157,11 @@ def main():
         executable = consumer / "node_modules" / ".bin" / command
         subprocess.run([str(executable), "--test"], cwd=consumer, check=True)
         cli = consumer / "node_modules" / name / "bindings/wasm/cli.mjs"
+        exported_project = consumer / "agent-example"
+        subprocess.run(["node", str(cli), "agent-kit", "export", str(exported_project)], cwd=consumer, check=True)
+        manifest = exported_project / ".agents/skills/pqabe-sdk-usage/manifest.json"
+        if json.loads(manifest.read_text(encoding="utf-8"))["sdk_version"] != version:
+            raise ValueError("Installed npm agent kit version mismatch")
         subprocess.run(["node", str(ROOT / "tests/wasm/cli.mjs"), str(cli)], cwd=consumer, check=True)
         destination = out / tarball.name
         tarball.replace(destination)

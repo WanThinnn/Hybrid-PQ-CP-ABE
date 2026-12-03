@@ -91,10 +91,10 @@ extern "C"
     /* Same PBMAC1 profile, with explicit MAC iterations in 1..1000000.
      * This changes only the MAC KDF; private-key PBES2 settings are unchanged. */
     LIB_API int digital_signature_export_pkcs12_with_mac_iterations(const HCPABESignatureKey *key,
-        const unsigned char *certificate, size_t certificate_len,
-        const unsigned char *const *chain, const size_t *chain_lens, size_t chain_count,
-        const unsigned char *password, size_t password_len, uint32_t mac_iterations,
-        unsigned char **encoded, size_t *encoded_len);
+                                                                    const unsigned char *certificate, size_t certificate_len,
+                                                                    const unsigned char *const *chain, const size_t *chain_lens, size_t chain_count,
+                                                                    const unsigned char *password, size_t password_len, uint32_t mac_iterations,
+                                                                    unsigned char **encoded, size_t *encoded_len);
     LIB_API int digital_signature_import_pkcs12(const unsigned char *encoded, size_t encoded_len,
                                                 const unsigned char *password, size_t password_len, HCPABESignatureKey **key,
                                                 unsigned char **certificate, size_t *certificate_len, unsigned char **chain, size_t *chain_len);

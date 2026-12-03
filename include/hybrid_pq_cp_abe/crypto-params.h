@@ -5,7 +5,8 @@
 #include <stddef.h>
 
 #ifdef __cplusplus
-namespace HybridCPABE {
+namespace HybridCPABE
+{
     constexpr size_t GCM_IV_SIZE = 12;
     constexpr size_t AES_KEY_SIZE = 32;
 }
@@ -65,6 +66,9 @@ typedef enum
 
 /* Embedded-signature adapters. Only PDF is implemented in this version.
  * Future formats (e.g. DOCX/OOXML) get independent adapters and wire IDs. */
-typedef enum { HCPABE_DOCUMENT_PDF = 1 } HCPABEDocumentFormat;
+typedef enum
+{
+    HCPABE_DOCUMENT_PDF = 1
+} HCPABEDocumentFormat;
 
 #endif

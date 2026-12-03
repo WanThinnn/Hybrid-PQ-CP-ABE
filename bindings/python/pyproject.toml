@@ -55,6 +55,7 @@ classifiers = [
 
 [project.scripts]
 pq-cp-abe = "pq_cp_abe.__main__:main"
+pq-cp-abe-agent-kit = "pq_cp_abe_agent_kit:main"
 
 [project.urls]
 Homepage = "https://wanthinnn.github.io/pq-cp-abe/"
@@ -65,6 +66,7 @@ Releases = "https://github.com/WanThinnn/Hybrid-PQ-CP-ABE/releases"
 
 [tool.setuptools]
 include-package-data = false
+py-modules = ["pq_cp_abe_agent_kit"]
 
 [tool.setuptools.packages.find]
 where = ["."]

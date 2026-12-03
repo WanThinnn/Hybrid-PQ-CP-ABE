@@ -22,6 +22,9 @@ See [key exchange and offline CRLs](../post-quantum-digital-signature/offline-pk
 
 ## Choose a workflow
 
+Using an AI coding assistant? [Export the SDK usage skill](agent-kit.md) from
+the Python/npm package or copy it from the downloaded SDK ZIP into your project.
+
 <div class="grid cards" markdown>
 
 - :lucide-key-round: **Manage an authority**

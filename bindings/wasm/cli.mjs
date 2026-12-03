@@ -5,8 +5,7 @@ import { open, readFile, realpath, rename, stat, unlink } from 'node:fs/promises
 import { join } from 'node:path';
 import { Buffer } from 'node:buffer';
 import { runSelfTest } from './selftest.mjs';
-import { createSignatureApi } from '../../lib/wasm/signatures/index.mjs';
-import { encodeCertificates } from '../../lib/wasm/signatures/formats.mjs';
+let createSignatureApi, encodeCertificates;
 
 const keyFormatUsages = new Map([
   ['signature_export_pkcs8', '<private-key> <output.der>'],
@@ -125,6 +124,7 @@ function help(command) {
     '  Documents         document_sign, document_verify, document_encrypt, document_decrypt\n' +
     '                    document_countersign, document_migrate\n' +
     '  Ciphertext        ciphertext_sign, ciphertext_verify\n' +
+    '  Agent kit         agent-kit export <project>\n' +
     '  Info              version, help'
   );
 
@@ -614,6 +614,11 @@ async function runSignatureCommand(abe, parsed) {
 }
 
 async function main(args) {
+  if (args[0] === 'agent-kit') {
+    const { agentKitMain } = await import('./agent-kit.mjs');
+    await agentKitMain(args.slice(1));
+    return;
+  }
   if (!args.length || (args.length === 1 && ['-h', '--help', 'help'].includes(args[0]))) {
     help();
     return;
@@ -626,6 +631,8 @@ async function main(args) {
   const selfTest = args.length === 1 && args[0] === '--test';
   const version = args.length === 1 && ['-v', '--version'].includes(args[0]);
   const parsed = selfTest ? null : parseArguments(version ? ['version'] : args);
+  ({ createSignatureApi } = await import('../../lib/wasm/signatures/index.mjs'));
+  ({ encodeCertificates } = await import('../../lib/wasm/signatures/formats.mjs'));
   const { default: createHybridCPABE } = await import('../../lib/wasm/loader.mjs');
   if (selfTest) {
     await runSelfTest(createHybridCPABE);

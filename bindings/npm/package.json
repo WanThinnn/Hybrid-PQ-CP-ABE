@@ -26,7 +26,9 @@
 
   "files": [
     "lib/wasm",
+    "agent-kit",
     "bindings/wasm/cli.mjs",
+    "bindings/wasm/agent-kit.mjs",
     "bindings/wasm/selftest.mjs",
     "LICENSE",
     "NOTICE",

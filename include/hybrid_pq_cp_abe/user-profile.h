@@ -5,7 +5,8 @@
 #include "crypto-params.h"
 
 #ifdef __cplusplus
-extern "C" {
+extern "C"
+{
 #endif
     typedef struct HCPABEUserProfile HCPABEUserProfile;
 

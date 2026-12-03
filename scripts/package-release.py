@@ -13,6 +13,10 @@ import shutil
 import subprocess
 import tempfile
 import zipfile
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bindings/python"))
+from pq_cp_abe_agent_kit import stage_kit
 
 _LICENSE_SPEC = importlib.util.spec_from_file_location(
     "release_license_metadata", Path(__file__).with_name("license_metadata.py"))
@@ -25,6 +29,11 @@ LIBRARY = "libhybrid-pq-cp-abe"
 TARGETS = (("linux", "x86_64"), ("windows", "x86_64"),
            ("macos", "x86_64"), ("macos", "arm64"))
 VAULT_TARGETS = (("linux", "x86_64"),)
+PUBLIC_HEADERS = (
+    "hybrid-pq-cp-abe.h", "version.h", "api.h", "cpabe-scheme.h", "crypto-params.h",
+    "aes-gcm.h", "ml-dsa.h", "ml-kem.h", "composite-signature.h", "user-profile.h",
+    "pdf-signature.h", "document-signature.h",
+)
 WASM_FILES = ("loader.mjs", "api.mjs", "loader.d.mts", "hybrid-pq-cp-abe.mjs", "hybrid-pq-cp-abe.wasm",
               "circl_ffi.wasm", "tkn20.wasm", "wasm_exec.js", f"{LIBRARY}.a",
               "api/legacy.mjs", "api/functional.mjs", "signatures/index.mjs", "signatures/formats.mjs", "user_profile/index.mjs", "user_profile/native-profile.mjs", "runtime/native.mjs", "runtime/buffers.mjs",
@@ -68,26 +77,13 @@ def require_file(path):
 def required_outputs(target):
     if target == "windows":
         core = [f"{LIBRARY}.lib", f"{LIBRARY}.dll", f"{LIBRARY}_dll.lib", "pq-cp-abe.exe"]
-        deps = ["cryptopp/libcryptopp.lib", "cryptopp/cryptopp.dll", "cryptopp/cryptopp.lib",
-                "liboqs/liboqs.lib", "liboqs/liboqs.dll", "liboqs/liboqs_import.lib",
-                "rabe/librabe_ffi.lib", "rabe/rabe_ffi.dll",
-                "circl/libcircl_ffi.lib", "circl/libcircl_ffi.dll",
-
-
-                "covercrypt/libcovercrypt_ffi.lib",
-                "pqc-underskrift/libpqc_underskrift_ffi.lib"]
+        # The SDK archives already bundle their native static dependencies.
+        # Windows CIRCL is a Go DLL, including for static-core consumers.
+        deps = ["circl/libcircl_ffi.lib", "circl/libcircl_ffi.dll"]
     else:
         extension = "dylib" if target == "macos" else "so"
         core = [f"{LIBRARY}.a", f"{LIBRARY}.{extension}", "pq-cp-abe"]
-        deps = [f"{dep}/{name}.{ext}" for dep, name in (
-            ("cryptopp", "libcryptopp"), ("liboqs", "liboqs"),
-            ("rabe", "librabe_ffi"), ("circl", "libcircl_ffi"))
-            for ext in ("a", extension)]
-
-        deps.extend([
-            "covercrypt/libcovercrypt_ffi.a",
-            "pqc-underskrift/libpqc_underskrift_ffi.a",
-        ])
+        deps = []
     return core, deps
 
 
@@ -216,6 +212,12 @@ def copy_project_files(root, package, names):
         shutil.copy2(require_file(source), package / name)
 
 
+def stage_public_headers(root, destination):
+    destination.mkdir(parents=True, exist_ok=True)
+    for name in PUBLIC_HEADERS:
+        shutil.copy2(require_file(root / "include/hybrid_pq_cp_abe" / name), destination / name)
+
+
 def stage_package(root, package, target):
     require_file(root / 'include/hybrid_pq_cp_abe/version.h')
     core, dependencies = required_outputs(target)
@@ -225,29 +227,26 @@ def stage_package(root, package, target):
         require_file(build / name)
     for name in dependencies:
         require_file(deps / "lib" / name)
-    for name in ("cryptopp/aes.h", "rabe/rabe_ffi.h", "liboqs/oqs/oqs.h",
-                 "circl/circl_ffi.h", "circl/cpabe_tkn20.h",
-                 "covercrypt/covercrypt_ffi.h", "pqc-underskrift/pqc_underskrift_ffi.h"):
-        require_file(deps / "include" / name)
     package.mkdir(parents=True)
-    shutil.copytree(root / "include", package / "include")
-    shutil.copytree(deps / "include", package / "include", dirs_exist_ok=True)
+    stage_public_headers(root, package / "include/hybrid_pq_cp_abe")
     (package / "lib").mkdir()
     (package / "bin").mkdir()
     for name in core:
         folder = "bin" if name in {"pq-cp-abe", "pq-cp-abe.exe"} else "lib"
         shutil.copy2(build / name, package / folder / name)
-    shutil.copytree(deps / "lib", package / "lib/deps", ignore=shutil.ignore_patterns(".*"))
     if target == "windows":
+        shutil.copy2(deps / "lib/circl/libcircl_ffi.lib", package / "lib/libcircl_ffi.lib")
         for folder in ("lib", "bin"):
             shutil.copy2(deps / "lib/circl/libcircl_ffi.dll", package / folder)
     copy_project_files(root, package, ("LICENSE", "NOTICE", "README.md", "VERSION"))
+    stage_kit(root / "agent-kit", package / "agent-kit", (package / "VERSION").read_text(encoding="utf-8").strip())
     (package / "PACKAGE.md").write_text(
         "# Native library package\n\n"
-        "Public and dependency headers are in include/. Add include/liboqs to your include paths when using oqs headers.\n"
-        "The native static/shared libraries are in lib/, the CLI in bin/, and individual dependency libraries in lib/deps/.\n"
+        "Public SDK headers are in include/hybrid_pq_cp_abe/. Add include/ to your compiler's include paths. Vendor and internal helper headers are not distributed.\n"
+        "The native SDK static/shared libraries are in lib/ and the CLI in bin/. Individual vendor libraries are not distributed.\n"
+        "The agent-kit/ directory contains version-matched AI coding assistant usage skills; see agent-kit/README.md for project-local installation.\n"
         "Third-party notices are retained under vendor/ and licenses/, with a consolidated THIRD_PARTY_LICENSES.txt at the package root. Missing license metadata is never relicensed.\n"
-        "On Windows, link libhybrid-pq-cp-abe_dll.lib for the DLL or libhybrid-pq-cp-abe.lib for static use. Keep libcircl_ffi.dll beside the consuming executable. The MSVC runtime is required.\n"
+        "On Windows, link libhybrid-pq-cp-abe_dll.lib for the DLL, or libhybrid-pq-cp-abe.lib plus libcircl_ffi.lib for the static core. Both require libcircl_ffi.dll beside the consuming executable. The MSVC runtime is required.\n"
         "On Linux/macOS, static consumers also link the platform system libraries shown in the repository Makefile; shared consumers configure their library search path.\n",
         encoding="utf-8")
 
@@ -311,8 +310,9 @@ def stage_wasm_package(root, package):
         shutil.copy2(require_file(root / "lib/wasm" / name), runtime / name)
     headers = package / "include/hybrid_pq_cp_abe"
     require_file(root / "include/hybrid_pq_cp_abe/version.h")
-    shutil.copytree(root / "include/hybrid_pq_cp_abe", headers)
+    stage_public_headers(root, headers)
     copy_project_files(root, package, ("LICENSE", "NOTICE", "VERSION"))
+    stage_kit(root / "agent-kit", package / "agent-kit", (package / "VERSION").read_text(encoding="utf-8").strip())
     shutil.copy2(require_file(root / "bindings/wasm/README.md"), package / "README.md")
     goroot = subprocess.check_output(["go", "env", "GOROOT"], cwd=root / "bindings/ffi/circl",
                                      text=True, encoding="utf-8").strip()
@@ -385,17 +385,7 @@ def write_archive(package, archive):
 
 
 def prepare_shared_libraries(package, target):
-    if target == "linux":
-        # The stable dependency surface drops upstream versioned filenames.
-        # Retain the SONAME aliases needed by consumers of those shared libs.
-        for library in (package / "lib/deps").rglob("*.so"):
-            dynamic = subprocess.check_output(["readelf", "-d", str(library)], text=True)
-            soname = re.search(r"\(SONAME\).*\[([^]]+)\]", dynamic)
-            if soname and soname[1] != library.name:
-                if Path(soname[1]).name != soname[1]:
-                    raise ValueError(f"Invalid SONAME: {soname[1]}")
-                shutil.copy2(library, library.with_name(soname[1]))
-    elif target == "macos":
+    if target == "macos":
         # Remove install names pointing into temporary CMake staging folders.
         for library in (package / "lib").rglob("*.dylib"):
             subprocess.run(["install_name_tool", "-id", f"@rpath/{library.name}", str(library)], check=True)

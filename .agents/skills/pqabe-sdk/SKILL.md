@@ -1,6 +1,6 @@
 ---
 name: pqabe-sdk
-description: Maintain PQ-CP-ABE native and FFI contracts, Python or WASM APIs, Vault behavior, document signatures and user profiles with compatibility-aware verification. Use for implementation changes rather than prose-only work.
+description: Maintain PQ-CP-ABE native and FFI contracts, Python or WASM APIs, Vault behavior, document signatures and user profiles with compatibility-aware verification. Use for implementation changes and compiling or running C/C++, Python and JavaScript consumers rather than prose-only work.
 ---
 
 # Maintain SDK contracts
@@ -17,6 +17,12 @@ Read the root `AGENTS.md`, then the contract pages for the affected feature:
 | PDF, CMS, certificates, key formats and profiles | Relevant guides in `docs/post-quantum-digital-signature/` |
 | Replay admission | `docs/post-quantum-digital-signature/replay-protection.md`, `examples/python/ciphertext_replay_guard.py` |
 | Vault | `docs/integrations/vault.md`, `plugins/vault/README.md`, relevant `plugins/vault/docs/` guide |
+
+## Build and run consumers
+
+For a beginner using a downloaded SDK without rebuilding it, start with [Use a prebuilt native SDK](references/use-prebuilt-sdk.md). It covers MSVC static/shared consumers, MinGW-w64 DLL consumers, Unix linking and runtime deployment, including the unvalidated GNU/static combination.
+
+For native static/shared linking, Python wheel/editable runtime loading, Node/npm, browser assets or source WASM builds, read [Build and run SDK consumers](references/build-and-run.md). It includes portable commands and the Windows static-core/CIRCL runtime distinction. Follow only the route needed for the current task.
 
 ## Trace before changing
 

@@ -8,6 +8,16 @@ npm install @wanthinnn/pq-cp-abe
 
 **Documentation:** [WASM SDK guide](https://wanthinnn.github.io/pq-cp-abe/bindings/wasm/) · [API reference](https://wanthinnn.github.io/pq-cp-abe/bindings/wasm/api/) · [CLI and build](https://wanthinnn.github.io/pq-cp-abe/bindings/wasm/cli/).
 
+## AI coding assistant skill
+
+```sh
+npx @wanthinnn/pq-cp-abe agent-kit export ./my-project
+```
+
+This creates a version-matched `.agents/skills/pqabe-sdk-usage/` in the selected
+project without initializing WASM. Existing skills are never overwritten and
+installation does not modify agent settings. See the [agent kit guide](https://wanthinnn.github.io/pq-cp-abe/sdk/agent-kit/).
+
 ## Quick start
 
 For a complete runnable workflow, follow [Attribute-based file encryption in JavaScript](https://wanthinnn.github.io/pq-cp-abe/bindings/wasm/encrypt-files/).

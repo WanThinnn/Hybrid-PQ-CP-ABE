@@ -2,6 +2,8 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -32,15 +34,18 @@ class ReleasePackageTests(unittest.TestCase):
     def test_wasm_manifest_contains_all_shipped_binding_modules(self):
         source = ROOT / "bindings/wasm"
         modules = {path.relative_to(source).as_posix() for path in source.rglob("*.mjs")}
-        modules -= {"cli.mjs", "selftest.mjs"}
+        # CLI-only modules are staged under bindings/wasm by the npm packager.
+        modules -= {"cli.mjs", "selftest.mjs", "agent-kit.mjs"}
         self.assertFalse(modules - set(PACKAGE.WASM_FILES),
                          f"Missing WASM release modules: {sorted(modules - set(PACKAGE.WASM_FILES))}")
 
     def test_wasm_archive_preserves_every_runtime_file(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
+            shutil.copytree(ROOT / "agent-kit", root / "agent-kit")
             inputs = [f"lib/wasm/{name}" for name in PACKAGE.WASM_FILES]
-            inputs += ["include/hybrid_pq_cp_abe/version.h", "LICENSE", "NOTICE.md", "VERSION",
+            inputs += [f"include/hybrid_pq_cp_abe/{name}" for name in PACKAGE.PUBLIC_HEADERS]
+            inputs += ["LICENSE", "NOTICE.md", "VERSION",
                        "bindings/wasm/README.md", "bindings/ffi/circl/go.mod",
                        "go/LICENSE", "go/PATENTS"]
             for name in inputs:
@@ -54,6 +59,9 @@ class ReleasePackageTests(unittest.TestCase):
             archive = root / "package.zip"
             PACKAGE.write_archive(package, archive)
             with zipfile.ZipFile(archive) as zipped:
+                self.assertIn("package/agent-kit/skills/pqabe-sdk-usage/SKILL.md", zipped.namelist())
+                manifest = json.loads(zipped.read("package/agent-kit/manifest.json"))
+                self.assertEqual(manifest["sdk_version"], (package / "VERSION").read_text().strip())
                 for name in PACKAGE.WASM_FILES:
                     self.assertEqual(zipped.read(f"package/lib/wasm/{name}"),
                                      (root / "lib/wasm" / name).read_bytes())
@@ -88,6 +96,7 @@ class ReleasePackageTests(unittest.TestCase):
             self.assertEqual((package / "licenses/rust/hcpabe-rabe-ffi-0.1.0/SDK-LICENSE").read_text(), "SDK license text")
 
     def fixture(self, root, target):
+        shutil.copytree(ROOT / "agent-kit", root / "agent-kit")
         core, dependencies = PACKAGE.required_outputs(target)
         names = [f"build/artifacts/{target}/{name}" for name in core]
         names += [f"build/deps/{target}/lib/{name}" for name in dependencies]
@@ -95,7 +104,10 @@ class ReleasePackageTests(unittest.TestCase):
             "cryptopp/aes.h", "rabe/rabe_ffi.h", "liboqs/oqs/oqs.h",
             "circl/circl_ffi.h", "circl/cpabe_tkn20.h",
             "covercrypt/covercrypt_ffi.h", "pqc-underskrift/pqc_underskrift_ffi.h")]
-        names += ["include/hybrid_pq_cp_abe/hybrid-pq-cp-abe.h", "include/hybrid_pq_cp_abe/version.h",
+        names += [f"include/hybrid_pq_cp_abe/{name}" for name in PACKAGE.PUBLIC_HEADERS]
+        # Build-only files must not leak into consumer archives.
+        names += ["include/hybrid_pq_cp_abe/common-utils.h", "include/private/fixture.h",
+                  f"build/deps/{target}/lib/cryptopp/vendor-library.a",
                   "LICENSE", "NOTICE.md", "README.md", "VERSION"]
         for name in names:
             path = root / name
@@ -109,16 +121,22 @@ class ReleasePackageTests(unittest.TestCase):
                 self.fixture(root, target)
                 package = root / "package"
                 PACKAGE.stage_package(root, package, target)
+                self.assertEqual(json.loads((package / "agent-kit/manifest.json").read_text())["sdk_version"], VERSION)
+                self.assertTrue((package / "agent-kit/skills/pqabe-sdk-usage/references/native.md").is_file())
                 core, dependencies = PACKAGE.required_outputs(target)
                 for name in core:
                     folder = "bin" if name in {"pq-cp-abe", "pq-cp-abe.exe"} else "lib"
                     self.assertTrue((package / folder / name).is_file())
-                for name in dependencies:
-                    self.assertTrue((package / "lib/deps" / name).is_file())
-                self.assertTrue((package / "include/liboqs/oqs/oqs.h").is_file())
+                self.assertFalse((package / "lib/deps").exists())
+                headers = {p.relative_to(package / "include").as_posix()
+                           for p in (package / "include").rglob("*") if p.is_file()}
+                self.assertEqual(headers, {f"hybrid_pq_cp_abe/{name}" for name in PACKAGE.PUBLIC_HEADERS})
+                expected_libraries = {name for name in core if name not in {"pq-cp-abe", "pq-cp-abe.exe"}}
                 if target == "windows":
+                    expected_libraries |= {"libcircl_ffi.dll", "libcircl_ffi.lib"}
                     self.assertTrue((package / "bin/libcircl_ffi.dll").is_file())
                     self.assertTrue((package / "lib/libcircl_ffi.dll").is_file())
+                self.assertEqual({p.name for p in (package / "lib").iterdir()}, expected_libraries)
 
     def test_dev_version_is_packaged_without_overwriting_stable_version(self):
         for target, arch in PACKAGE.TARGETS:
@@ -130,6 +148,40 @@ class ReleasePackageTests(unittest.TestCase):
                     PACKAGE.stage_package(root, root / "package", target)
                 self.assertEqual((root / "package/VERSION").read_text().strip(), "6.2.1-beta")
                 self.assertEqual((root / "VERSION").read_text().strip(), VERSION)
+
+    def test_public_headers_compile_without_vendor_include_paths(self):
+        compilers = [(shutil.which("gcc"), "c", "c11"), (shutil.which("g++"), "cpp", "c++17")]
+        if not all(compiler for compiler, _, _ in compilers):
+            self.skipTest("GCC and G++ required for standalone C/C++ header checks")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            headers = root / "source/include/hybrid_pq_cp_abe"
+            headers.mkdir(parents=True)
+            for name in PACKAGE.PUBLIC_HEADERS:
+                content = ('#define HCPABE_LIB_VERSION "0.0.0-test"\n' if name == "version.h"
+                           else (ROOT / "include/hybrid_pq_cp_abe" / name).read_text(encoding="utf-8"))
+                (headers / name).write_text(content, encoding="utf-8")
+            PACKAGE.stage_public_headers(root / "source", root / "sdk/include/hybrid_pq_cp_abe")
+            # A consumer includes only the umbrella, but must see every public API.
+            declarations = "\n".join((headers / name).read_text(encoding="utf-8")
+                                     for name in PACKAGE.PUBLIC_HEADERS)
+            functions = sorted(set(re.findall(
+                r"^\s*LIB_API[ \t]+[^;{}]*?\b([A-Za-z_]\w*)\s*\(",
+                declarations, re.MULTILINE)))
+            self.assertTrue(functions, "Expected exported public functions")
+            program = ('#include "hybrid_pq_cp_abe/hybrid-pq-cp-abe.h"\n'
+                       '#ifndef HCPABE_LIB_VERSION\n#error Missing SDK version\n#endif\n'
+                       'int main(void) {\n'
+                       + "\n".join(f"    (void)&{name};" for name in functions)
+                       + '\n    return 0;\n}\n')
+            for compiler, extension, standard in compilers:
+                with self.subTest(language=extension):
+                    source = root / f"consumer.{extension}"
+                    source.write_text(program, encoding="utf-8")
+                    result = subprocess.run([compiler, f"-std={standard}", "-fsyntax-only",
+                                             "-I", str(root / "sdk/include"), str(source)],
+                                            capture_output=True, text=True, timeout=30)
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
 
