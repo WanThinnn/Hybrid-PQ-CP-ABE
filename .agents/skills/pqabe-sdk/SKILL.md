@@ -5,6 +5,8 @@ description: Maintain PQ-CP-ABE native and FFI contracts, Python or WASM APIs, V
 
 # Maintain SDK contracts
 
+Resolve source paths from the repository root containing `AGENTS.md`. Use the current host's shell and configured tools. Command examples use `rtk`; if it is unavailable and the session does not require it, omit `rtk proxy` (or `rtk` for direct wrappers). `python` means a compatible interpreter in the selected environment; use `python3` where appropriate. No personal machine configuration is required.
+
 Read the root `AGENTS.md`, then the contract pages for the affected feature:
 
 | Change | Starting references |

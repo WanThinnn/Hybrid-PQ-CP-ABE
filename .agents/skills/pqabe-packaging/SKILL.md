@@ -5,6 +5,8 @@ description: Maintain this project's native or WASM build configuration, depende
 
 # Maintain builds and packages
 
+Resolve source paths from the repository root containing `AGENTS.md`. Use the current host's shell and configured tools. Command examples use `rtk`; if it is unavailable and the session does not require it, omit `rtk proxy` (or `rtk` for direct wrappers). `python` means a compatible interpreter in the selected environment; use `python3` where appropriate. No personal machine configuration is required.
+
 Read `AGENTS.md`, `docs/native/build.md` and `docs/project/releases.md`. Inspect the affected Makefile, builder, packager and workflow before editing. For artifact consumption, trace `scripts/prepare-sdk-input.py`; for archive layout, trace `scripts/package-release.py` and the binding's staging/packaging helper.
 
 ## Separate check/test from publication

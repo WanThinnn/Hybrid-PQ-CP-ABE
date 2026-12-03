@@ -5,6 +5,8 @@ description: Maintain this project's canonical Markdown, technical references, s
 
 # Maintain PQ-CP-ABE documentation
 
+Resolve source paths from the repository root containing `AGENTS.md`. Use the current host's shell and configured tools. Command examples use `rtk`; if it is unavailable and the session does not require it, omit `rtk proxy` (or `rtk` for direct wrappers). `python` means a compatible interpreter in the selected environment; use `python3` where appropriate. No personal machine configuration is required.
+
 Read the repository `AGENTS.md`. Paths below are relative to the library root unless a working directory is specified.
 
 ## Find the maintained source
@@ -32,12 +34,12 @@ For source snippets, use the root offline check:
 rtk proxy python tests/test_doc_examples.py
 ```
 
-From `pq-cp-abe-web/`, use its existing virtual environment (Windows examples below; POSIX uses `.venv/bin/python`):
+From the website checkout, select its Python environment. A library-only clone may not contain this separate repo; report website checks as unavailable instead of assuming a personal path. Prefer an existing environment. If setup is needed for the requested website work, use that checkout's `requirements-docs.txt`. Windows environments normally use `.venv/Scripts/python.exe`; POSIX uses `.venv/bin/python`. Activate the environment or use its resolved interpreter path. The commands below assume the selected environment is active:
 
 ```powershell
-rtk proxy .venv/Scripts/python.exe scripts/sync_docs.py
-rtk proxy .venv/Scripts/python.exe -m zensical build
-rtk proxy .venv/Scripts/python.exe scripts/check_links.py
+rtk proxy python scripts/sync_docs.py
+rtk proxy python -m zensical build
+rtk proxy python scripts/check_links.py
 ```
 
 Run relevant script tests when navigation, versions, mirrors or generators change, for example `scripts/test_sdk_navigation.py`, `scripts/test_doc_versions.py` and `scripts/test_links.py`, with the same interpreter. The navigation test imports `tomllib`, so use Python 3.11+ rather than assuming the default Python suffices. Avoid installing/upgrading packages merely for prose edits when a working environment exists.

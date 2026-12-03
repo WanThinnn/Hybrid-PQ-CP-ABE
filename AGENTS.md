@@ -1,14 +1,15 @@
 # Project instructions
 
-Applies to this repository. Keep the user's current request as the scope of work.
+Applies to this repository on any supported host. Keep the user's current request as the scope of work. Resolve repository-relative paths from the directory containing this file, regardless of the checkout's name, drive or user account.
 
 ## Commands and workspace boundaries
 
-- Follow `C:/Users/WanThinnn/.codex/RTK.md`. Prefix shell commands with `rtk`; use `rtk proxy <command>` when raw output is needed.
+- These instructions are self-contained; no personal home-directory configuration is required. When `rtk` is available, prefix shell commands with it and use `rtk proxy <command>` for raw output. Otherwise run the underlying command directly. Do not install RTK just to follow these instructions. An explicit command policy supplied by the current user/session takes precedence.
+- Detect the current OS, shell and available interpreters/toolchains. Use repository-relative paths and the host's actual environment; do not assume a particular drive, username, virtual environment or developer-tool installation directory.
 - Treat `vendor/` as read-only unless the user explicitly requests a vendor change. Exclude it from recursive edits, formatting, punctuation replacement, cleanup and dependency updates. Reading vendor code for diagnosis is allowed.
 - Preserve existing working-tree changes. Review diffs before undoing anything; revert only changes made for the current task.
 - Avoid repository-wide replacement by default. Identify the authored source files first. Exclude generated output, dependencies, virtual environments, caches and nested repositories unless they are part of the request.
-- `pq-cp-abe-web/` is a separate Git repository. Inspect its status/diff independently. Local documentation work does not authorize commits, pushes, tags, publication or deployment.
+- If present, `pq-cp-abe-web/` is a separate Git repository. Inspect its status/diff independently. If absent, complete applicable source-doc checks and report website validation as unavailable; use another checkout only when its location is known. Do not assume every clone includes it. Local documentation work does not authorize commits, pushes, tags, publication or deployment.
 - Do not expose `.env`, private keys, passwords, tokens or real user profiles in logs, examples or screenshots. Use synthetic fixtures for tests.
 - Keep builds incremental. Do not run `make clean`, `make clean-deps`, vendor refresh or remove build output merely to start a routine task.
 
@@ -30,7 +31,7 @@ Check implementation, declarations and current tests when a document and runtime
 ## Documentation conventions
 
 - Keep maintained explanations in canonical source files, not generated `pq-cp-abe-web/docs/` or `site/`. The sync script also imports binding/Vault guides, release notes and published benchmark data; fix their source when generated wording is wrong.
-- Public docs use English; communicate with this user in Vietnamese. Use `-` instead of the Unicode em dash (U+2014) in authored prose. This style preference does not authorize rewriting third-party documents.
+- Public docs use English; respond in the current user's language (Vietnamese for the current conversation). Use `-` instead of the Unicode em dash (U+2014) in authored prose. This style preference does not authorize rewriting third-party documents.
 - Keep `title` and `icon: lucide/...` frontmatter appropriate to each page. Navigation groups derive their icon from the first page. Use useful alt text for images and accurate screenshot captions.
 - Match the Technical background navigation: overview, post-quantum explanation, scheme comparison and benchmarks at `docs/architecture/`; theory under `theory-and-standards/`; libraries, applications and the CPQA detail under `applications-and-implementations/`. Demo images live in `docs/architecture/img/`.
 - Keep the SDK Documentation hub at `docs/sdk/README.md`. Main Python/JavaScript tutorials use the object APIs; functional APIs remain in references and compatibility workflows. Keep examples alongside their guide rather than duplicating implementations across example landing pages.
