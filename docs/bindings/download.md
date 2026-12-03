@@ -1,12 +1,14 @@
 ---
 title: Download SDK
-description: Download stable PQ-CP-ABE SDK releases or beta builds for Windows, Linux and macOS.
+description: Install the Python or JavaScript SDK with pip or npm, or download prebuilt native SDKs and beta artifacts.
 icon: lucide/download
 ---
 
-# Download a prebuilt native SDK
+# Download and install the SDK
 
-For most users, downloading a prebuilt SDK is faster than building the native library from source.
+Choose the installation method for your language. Python and JavaScript users
+can install the published package directly; the native ZIPs below provide
+headers, libraries and the native CLI for C/C++ integration or standalone use.
 
 ## Stable release
 
@@ -23,6 +25,26 @@ Choose the package for your platform. These links point directly to the archive,
 [:lucide-download: **macOS 12+ · Intel**](https://github.com/WanThinnn/Hybrid-PQ-CP-ABE/releases/latest){ .md-button .pq-download-button data-platform="macos" data-arch="x86_64" }
 
 </div>
+
+!!! tip "Using Python or JavaScript? Install the package directly"
+    **Python:** install the package with pip. On a supported OS/CPU, the wheel
+    already includes the native runtime; no separate SDK ZIP or compiler is needed.
+
+    ```sh
+    python -m pip install pq-cp-abe
+    ```
+
+    **JavaScript / TypeScript:** install the npm package, which includes the
+    JavaScript and WebAssembly runtime files.
+
+    ```sh
+    npm install @wanthinnn/pq-cp-abe
+    ```
+
+    Continue with the [Python guide](python/README.md) or
+    [JavaScript / WASM guide](wasm/README.md) for initialization and examples.
+    These commands install published packages. For a beta distributed only as
+    an Actions artifact, see [Beta builds](#beta-builds) below.
 
 ## Beta builds
 
