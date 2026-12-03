@@ -152,7 +152,7 @@ jobs:
         id: msys2
         with:
           msystem: MINGW64
-          install: make mingw-w64-x86_64-gcc mingw-w64-x86_64-ninja
+          install: make mingw-w64-x86_64-gcc mingw-w64-x86_64-ninja mingw-w64-x86_64-openssl
 
       - name: Expose Windows Make and CGO compiler
         if: runner.os == 'Windows'
@@ -246,16 +246,18 @@ jobs:
           brew install --force-bottle openssl@3
           echo "$(brew --prefix openssl@3)/bin" >> "$GITHUB_PATH"
 
-      - name: Install OpenSSL binary for Windows tests
+      - name: Select MSYS2 OpenSSL binary for Windows tests
         if: runner.os == 'Windows'
         shell: pwsh
+        env:
+          MSYS_ROOT: ${{ steps.msys2.outputs.msys2-location }}
         run: |
-          choco upgrade openssl --yes --no-progress
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $opensslBin = Join-Path $env:ProgramFiles 'OpenSSL\bin'
+          $opensslBin = Join-Path $env:MSYS_ROOT 'mingw64\bin'
           if (-not (Test-Path (Join-Path $opensslBin 'openssl.exe'))) {
-            throw 'OpenSSL binary was not installed at the expected location.'
+            throw 'MSYS2 OpenSSL binary was not installed at the expected location.'
           }
+          & (Join-Path $opensslBin 'openssl.exe') version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "$opensslBin" >> $env:GITHUB_PATH
 
       - name: Check OpenSSL PBMAC1 support
