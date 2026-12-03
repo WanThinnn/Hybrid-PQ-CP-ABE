@@ -103,6 +103,7 @@ test:
 	node tests/wasm/cli.mjs
 	node tests/wasm/signatures.mjs
 	node tests/wasm/key-formats.mjs
+	node tests/wasm/offline-pki.mjs
 	node tests/wasm/signature-negative.mjs
 	node tests/wasm/document-facade.mjs
 	node tests/wasm/user-keys.mjs

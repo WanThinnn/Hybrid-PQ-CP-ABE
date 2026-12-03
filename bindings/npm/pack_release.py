@@ -151,6 +151,8 @@ def main():
                         str(consumer / "node_modules" / name / "lib/wasm/loader.mjs")], cwd=consumer, check=True)
         subprocess.run(["node", str(ROOT / "tests/wasm/key-formats.mjs"),
                         str(consumer / "node_modules" / name / "lib/wasm/loader.mjs")], cwd=consumer, check=True)
+        subprocess.run(["node", str(ROOT / "tests/wasm/offline-pki.mjs"),
+                        str(consumer / "node_modules" / name / "lib/wasm/loader.mjs")], cwd=consumer, check=True)
         subprocess.run(["node", str(ROOT / "tests/wasm/document-facade.mjs"),
                         str(consumer / "node_modules" / name / "lib/wasm/loader.mjs")], cwd=consumer, check=True)
         subprocess.run(["node", str(ROOT / "tests/wasm/user-keys.mjs"),

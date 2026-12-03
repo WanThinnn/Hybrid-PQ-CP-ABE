@@ -48,8 +48,11 @@ class UnifiedTestTarget(unittest.TestCase):
 
         self.assertIn("tests/wasm/runtime-exports.mjs", wasm)
         self.assertIn("tests/wasm/key-formats.mjs", wasm)
+        self.assertIn("tests/wasm/offline-pki.mjs", wasm)
         self.assertIn("tests/wasm/key-formats.mjs", package)
+        self.assertIn("tests/wasm/offline-pki.mjs", package)
         self.assertIn("tests/wasm/key-formats.mjs", npm_package)
+        self.assertIn("tests/wasm/offline-pki.mjs", npm_package)
         self.assertIn("tests/cpp/cryptopp_dll_runtime_test.cpp", release)
         self.assertIn("native-signature-interop-v", release)
         self.assertIn("build/tmp/pdf-signature-native.json", release)
