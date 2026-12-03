@@ -72,6 +72,7 @@ jobs:
         run: |
           python -m pip install PyYAML
           python tests/test_workflow_compatibility.py
+          VERSION_FILE=VERSION-DEV python tests/test_version_header.py
           python tests/test_sdk_input.py
           python tests/test_password_file_readers.py
           python tests/test_unified_test_target.py

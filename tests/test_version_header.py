@@ -22,11 +22,14 @@ class VersionHeaderTests(unittest.TestCase):
             shutil.copy2(ROOT / 'scripts/linux-hardening.py', root / 'scripts/linux-hardening.py')
             header = root / 'include/hybrid_pq_cp_abe/version.h'
             header.parent.mkdir(parents=True)
+            # This fixture changes VERSION itself; the caller's CI selection
+            # must not redirect Make to a file absent from the temporary repo.
+            env = dict(os.environ, VERSION_FILE='VERSION')
             for version in ('6.0.0', '6.1.2-test'):
                 (root / 'VERSION').write_text(version + '\n')
                 if header.exists():
                     os.utime(header, (1, 1))
-                result = subprocess.run([MAKE, 'include/hybrid_pq_cp_abe/version.h'], cwd=root,
+                result = subprocess.run([MAKE, 'include/hybrid_pq_cp_abe/version.h'], cwd=root, env=env,
                                         capture_output=True, text=True, timeout=30)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertIn(f'#define HCPABE_LIB_VERSION "{version}"', header.read_text())
