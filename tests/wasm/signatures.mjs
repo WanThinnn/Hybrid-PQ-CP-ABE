@@ -71,11 +71,32 @@ try {
   assert.equal(api.verifyPdf({pdf:signed,expectedCertificate:cert}),87);
 } finally { root.close(); leaf.close(); }
 const nativeFile = new URL('../../build/tmp/pdf-signature-native.json',import.meta.url);
-if(existsSync(nativeFile)) for(const entry of JSON.parse(readFileSync(nativeFile,'utf8'))) {
-  assert.equal(api.verifyPdf({pdf:new Uint8Array(Buffer.from(entry.pdf,'base64')),
-    expectedCertificate:new Uint8Array(Buffer.from(entry.certificate,'base64'))}),entry.algorithm);
+const requireNativeInterop = process.env.HCPABE_REQUIRE_NATIVE_INTEROP === '1';
+let nativeInterop = false;
+if(existsSync(nativeFile)) {
+  const fixture = JSON.parse(readFileSync(nativeFile,'utf8'));
+  const version = sdk.getVersion();
+  const algorithms = fixture?.records?.map(entry => entry.algorithm);
+  const expectedAlgorithms = [0,1,2,3,44,65,87];
+  const compatible = fixture?.version === version && fixture?.producer === 'native' &&
+    Array.isArray(fixture.records) && JSON.stringify(algorithms) === JSON.stringify(expectedAlgorithms);
+  if(compatible) {
+    for(const entry of fixture.records) {
+      assert.equal(api.verifyPdf({pdf:new Uint8Array(Buffer.from(entry.pdf,'base64')),
+        expectedCertificate:new Uint8Array(Buffer.from(entry.certificate,'base64'))}),entry.algorithm);
+    }
+    nativeInterop = true;
+  } else if(requireNativeInterop) {
+    throw new Error(`Native interoperability fixture is missing, stale, or incomplete for ${version}`);
+  } else {
+    console.log(`SKIP stale native interchange fixture: expected native/${version}`);
+  }
+} else if(requireNativeInterop) {
+  throw new Error('Native interoperability fixture is required but missing');
 }
 mkdirSync(new URL('../../build/tmp/', import.meta.url), { recursive: true });
-writeFileSync(new URL('../../build/tmp/pdf-signature-wasm.json',import.meta.url),JSON.stringify(interoperability));
-console.log('PASS WASM signatures: seven algorithms, CSR, PDF, profiles, both server modes, migration, trust and native interoperability');
+writeFileSync(new URL('../../build/tmp/pdf-signature-wasm.json',import.meta.url),JSON.stringify({
+  version:sdk.getVersion(),producer:'wasm',records:interoperability,
+}));
+console.log(`PASS WASM signatures: seven algorithms, CSR, PDF, profiles, both server modes, migration and trust; native interoperability ${nativeInterop ? 'PASS' : 'SKIPPED'}`);
 function empty(){return new Uint8Array();}

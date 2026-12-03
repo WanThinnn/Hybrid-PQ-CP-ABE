@@ -30,6 +30,7 @@ class UnifiedTestTarget(unittest.TestCase):
         for required in ("test_modern_api.py", "test_oop.py", "test_cli_61.py", "test_offline_pki.py"):
             self.assertIn(f'"{required}"', native_runner)
         self.assertIn('"tests/test_signature_cli_native.py"', native_runner)
+        self.assertIn('"tests/signature_acceptance.py"', native_runner)
         self.assertIn('"--password-file"', native_cli)
         self.assertIn('"signature_export_pkcs12"', native_cli)
 
@@ -50,6 +51,10 @@ class UnifiedTestTarget(unittest.TestCase):
         self.assertIn("tests/wasm/key-formats.mjs", package)
         self.assertIn("tests/wasm/key-formats.mjs", npm_package)
         self.assertIn("tests/cpp/cryptopp_dll_runtime_test.cpp", release)
+        self.assertIn("native-signature-interop-v", release)
+        self.assertIn("build/tmp/pdf-signature-native.json", release)
+        self.assertIn("needs: [license-compliance, build]", release)
+        self.assertIn("HCPABE_REQUIRE_NATIVE_INTEROP", release)
         self.assertIn("'--password-file'", wasm_cli)
         self.assertIn("'signature_export_pkcs12'", wasm_cli)
 

@@ -272,6 +272,14 @@ jobs:
           HCPABE_REQUIRE_OPENSSL_TESTS: '1'
         run: make tests -j4
 
+      - name: Upload native signature interoperability fixture
+        if: matrix.platform == 'linux' && matrix.arch == 'x86_64'
+        uses: actions/upload-artifact@v7
+        with:
+          name: native-signature-interop-v${{ needs.license-compliance.outputs.version }}
+          path: build/tmp/pdf-signature-native.json
+          if-no-files-found: error
+
       - name: Test Markdown C17 example against the packaged SDK
         shell: bash
         env:
@@ -308,7 +316,7 @@ jobs:
           if-no-files-found: error
 
   build-wasm:
-    needs: license-compliance
+    needs: [license-compliance, build]
     name: Build WebAssembly SDK on Linux
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -343,11 +351,17 @@ jobs:
           "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSDK_VERSION"
           rustup toolchain install nightly --profile minimal --component rust-src
 
+      - name: Download native signature interoperability fixture
+        uses: actions/download-artifact@v8
+        with:
+          name: native-signature-interop-v${{ needs.license-compliance.outputs.version }}
+          path: build/tmp
+
       - name: Build, package and test the extracted WebAssembly SDK
+        env:
+          HCPABE_REQUIRE_NATIVE_INTEROP: '1'
         run: |
           source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
-
-
           make wasm -j4
           make wasm-test
           python -m unittest discover -s tests -p test_release_package.py

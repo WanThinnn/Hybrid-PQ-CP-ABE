@@ -7,7 +7,7 @@ import random
 import statistics
 import time
 
-from pq_cp_abe import SignatureKey, SignatureAlgorithm, verify_document, AbeError
+from pq_cp_abe import SignatureKey, SignatureAlgorithm, verify_document, AbeError, get_version
 
 ROOT=Path(__file__).resolve().parents[1]
 pdf=(ROOT/'vendor/pqc-underskrift/tests/fixtures/sample.pdf').read_bytes()
@@ -36,10 +36,17 @@ for algorithm in SignatureAlgorithm:
             except AbeError:pass
             else:raise AssertionError('truncated certificate accepted')
 out=ROOT/'build/tmp';out.mkdir(parents=True,exist_ok=True)
-(out/'pdf-signature-native.json').write_text(json.dumps(records),encoding='utf-8')
+version=get_version()
+(out/'pdf-signature-native.json').write_text(json.dumps({
+    'version':version,'producer':'native','records':records,
+}),encoding='utf-8')
 (out/'signature-benchmark-native.json').write_text(json.dumps(measurements,indent=2),encoding='utf-8')
 other=out/'pdf-signature-wasm.json'
 if other.exists():
-    for record in json.loads(other.read_text()):
-        assert int(verify_document(base64.b64decode(record['pdf']),base64.b64decode(record['certificate'])))==record['algorithm']
+    fixture=json.loads(other.read_text())
+    if fixture.get('version')==version and fixture.get('producer')=='wasm':
+        for record in fixture.get('records',[]):
+            assert int(verify_document(base64.b64decode(record['pdf']),base64.b64decode(record['certificate'])))==record['algorithm']
+    else:
+        print(f'SKIP stale WASM interchange fixture: {other}')
 print('PASS native measurements (3 iterations/algorithm), covered-byte mutations, truncated certificates and available WASM interchange')

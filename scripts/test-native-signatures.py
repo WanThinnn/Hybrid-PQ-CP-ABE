@@ -62,6 +62,8 @@ def main():
                         "-p", pattern, "-v"], cwd=ROOT, env=env, check=True)
     subprocess.run([sys.executable, str(ROOT / "tests/test_signature_cli_native.py"), str(cli)],
                    cwd=ROOT, env=env, check=True)
+    subprocess.run([sys.executable, str(ROOT / "tests/signature_acceptance.py")],
+                   cwd=ROOT, env=env, check=True)
 
 
 if __name__ == "__main__":
