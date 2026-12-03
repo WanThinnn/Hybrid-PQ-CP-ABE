@@ -44,8 +44,8 @@ flowchart LR
     KEY["🔑 Attribute private key"]
 
     CHECK{"Do the key attributes<br/>satisfy the policy?"}
-    DEC["🔓 Yes — decrypt<br/>Recover the data key<br/>and plaintext"]
-    DENY["⛔ No — access denied"]
+    DEC["🔓 Yes - decrypt<br/>Recover the data key<br/>and plaintext"]
+    DENY["⛔ No - access denied"]
 
     OWNER --> DATA
     DATA --> ENC

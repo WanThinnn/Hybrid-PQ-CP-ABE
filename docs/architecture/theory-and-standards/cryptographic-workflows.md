@@ -81,7 +81,7 @@ flowchart TD
 
 ### Four-step lifecycle
 
-**Step 1 — Setup**
+**Step 1 - Setup**
 
 The trusted authority initializes the CP-ABE system.
 
@@ -122,7 +122,7 @@ MSK
 
 The `MSK` must never be given to normal users.
 
-**Step 2 — KeyGen**
+**Step 2 - KeyGen**
 
 The authority receives a user's attributes:
 
@@ -178,7 +178,7 @@ role:admin AND department:security
 
 unless the construction explicitly permits it.
 
-**Step 3 — Encrypt**
+**Step 3 - Encrypt**
 
 The encryptor chooses an access policy:
 
@@ -277,7 +277,7 @@ random symmetric key K
         └── AES-GCM encrypt actual data
 ```
 
-**Step 4 — Decrypt**
+**Step 4 - Decrypt**
 
 The decryptor has:
 
@@ -1623,7 +1623,7 @@ flowchart TD
     %% STEP 1
     %% ============================================================
 
-    subgraph STEP1["STEP 1 — SETUP"]
+    subgraph STEP1["STEP 1 - SETUP"]
 
         CFG["Dimensions + attributes<br/>EncryptionHint = PostQuantum"]
 
@@ -1651,7 +1651,7 @@ flowchart TD
     %% STEP 2
     %% ============================================================
 
-    subgraph STEP2["STEP 2 — USER KEY GENERATION"]
+    subgraph STEP2["STEP 2 - USER KEY GENERATION"]
 
         USERAP["User Access Policy / Attributes"]
 
@@ -1676,7 +1676,7 @@ flowchart TD
     %% STEP 3
     %% ============================================================
 
-    subgraph STEP3["STEP 3 — POST-QUANTUM ENCAPSULATION"]
+    subgraph STEP3["STEP 3 - POST-QUANTUM ENCAPSULATION"]
 
         ENCPOL["Encryption Policy"]
 
@@ -1725,7 +1725,7 @@ flowchart TD
     %% STEP 4
     %% ============================================================
 
-    subgraph STEP4["STEP 4 — POST-QUANTUM DECAPSULATION"]
+    subgraph STEP4["STEP 4 - POST-QUANTUM DECAPSULATION"]
 
         USK --> DUSK["Load user right secrets"]
         ENCOUT --> DX["Parse XEnc"]
@@ -2024,7 +2024,7 @@ XEnc
 
 Therefore the CoverCrypt adapter uses `Kcc` to encrypt `R`.
 
-**AES-GCM layer 1 — CoverCrypt adapter**
+**AES-GCM layer 1 - CoverCrypt adapter**
 
 The adapter performs:
 
@@ -2076,7 +2076,7 @@ KCC1 frame
 
 This AES-GCM layer belongs to the **project adapter**, not to the Post-Quantum CoverCrypt primitive described above.
 
-**AES-GCM layer 2 — payload**
+**AES-GCM layer 2 - payload**
 
 After the CoverCrypt adapter has protected `R`, the common library core derives:
 

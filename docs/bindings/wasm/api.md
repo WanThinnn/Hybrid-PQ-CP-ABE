@@ -80,7 +80,7 @@ For AC17 (FAME) and TKN20 use `scheme: Scheme.AC17` or `Scheme.TKN20`, or constr
 
 CoverCrypt uses ML-KEM-768 in its post-quantum component. It rejects other `parameterSet` values; the separate `MlKem` primitive supports more variants.
 
-## Functional facade — compatibility/reference
+## Functional facade - compatibility/reference
 
 Access the functional API through `instance.api` for existing integrations or
 Emscripten-FS helpers without an object equivalent. New in-memory workflows

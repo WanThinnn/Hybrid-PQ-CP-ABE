@@ -95,7 +95,7 @@ The attribute method uses the native environment mode for the newly added attrib
 | `KeyPair` | `public_key: bytes`, `secret_key: bytes` |
 | `KemEncapsulation` | `ciphertext: bytes`, `shared_secret: bytes` |
 
-## Functional operations — compatibility/reference { #functional-operations }
+## Functional operations - compatibility/reference { #functional-operations }
 
 Use this section when maintaining a functional integration or when a file helper
 has no class equivalent. For new in-memory application workflows, prefer the
@@ -195,7 +195,7 @@ loading a different DLL. Older libraries can still serve their existing APIs.
 | `update_detached`, `update_legacy_ciphertext` | Verify old data, then create a new embedded signature |
 | `UserProfile` | Separate ABE and user signing keys; native protected directory |
 
-**6.2.1-beta — source build only:** `export_pkcs8` / `from_pkcs8` exchange DER
+**6.2.1-beta - source build only:** `export_pkcs8` / `from_pkcs8` exchange DER
 keys with optional password encryption; `export_pkcs12` / `from_pkcs12` exchange
 one identity and additional certificates. `from_pkcs12` returns `Pkcs12Identity`
 with `key`, `certificate`, `certificates`, `close()` and a context manager.

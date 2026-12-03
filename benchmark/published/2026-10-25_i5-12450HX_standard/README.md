@@ -1,4 +1,4 @@
-# Published Benchmark — 2026-10-25
+# Published Benchmark - 2026-10-25
 
 This directory contains a reproducible benchmark snapshot for Hybrid PQ-CP-ABE Library v5.2.0.
 
@@ -17,11 +17,11 @@ This directory contains a reproducible benchmark snapshot for Hybrid PQ-CP-ABE L
 
 ## Included artifacts
 
-- `report.md` — methodology, environment, summary tables, and interpretation notes.
-- `summary.csv` — aggregated median/mean/p95/p99/CV statistics.
-- `raw_samples.csv` — every recorded timing sample; no outlier removal.
-- `benchmark_results.json` — machine-readable benchmark metadata and aggregate records.
-- `charts/` — publication-ready benchmark figures.
+- `report.md` - methodology, environment, summary tables, and interpretation notes.
+- `summary.csv` - aggregated median/mean/p95/p99/CV statistics.
+- `raw_samples.csv` - every recorded timing sample; no outlier removal.
+- `benchmark_results.json` - machine-readable benchmark metadata and aggregate records.
+- `charts/` - publication-ready benchmark figures.
 
 ## Scope
 

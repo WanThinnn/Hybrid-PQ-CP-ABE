@@ -17,10 +17,10 @@ mode; AC17 (FAME) and TKN20 remain classical schemes.
 
 - [Encrypt files with CP-ABE](encrypt-files.md): a complete report workflow with successful and denied access.
 - [Compare AC17 (FAME), TKN20 and CoverCrypt](../../architecture/scheme-comparison.md): select the backend and KEM mode.
-- [Build from source](build.md) — native runtime, editable installation and platform wheels.
-- [API reference](api.md) — object/functional methods, parameters, return types, exceptions and standalone cryptographic primitives.
-- [Python CLI and file operations](cli.md) — named flags, signed workflows, CoverCrypt configuration and file naming.
-- [Automatic API documentation](api-generation.md) — generate class/function docs from type annotations and docstrings.
+- [Build from source](build.md) - native runtime, editable installation and platform wheels.
+- [API reference](api.md) - object/functional methods, parameters, return types, exceptions and standalone cryptographic primitives.
+- [Python CLI and file operations](cli.md) - named flags, signed workflows, CoverCrypt configuration and file naming.
+- [Automatic API documentation](api-generation.md) - generate class/function docs from type annotations and docstrings.
 - [Native format and parameters](../../native/parameters.md) · [Architecture and access policies](../../architecture/README.md) · [Building from source](../../native/build.md).
 
 ## Install
@@ -46,7 +46,7 @@ python -c "import pq_cp_abe; print(pq_cp_abe.__file__)"
 
 An editable installation updates Python code as you edit it. **It does not rebuild native libraries.** In source checkouts, `pq_cp_abe/_native/__init__.py` first looks for packaged `pq_cp_abe/_libs/`, then the repository's `lib/` fallback. If you rebuild a native binary, verify which library the Python process loads. On Windows, v6.2 uses `libcircl_ffi.dll` beside the main DLL; the v6.1 `libcpabe_tkn20.dll` binary alias is no longer packaged.
 
-## Quick start — CoverCrypt with in-memory keys
+## Quick start - CoverCrypt with in-memory keys
 
 ~~~python
 from pq_cp_abe import KemMode, PqCpAbe
@@ -67,7 +67,7 @@ assert abe.decrypt(user_key, encrypted) == b"Confidential report"
 
 The object defaults to `Scheme.COVERCRYPT` and `KemMode.HYBRIDIZED`. When using CoverCrypt, supply a dimensions JSON object or set `HCPABE_COVERCRYPT_CONFIG` to an existing JSON file before constructing the object. The object snapshots configuration at construction.
 
-## Agency signed-payload encryption — ML-DSA { #signed-encryption-ml-dsa }
+## Agency signed-payload encryption - ML-DSA { #signed-encryption-ml-dsa }
 
 ~~~python
 from pq_cp_abe import KemMode, MlDsaParameterSet, PqCpAbe

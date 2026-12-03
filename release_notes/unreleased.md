@@ -1,4 +1,4 @@
-# Unreleased — Vault authority integration
+# Unreleased - Vault authority integration
 
 - Store large authorities as bounded immutable chunks with a final manifest
   commit, while retaining readers for original and retired CPQA storage formats.

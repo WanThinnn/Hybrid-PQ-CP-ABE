@@ -20,6 +20,13 @@ independent adoption evidence or a conformance certification.
 The following screenshots show the CPQA demo interface. They illustrate the
 application workflow; they are not security-test results or deployment guarantees.
 
+#### Application home page
+
+![CPQA home page with login, document navigation and admin panel entry points](../img/image.png){ loading=lazy }
+
+The home page introduces the application and provides entry points for signing
+in, browsing documents and opening the administration panel.
+
 #### Administration dashboard
 
 ![CPQA dashboard with user, policy and document summaries](../img/image-2.png){ loading=lazy }

@@ -18,9 +18,9 @@ optional ML-DSA signing.
 
 - [Attribute-based file encryption](encrypt-files.md): a complete Node.js example and browser file-handling notes.
 - [Compare AC17 (FAME), TKN20 and CoverCrypt](../../architecture/scheme-comparison.md): select the backend and KEM mode.
-- [Build from source](build.md) — Emscripten, Rust and Go toolchains, commands and deployment artifacts.
-- [API reference](api.md) — objects, functional methods, enums, primitives, return values, errors.
-- [CLI and build guide](cli.md) — host files, signed workflows, source builds and publishing.
+- [Build from source](build.md) - Emscripten, Rust and Go toolchains, commands and deployment artifacts.
+- [API reference](api.md) - objects, functional methods, enums, primitives, return values, errors.
+- [CLI and build guide](cli.md) - host files, signed workflows, source builds and publishing.
 - [Architecture and schemes](../../architecture/README.md) · [Native parameters and wire format](../../native/parameters.md).
 - [WASM toolchain instructions](../../../bindings/wasm/README.md).
 
@@ -88,7 +88,7 @@ console.log(bytes.length);
 
 The npm command-line launcher uses Node.js to explicitly bridge files on the real host filesystem. See the [CLI guide](cli.md).
 
-## Browser example — sign a PDF locally
+## Browser example - sign a PDF locally
 
 Serve the matching WASM distribution over HTTP(S), preserving the relative
 module, WASM and Go runtime assets. This example uses the distribution's

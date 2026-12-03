@@ -153,7 +153,7 @@ Tools Command Prompt for all native `make` commands.**
     cd /d D:\path\to\Hybrid-PQ-CP-ABE
     ```
 
-    **Check only** — report missing tools without installing or generating an
+    **Check only** - report missing tools without installing or generating an
     activation script:
 
     ```cmd
@@ -168,7 +168,7 @@ Tools Command Prompt for all native `make` commands.**
     after check-only. Configure can discover tools in its child process that are
     not yet on the parent cmd's `PATH`; in that case, generate activation below.
 
-    **Install missing tools and generate activation** — use this when setup or
+    **Install missing tools and generate activation** - use this when setup or
     activation is needed:
 
     ```cmd

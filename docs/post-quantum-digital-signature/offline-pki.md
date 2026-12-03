@@ -6,7 +6,7 @@ description: Default PKCS#8 signing keys, password-protected PKCS#12 identities 
 
 # Key exchange and offline CRLs
 
-!!! warning "6.2.1-beta — source build only"
+!!! warning "6.2.1-beta - source build only"
     These APIs, CLI commands and default PKCS#8 persistence belong to
     **6.2.1-beta**. Clone the updated source and build the native library and/or
     WASM runtime with its matching bindings. The public **6.2.0 SDK does not
