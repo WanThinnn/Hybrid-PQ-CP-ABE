@@ -3,6 +3,9 @@ ARG VAULT_RUNTIME_BASE=ubuntu:24.04
 FROM ${VAULT_RUNTIME_BASE}
 ARG VAULT_VERSION=2.0.4
 ARG TARGETARCH
+# Minimal Ubuntu images have no CA bundle to bootstrap APT over HTTPS.
+# Copy only public trust roots; Ubuntu's ca-certificates package takes over below.
+COPY --from=alpine:3.23 /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 # GitHub-hosted Docker builds may time out reaching Ubuntu mirrors on HTTP/80.
 # Ubuntu 24.04 uses deb822 sources; APT supports HTTPS without curl.
 RUN if [ -f /etc/apt/sources.list.d/ubuntu.sources ]; then \
