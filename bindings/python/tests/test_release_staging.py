@@ -1,5 +1,6 @@
 """Network-free regression tests of release downloader and wheel staging."""
 import hashlib
+import os
 import importlib.util
 import io
 from pathlib import Path
@@ -33,6 +34,9 @@ def mock_release(include_circl=True, include_notices=True):
 
 class ReleaseStagingTests(unittest.TestCase):
     def setUp(self):
+        selection = patch.dict(os.environ, {"VERSION_FILE": "VERSION"})
+        selection.start()
+        self.addCleanup(selection.stop)
         self.tmp = tempfile.TemporaryDirectory(prefix="staging-tests-")
         self.addCleanup(self.tmp.cleanup)
         root = Path(self.tmp.name)
@@ -99,6 +103,19 @@ class ReleaseStagingTests(unittest.TestCase):
         (stage.ROOT / "VERSION").write_text("../invalid", encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "VERSION"):
             stage.release_version()
+
+    def test_stages_dev_sdk_artifact_without_release_download(self):
+        (stage.ROOT / "VERSION-DEV").write_text("9.8.8-beta\n", encoding="utf-8")
+        with patch.dict(os.environ, {"VERSION_FILE": "VERSION-DEV"}):
+            name, payload, sums = mock_release()
+            assets = stage.ROOT / "assets"
+            assets.mkdir()
+            (assets / name).write_bytes(payload)
+            (assets / "SHA256SUMS.txt").write_bytes(sums)
+            with patch.object(stage, "download") as download:
+                stage.stage("windows", "x86_64", assets)
+            download.assert_not_called()
+        self.assertEqual((stage.ROOT / "VERSION").read_text().strip(), "9.8.7")
 
 
 if __name__ == "__main__":

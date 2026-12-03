@@ -24,7 +24,7 @@ class CovercryptDemoTests(unittest.TestCase):
         for text in ('Usage: pq-cp-abe <command>', 'HCPABE_COVERCRYPT_CONFIG', 'HCPABE_COVERCRYPT_MODE',
                      'scripts/covercrypt-demo.json', '.env', '--aes-bits', '--ml-dsa'):
             self.assertIn(text, help.stdout)
-        version = (ROOT / 'VERSION').read_text().strip()
+        version = (ROOT / os.environ.get('VERSION_FILE', 'VERSION')).read_text().strip()
         self.assertEqual(self.call('--version').stdout.strip(), f'Hybrid PQ-CP-ABE Library v{version}')
 
     def test_missing_configuration_has_an_actionable_error(self):

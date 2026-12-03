@@ -1,10 +1,23 @@
 name: Build Python Wheels
+run-name: "${{ inputs.publish && 'Publish Python wheels' || 'Test Python artifacts only' }} (${{ inputs.macos12_backfill && 'macOS 12 backfill' || inputs.version_file || 'VERSION' }})"
 
 on:
   workflow_dispatch:
     inputs:
+      version_file:
+        description: "Version source (VERSION-DEV is for artifacts only; ignored for macOS 12 backfill)"
+        required: true
+        type: choice
+        options:
+          - VERSION
+          - VERSION-DEV
+        default: VERSION-DEV
+      sdk_run_id:
+        description: "Successful release.yml run ID at the same commit (required for VERSION-DEV; blank uses GitHub Release)"
+        type: string
+        default: ''
       publish:
-        description: "Publish wheels to PyPI and attach the corresponding GitHub Release assets"
+        description: "false = build/test artifacts only; true = publish to PyPI AND attach assets to GitHub Release"
         required: true
         type: boolean
         default: false
@@ -15,10 +28,11 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 env:
   MACOS12_BACKFILL_TAG: v6.0.2
-  VERSION_FILE: VERSION
+  VERSION_FILE: ${{ inputs.version_file || 'VERSION' }}
 
 jobs:
   wheels:
@@ -49,16 +63,18 @@ jobs:
         with:
           python-version: ${{ matrix.platform == 'macos' && '3.14' || '3.12' }}
 
-      - name: Check release tag and VERSION
-        shell: bash
-        run: |
-          python -c "from pathlib import Path; v=Path('VERSION').read_text().strip(); assert v and not v.startswith('v'); print('GitHub Release: v'+v)"
+      - name: Download and verify the selected native SDK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SDK_RUN_ID: ${{ inputs.sdk_run_id }}
+          PUBLISH: ${{ inputs.publish }}
+        run: python scripts/prepare-sdk-input.py --platform ${{ matrix.platform }} --arch ${{ matrix.arch }}
 
       - name: Test release downloader validation (offline)
         run: python -m unittest discover -s bindings/python/tests -p test_release_staging.py -v
 
-      - name: Download verified native GitHub Release
-        run: python bindings/python/stage_native.py --platform ${{ matrix.platform }} --arch ${{ matrix.arch }}
+      - name: Stage verified native SDK
+        run: python bindings/python/stage_native.py --platform ${{ matrix.platform }} --arch ${{ matrix.arch }} --asset-dir build/sdk-input
 
       - name: Test current C ABI declarations and the 35-export legacy baseline
         run: python -m unittest discover -s bindings/python/tests -p test_public_exports.py -v
@@ -236,6 +252,7 @@ jobs:
           - {runner: macos-15, arch: arm64}
     env:
       MACOSX_DEPLOYMENT_TARGET: '12.0'
+      VERSION_FILE: VERSION
       GOTOOLCHAIN: local
       PQ_CP_ABE_WHEEL_ARCH: ${{ matrix.arch }}
     steps:
@@ -350,7 +367,7 @@ jobs:
   attach-macos12-native:
     name: Add the native macOS 12 SDKs to GitHub Release
     needs: macos12-artifacts
-    if: ${{ inputs.macos12_backfill && inputs.publish }}
+    if: ${{ inputs.macos12_backfill && inputs.publish == true }}
     runs-on: ubuntu-24.04
     concurrency:
       group: macos12-native-backfill
@@ -411,7 +428,7 @@ jobs:
   publish-macos12:
     name: Add the two macOS 12 wheels to PyPI
     needs: [macos12-artifacts, attach-macos12-native]
-    if: ${{ inputs.macos12_backfill && inputs.publish }}
+    if: ${{ inputs.macos12_backfill && inputs.publish == true }}
     runs-on: ubuntu-24.04
     environment:
       name: pypi

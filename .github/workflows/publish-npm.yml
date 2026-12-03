@@ -1,18 +1,33 @@
 name: Build npm Package
+run-name: "${{ inputs.publish && 'Publish npm package' || 'Test npm artifact only' }} (${{ inputs.version_file || 'VERSION' }})"
 
 on:
   workflow_dispatch:
     inputs:
+      version_file:
+        description: "Version source (VERSION-DEV is for artifacts only)"
+        required: true
+        type: choice
+        options:
+          - VERSION
+          - VERSION-DEV
+        default: VERSION-DEV
+      sdk_run_id:
+        description: "Successful release.yml run ID at the same commit (required for VERSION-DEV; blank uses GitHub Release)"
+        type: string
+        default: ''
       publish:
-        description: Publish the tested package to npm
+        description: "false = build/test artifact only; true = publish the tested package to npm"
+        required: true
         type: boolean
         default: false
 
 permissions:
   contents: read
+  actions: read
 
 env:
-  VERSION_FILE: VERSION
+  VERSION_FILE: ${{ inputs.version_file || 'VERSION' }}
 
 jobs:
   pack:
@@ -34,25 +49,21 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Download the WASM release ZIP
+      - name: Download and verify the selected WASM SDK
         id: release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          version="$(tr -d '\r\n' < VERSION)"
-          archive="libhybrid-pq-cp-abe_wasm_v${version}.zip"
-          gh release download "v$version" --repo "$GITHUB_REPOSITORY" \
-            --pattern "$archive" --pattern SHA256SUMS.txt --dir "$RUNNER_TEMP/wasm-release"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "archive=$archive" >> "$GITHUB_OUTPUT"
+          SDK_RUN_ID: ${{ inputs.sdk_run_id }}
+          PUBLISH: ${{ inputs.publish }}
+        run: python scripts/prepare-sdk-input.py --platform wasm
 
       - name: Verify, pack and test
         env:
           ARCHIVE: ${{ steps.release.outputs.archive }}
         run: |
           python3 bindings/npm/pack_release.py \
-            --archive "$RUNNER_TEMP/wasm-release/$ARCHIVE" \
-            --checksums "$RUNNER_TEMP/wasm-release/SHA256SUMS.txt"
+            --archive "build/sdk-input/$ARCHIVE" \
+            --checksums "build/sdk-input/SHA256SUMS.txt"
 
       - name: Test CLI password handling and offline PKI ABI source
         run: |
@@ -67,7 +78,7 @@ jobs:
 
   publish:
     needs: pack
-    if: ${{ inputs.publish }}
+    if: ${{ inputs.publish == true }}
     runs-on: ubuntu-24.04
     environment: npm
     permissions:

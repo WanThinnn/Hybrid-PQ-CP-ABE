@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Stage native binaries from a verified GitHub Release, never a local build.
+"""Stage native binaries from a checksum-verified release or SDK build artifact.
 
-The root VERSION selects the immutable release tag. SHA256SUMS.txt must match
+VERSION_FILE selects the SDK version (default VERSION). SHA256SUMS.txt must match
 the exact archive bytes before any runtime file is installed into the package.
 """
 import argparse
@@ -32,7 +32,7 @@ def normalized_arch():
     return {"amd64": "x86_64", "aarch64": "arm64", "x64": "x86_64"}.get(machine, machine)
 
 def release_version():
-    version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+    version = (ROOT / os.environ.get("VERSION_FILE", "VERSION")).read_text(encoding="utf-8").strip()
     import re
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:[a-zA-Z0-9.+-]*)?", version):
         raise ValueError(f"Unsafe or invalid root VERSION: {version!r}")
@@ -60,7 +60,7 @@ def checksums(data):
         result[name] = digest.lower()
     return result
 
-def stage(platform_name, arch):
+def stage(platform_name, arch, asset_dir=None):
     if (platform_name, arch) not in TARGETS:
         raise ValueError(f"Unsupported platform/architecture: {platform_name}/{arch}")
     if platform.system() != SYSTEM[platform_name] or normalized_arch() != arch:
@@ -71,11 +71,13 @@ def stage(platform_name, arch):
     label = "win" if platform_name == "windows" else platform_name
     archive_name = f"libhybrid-pq-cp-abe_{label}_{arch}_v{version}.zip"
     base = f"{RELEASE_BASE}/v{version}"
-    expected = checksums(download(f"{base}/SHA256SUMS.txt", 200_000))
+    expected = checksums((asset_dir / "SHA256SUMS.txt").read_bytes() if asset_dir is not None
+                         else download(f"{base}/SHA256SUMS.txt", 200_000))
     if archive_name not in expected:
         raise ValueError(f"SHA256SUMS.txt does not include {archive_name}")
 
-    raw = download(f"{base}/{archive_name}", 500_000_000)
+    raw = ((asset_dir / archive_name).read_bytes() if asset_dir is not None
+           else download(f"{base}/{archive_name}", 500_000_000))
     digest = hashlib.sha256(raw).hexdigest()
     if digest != expected[archive_name]:
         raise ValueError(f"SHA-256 mismatch for {archive_name}")
@@ -137,15 +139,16 @@ def stage(platform_name, arch):
             shutil.move(str(staged_notices), str(license_dir))
 
     for name in required:
-        print(f"Staged GitHub Release v{version}: {PACKAGE / name}")
+        print(f"Staged verified SDK v{version}: {PACKAGE / name}")
     return [PACKAGE / name for name in required]
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--platform", required=True, choices=sorted(EXT))
     parser.add_argument("--arch", required=True, choices=["x86_64", "arm64"])
+    parser.add_argument("--asset-dir", type=Path, help="Downloaded SDK artifact directory with SHA256SUMS.txt")
     args = parser.parse_args()
-    stage(args.platform, args.arch)
+    stage(args.platform, args.arch, args.asset_dir)
 
 if __name__ == "__main__":
     main()

@@ -8,8 +8,52 @@ Pushing a `v*` tag or publishing a GitHub Release builds and tests Windows x64
 (MSVC), Linux x86_64, macOS Intel, and macOS Apple Silicon on native runners.
 A separate Linux job builds the WebAssembly SDK and runs the Node.js smoke
 suite against the extracted ZIP. The release attaches all four native SDK
-ZIPs, the Linux Vault ZIP, the WASM ZIP, and `SHA256SUMS.txt` after every check
-passes. A manual workflow run produces downloadable Actions artifacts.
+ZIPs, the WASM ZIP, and `SHA256SUMS.txt` after every check passes. Vault is built
+separately by **Build Vault Plugin**. A manual workflow run produces downloadable
+Actions artifacts.
+
+## Manual builds without publishing
+
+1. Run **Release Library** (`release.yml`) from the desired branch or tag. Choose
+   `version_file=VERSION` or `VERSION-DEV` (the default). Manual runs only upload
+   artifacts; they do not create or attach a GitHub Release. The resulting ZIP
+   names and embedded `VERSION` use the selected file. Download the SDK ZIPs from
+   the run's **Artifacts** section.
+2. To build npm or Python packages, wait for that SDK run to succeed, then run
+   **Build npm Package** or **Build Python Wheels** from the same source commit.
+   Choose the same `version_file`, enter the SDK run's numeric `sdk_run_id`
+   (the number after `/actions/runs/` in its URL), and leave `publish=false`.
+   For Python, leave `macos12_backfill=false` for this normal build path.
+3. Download `npm-package` (`.tgz`) or `python-wheel-*` (`.whl`) from the package
+   run's **Artifacts** section. No GitHub Release, npm publication, or PyPI
+   publication is needed.
+
+SDK artifacts include `SHA256SUMS.txt`. Package builds check the source workflow,
+successful run status, source commit, ZIP checksum, and embedded version before
+using them. `VERSION-DEV` requires `sdk_run_id` and cannot be published. A stable
+`VERSION` build may leave `sdk_run_id` blank to use the existing GitHub Release.
+The historical macOS 12 backfill always uses its fixed tag and `VERSION`.
+
+## Publishing
+
+Use the CLI release helper to publish the SDK to GitHub: pushing its `v*` tag
+triggers `release.yml`. Its manual Actions dispatch is always an artifact-only
+test build.
+
+For the other build workflows, `publish` defaults to **false**. In that mode
+they build, test, and upload Actions artifacts only. They never create a GitHub
+Release, append release assets, or publish to npm/PyPI. Setting **true** opts
+into the corresponding publishing jobs after successful verification:
+
+| Workflow | `publish=false` (check/test) | `publish=true` (real publication) |
+| --- | --- | --- |
+| Build npm Package | Tested `.tgz` artifact | Publish the tested `.tgz` to npm |
+| Build Python Wheels | Tested `.whl` artifacts | Publish wheels to PyPI and attach them to the existing GitHub Release |
+| Build Vault Plugin | Tested plugin ZIP artifact | Attach the verified ZIP to the existing GitHub Release |
+
+Selecting `VERSION` alone does not publish anything. `VERSION-DEV` is for
+check/test artifacts and is rejected for normal publishing jobs. The docs
+examples workflow only runs checks and has no publishing jobs.
 
 After the GitHub Release is available, manually run **Build Python Wheels**
 from a ref whose `VERSION` matches that release. With `publish=false`, the

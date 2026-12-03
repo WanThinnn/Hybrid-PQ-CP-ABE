@@ -23,6 +23,12 @@ NPM_SPEC.loader.exec_module(NPM)
 
 
 class ReleasePackageTests(unittest.TestCase):
+    def setUp(self):
+        # These fixtures provide VERSION; do not inherit the CI build selection.
+        selection = patch.dict(os.environ, {"VERSION_FILE": "VERSION"})
+        selection.start()
+        self.addCleanup(selection.stop)
+
     def test_wasm_manifest_contains_all_shipped_binding_modules(self):
         source = ROOT / "bindings/wasm"
         modules = {path.relative_to(source).as_posix() for path in source.rglob("*.mjs")}
@@ -113,6 +119,17 @@ class ReleasePackageTests(unittest.TestCase):
                 if target == "windows":
                     self.assertTrue((package / "bin/libcircl_ffi.dll").is_file())
                     self.assertTrue((package / "lib/libcircl_ffi.dll").is_file())
+
+    def test_dev_version_is_packaged_without_overwriting_stable_version(self):
+        for target, arch in PACKAGE.TARGETS:
+            with self.subTest(target=target, arch=arch), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                self.fixture(root, target)
+                (root / "VERSION-DEV").write_text("6.2.1-beta\n", encoding="utf-8")
+                with patch.dict(os.environ, {"VERSION_FILE": "VERSION-DEV"}):
+                    PACKAGE.stage_package(root, root / "package", target)
+                self.assertEqual((root / "package/VERSION").read_text().strip(), "6.2.1-beta")
+                self.assertEqual((root / "VERSION").read_text().strip(), VERSION)
 
 
 

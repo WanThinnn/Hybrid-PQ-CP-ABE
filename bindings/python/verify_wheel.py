@@ -12,9 +12,10 @@ import textwrap
 import zipfile
 
 from stage_native import REQUIRED_NOTICES
+from packaging.version import Version
 
 ROOT = Path(__file__).resolve().parents[2]
-VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+VERSION = (ROOT / os.environ.get("VERSION_FILE", "VERSION")).read_text(encoding="utf-8").strip()
 EXTENSION = {"win32": "dll", "linux": "so", "darwin": "dylib"}[sys.platform]
 
 
@@ -71,7 +72,9 @@ def verify(wheel_path: Path):
             from pq_cp_abe._native import abe_lib, _lib_path
 
             expected_version = sys.argv[1]
-            assert abe.__version__ == expected_version, (abe.__version__, expected_version)
+            # Wheel metadata normalizes 6.2.1-beta to 6.2.1b0; the native ABI
+            # retains the exact version string from the selected source file.
+            assert abe.__version__ == sys.argv[2], (abe.__version__, sys.argv[2])
             actual_native_version = abe_lib.getVersion().decode()
             assert actual_native_version == expected_version, (
                 "Native binary mismatch", actual_native_version, expected_version
@@ -149,7 +152,7 @@ def verify(wheel_path: Path):
         env["PYTHONPATH"] = str(target)
         env["PYTHONNOUSERSITE"] = "1"
         subprocess.run(
-            [sys.executable, "-s", "-c", script, VERSION],
+            [sys.executable, "-s", "-c", script, VERSION, str(Version(VERSION))],
             cwd=folder, env=env, check=True,
         )
         # The wheel itself must support the same full self-test, with no

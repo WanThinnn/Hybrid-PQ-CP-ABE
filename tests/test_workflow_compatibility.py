@@ -10,6 +10,50 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class WorkflowCompatibility(unittest.TestCase):
+    def test_manual_builds_select_version_and_keep_artifacts(self):
+        for name in ("release.yml", "publish-npm.yml", "publish-pypi.yml", "publish-vault.yml"):
+            with self.subTest(workflow=name):
+                config = yaml.safe_load((ROOT / ".github/workflows" / name).read_text(encoding="utf-8"))
+                # PyYAML's YAML 1.1 loader reads the Actions key `on` as True.
+                inputs = config[True]["workflow_dispatch"]["inputs"]
+                self.assertEqual(inputs["version_file"]["options"], ["VERSION", "VERSION-DEV"])
+                self.assertEqual(inputs["version_file"]["default"], "VERSION-DEV")
+                if name != "release.yml":
+                    self.assertIs(inputs["publish"]["default"], False)
+                uploads = [step for job in config["jobs"].values() for step in job.get("steps", [])
+                           if step.get("uses", "").startswith("actions/upload-artifact@")]
+                self.assertTrue(uploads)
+                if name in ("publish-npm.yml", "publish-pypi.yml"):
+                    self.assertIn("sdk_run_id", inputs)
+                    self.assertEqual(config["permissions"]["actions"], "read")
+
+    def test_manual_sdk_build_does_not_publish_and_archives_use_selected_version(self):
+        config = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8"))
+        self.assertEqual(config["jobs"]["publish"]["if"], "github.event_name != 'workflow_dispatch'")
+        for job in ("build", "build-wasm"):
+            steps = config["jobs"][job]["steps"]
+            packaging = [step["run"] for step in steps
+                         if "scripts/package-release.py --" in step.get("run", "")]
+            self.assertTrue(packaging)
+            self.assertTrue(all('--version' in command and '$VERSION_FILE' in command
+                                for command in packaging))
+            upload = next(step for step in steps if step.get("with", {}).get("name", "").startswith("release-"))
+            self.assertIn("SHA256SUMS.txt", upload["with"]["path"])
+
+    def test_every_package_publishing_job_requires_explicit_true(self):
+        publishing = {
+            "publish-npm.yml": ("publish",),
+            "publish-pypi.yml": ("attach-wheels", "publish", "attach-macos12-native", "publish-macos12"),
+            "publish-vault.yml": ("attach",),
+        }
+        for workflow, jobs in publishing.items():
+            config = yaml.safe_load((ROOT / ".github/workflows" / workflow).read_text(encoding="utf-8"))
+            for name in jobs:
+                with self.subTest(workflow=workflow, job=name):
+                    job = config["jobs"][name]
+                    self.assertIn("inputs.publish == true", job["if"])
+                    self.assertTrue(job["needs"])
+
     def test_dependencies_outputs_and_local_commands_resolve(self):
         paths = list((ROOT / ".github/workflows").glob("*.yml"))
         self.assertTrue(paths)
