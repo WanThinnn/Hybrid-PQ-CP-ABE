@@ -1,3 +1,6 @@
+#ifndef CRYPTOPP_STRCIPHR_IMPL_H
+#define CRYPTOPP_STRCIPHR_IMPL_H
+// Crypto++ template-implementation unit; the body below is unchanged from 8.9.0.
 // strciphr.cpp - originally written and placed in the public domain by Wei Dai.
 
 #include "pch.h"
@@ -257,3 +260,5 @@ void CFB_DecryptionTemplate<BASE>::CombineMessageAndShiftRegister(byte *output, 
 NAMESPACE_END
 
 #endif
+
+#endif // CRYPTOPP_STRCIPHR_IMPL_H

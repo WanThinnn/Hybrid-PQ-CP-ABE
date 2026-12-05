@@ -7,7 +7,7 @@
 #include "stdcpp.h"
 #include "algebra.h"
 #include "polynomi.h"
-#include "polynomi.cpp"
+#include "../core/polynomi.cpp"
 
 NAMESPACE_BEGIN(CryptoPP)
 

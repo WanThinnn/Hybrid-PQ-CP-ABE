@@ -1,3 +1,6 @@
+#ifndef CRYPTOPP_ECCRYPTO_IMPL_H
+#define CRYPTOPP_ECCRYPTO_IMPL_H
+// Crypto++ template-implementation unit; the body below is unchanged from 8.9.0.
 // eccrypto.cpp - originally written and placed in the public domain by Wei Dai
 
 #include "pch.h"
@@ -838,3 +841,5 @@ void DL_PrivateKey_ECGDSA<EC>::DEREncodePrivateKey(BufferedTransformation &bt) c
 NAMESPACE_END
 
 #endif
+
+#endif // CRYPTOPP_ECCRYPTO_IMPL_H

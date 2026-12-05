@@ -7,7 +7,7 @@
 #include "integer.h"
 #include "algebra.h"
 #include "modarith.h"
-#include "algebra.cpp"
+#include "algebra_impl.h"
 
 NAMESPACE_BEGIN(CryptoPP)
 

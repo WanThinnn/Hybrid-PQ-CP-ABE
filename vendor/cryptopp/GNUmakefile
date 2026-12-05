@@ -1279,7 +1279,7 @@ CLEAN_OBJS := $(CLEAN_SRCS:.cpp=.o) $(CLEAN_SRCS:.cpp=.import.o) $(CLEAN_SRCS:.c
 # use of customary library flags, like -fPIC. Make will
 # ignore this assignment when CXXFLAGS is passed as an
 # argument to the make program: make CXXFLAGS="..."
-CPPFLAGS := $(strip $(CRYPTOPP_CPPFLAGS) $(CPPFLAGS))
+CPPFLAGS := $(strip -Iinclude $(CRYPTOPP_CPPFLAGS) $(CPPFLAGS))
 CXXFLAGS := $(strip $(CRYPTOPP_CXXFLAGS) $(CXXFLAGS))
 ASFLAGS  := $(strip $(CRYPTOPP_ASFLAGS)  $(ASFLAGS))
 LDFLAGS  := $(strip $(CRYPTOPP_LDFLAGS)  $(LDFLAGS))

@@ -1,3 +1,6 @@
+#ifndef CRYPTOPP_EPRECOMP_IMPL_H
+#define CRYPTOPP_EPRECOMP_IMPL_H
+// Crypto++ template-implementation unit; the body below is unchanged from 8.9.0.
 // eprecomp.cpp - originally written and placed in the public domain by Wei Dai
 
 #include "pch.h"
@@ -112,3 +115,5 @@ template <class T> T
 NAMESPACE_END
 
 #endif
+
+#endif // CRYPTOPP_EPRECOMP_IMPL_H

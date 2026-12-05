@@ -17,7 +17,7 @@ under `__POWERPC__`, as in the fork, for compatibility with existing Altivec
 detection. This patch does not replace Crypto++ 8.9.0 or change its license.
 
 Local security backports from cryptopp-modern 2026.12.0 source:
-- `src/pubkey/xed25519.cpp` and `include/cryptopp/xed25519.h`: Ed25519
+- `src/pubkey/xed25519.cpp` and `include/xed25519.h`: Ed25519
   canonical public keys, Ed25519-specific small-order rejection, strict
   signature input handling, and reset of verification accumulator state.
 - `src/pubkey/donna_32.cpp` and `src/pubkey/donna_64.cpp`: canonical public
@@ -29,10 +29,10 @@ Local security backports from cryptopp-modern 2026.12.0 source:
   (`S >= L`) in the NaCl verifier (upstream issue #1352).
 - `src/hash/blake2.cpp`: validate BLAKE2s/BLAKE2b digest size, keyed input,
   salt and personalization at runtime (GHSA-796q-fcgc-jpr9).
-- `include/cryptopp/elgamal.h`: reject oversized plaintext before encrypting
+- `include/elgamal.h`: reject oversized plaintext before encrypting
   (GHSA-9h6m-rc67-h3j9), and avoid writing plaintext to the caller on
   failed symmetric decryption (CVE-2024-28285 hardening component).
-- `include/cryptopp/pubkey.h`: ensure DSA/ECDSA signatures have nonzero r/s,
+- `include/pubkey.h`: ensure DSA/ECDSA signatures have nonzero r/s,
   retrying probabilistic signatures or rejecting invalid deterministic output
   (upstream issue #1342).
 - `src/pubkey/dsa.cpp`: reject malformed signature components, invalid P1363
@@ -42,7 +42,20 @@ Local security backports from cryptopp-modern 2026.12.0 source:
   and skip AuthenticateData calls on zero-length input.
 - `src/test/validat9.cpp`: upstream regression coverage for signature format
   conversion; `src/test/validat4.cpp`: selected GCM zero-tag regression cases.
-These patches retain the existing Crypto++ 8.9.0 API and source layout.
+These patches retain the Crypto++ 8.9.0 API and cryptographic behavior.
+
+Local source-layout migration (P0-P2): public/internal headers are flat under
+`include/*.h`, and implementation files are grouped under `src/*`.
+To preserve the conditional `CRYPTOPP_MANUALLY_INSTANTIATE_TEMPLATES` mode
+when only flat headers are installed, the original bodies of `algebra.cpp`,
+`eccrypto.cpp`, `eprecomp.cpp` and `strciphr.cpp` live exactly once in the
+corresponding `include/*_impl.h` headers. Their `src/*/*.cpp` files are
+thin compile wrappers; SDK header staging must install **all** `include/*.h`
+(including `*_impl.h`). Original implementation bodies are SHA-256 checked
+against `docs/plan/cryptopp-migrate/source-map.csv` by
+`scripts/cryptopp-p2-includes.py --verify`. This is a layout-only adaptation,
+not a replacement with the cryptopp-modern implementation. GNU Make/MSVC
+project source paths and SDK staging must still be updated in P3-P5.
 
 Local integration patch: `DoDllPowerUpSelfTest` supplies an expected module MAC
 only when FIPS compliance mode is enabled. The ordinary MSVC DLL runs

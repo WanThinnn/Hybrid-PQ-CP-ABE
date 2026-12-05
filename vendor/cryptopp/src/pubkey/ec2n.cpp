@@ -8,8 +8,8 @@
 #include "asn.h"
 #include "integer.h"
 #include "filters.h"
-#include "algebra.cpp"
-#include "eprecomp.cpp"
+#include "algebra_impl.h"
+#include "eprecomp_impl.h"
 
 ANONYMOUS_NAMESPACE_BEGIN
 

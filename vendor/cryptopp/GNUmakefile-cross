@@ -17,6 +17,7 @@ LINK_LIBRARY_PATH ?= ./
 
 # Default FLAGS if none were provided
 CPPFLAGS ?= -DNDEBUG
+CPPFLAGS += -Iinclude
 CXXFLAGS ?= -g2 -O3 -fPIC -pipe
 
 AR ?= ar

@@ -10,7 +10,7 @@
 #include "nbtheory.h"
 #include "modarith.h"
 #include "filters.h"
-#include "algebra.cpp"
+#include "algebra_impl.h"
 
 ANONYMOUS_NAMESPACE_BEGIN
 

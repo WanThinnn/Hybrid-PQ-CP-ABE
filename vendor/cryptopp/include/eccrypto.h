@@ -653,7 +653,7 @@ struct ECIES_P1363
 NAMESPACE_END
 
 #ifdef CRYPTOPP_MANUALLY_INSTANTIATE_TEMPLATES
-#include "eccrypto.cpp"
+#include "eccrypto_impl.h"
 #endif
 
 NAMESPACE_BEGIN(CryptoPP)
