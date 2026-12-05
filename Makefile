@@ -256,11 +256,11 @@ PFX_INTEROP_SRCS = tests/cpp/pfx_interop_test.cpp $(SECURITY_DIR)/keys/composite
 PFX_INTEROP_TEST = $(BUILD_DIR)/pfx-interop-test$(if $(filter windows,$(PLATFORM)),.exe,)
 COVERCRYPT_ENV_TEST = $(BUILD_DIR)/covercrypt-environment-test$(if $(filter windows,$(PLATFORM)),.exe,)
 .PHONY: test-pfx-interop test-security
-test-pfx-interop:
+test-pfx-interop: $(PFX_INTEROP_TEST)
 	@$(VERSION_PYTHON) scripts/check-build-artifacts.py "$(PFX_INTEROP_TEST)"
 	$(VERSION_PYTHON) tests/test_pfx_openssl_interop.py "$(PFX_INTEROP_TEST)"
 
-test-security: test-pfx-interop
+test-security: test-pfx-interop $(COVERCRYPT_ENV_TEST)
 	@$(VERSION_PYTHON) scripts/check-build-artifacts.py "$(COVERCRYPT_ENV_TEST)"
 	"$(COVERCRYPT_ENV_TEST)" "$(BUILD_DIR)/covercrypt-environment-fixture.json"
 	$(VERSION_PYTHON) tests/test_unified_test_target.py

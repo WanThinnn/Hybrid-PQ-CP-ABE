@@ -343,7 +343,10 @@ extern "C"
                 } else {
                     require(is_oid(type,bag_oid(3)) && certs.size()<17); Reader cb(sequence(value)); require(is_oid(cb.take(6),x509_oid()));
                     Reader cv(cb.take(0xa0)); cb.end(); auto cert=cv.take(4); cv.end(); Cert info; info.load(cert);
-                    for(const auto &old:certs) require(!equal(view(old),cert)); certs.push_back(cert.bytes());
+                    for(const auto &old:certs) {
+                        require(!equal(view(old),cert));
+                    }
+                    certs.push_back(cert.bytes());
                 }
             }
         }

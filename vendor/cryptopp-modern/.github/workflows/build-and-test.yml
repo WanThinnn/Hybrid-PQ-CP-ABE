@@ -1,0 +1,1416 @@
+name: Build and Test
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+    paths-ignore:
+      - '**.md'
+      - 'LICENSE'
+      - 'Readme.txt'
+
+jobs:
+  # =============================================================================
+  # CMake Builds
+  # =============================================================================
+
+  cmake-linux:
+    name: CMake Linux (GCC)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+    - uses: actions/checkout@v5
+
+    - name: Install Ninja
+      timeout-minutes: 10
+      run: sudo apt-get update && sudo apt-get install -y ninja-build
+
+    - name: Configure
+      run: cmake --preset=ci-linux -DCRYPTOPP_WERROR=ON
+
+    - name: Build
+      run: cmake --build build/ci-linux -j"$(nproc)"
+
+    - name: Run validation tests
+      run: ./build/ci-linux/cryptest.exe v
+
+    - name: Test HSS rebuild recovery
+      run: ./build/ci-linux/cryptopp-hss-recovery
+
+    - name: Test ML-DSA key state after allocation failures
+      run: ./build/ci-linux/cryptopp-mldsa-recovery
+
+    - name: Run test vectors
+      run: ./build/ci-linux/cryptest.exe tv all
+
+    - name: Check feature probes under -Werror (configure only)
+      run: |
+        # A -Werror in the incoming flags, plain, configuration-specific or
+        # oddly delimited, and quoted paths must not change the detected
+        # features, and the probe-only -w must not reach the library build.
+        mkdir -p "$RUNNER_TEMP/probe include" "$RUNNER_TEMP/probe -Werror include"
+        : > "$RUNNER_TEMP/probe -Werror include/header.h"
+        check() {
+          dir=$1; shift
+          cmake -S . -B "build/$dir" -DCRYPTOPP_BUILD_TESTING=OFF "$@" > /dev/null
+          for feature in SSE2 SSE41 AVX512; do
+            grep -q "^CRYPTOPP_HAVE_$feature:INTERNAL=1$" "build/$dir/CMakeCache.txt" \
+              || { echo "ERROR: $dir: $feature not detected"; exit 1; }
+          done
+          ninja -C "build/$dir" -t commands cryptopp > "build/$dir/commands.txt"
+          grep -q -- '-Werror' "build/$dir/commands.txt" \
+            || { echo "ERROR: $dir: -Werror missing from the build"; exit 1; }
+          if grep -q -- ' -w ' "build/$dir/commands.txt"; then
+            echo "ERROR: $dir: probe-only -w reached the build"; exit 1
+          fi
+        }
+        check probe-werror -G Ninja -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_CXX_FLAGS="-Wall -Werror"
+        check probe-config-werror -G Ninja -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_CXX_FLAGS=-Wall -DCMAKE_CXX_FLAGS_RELEASE="-O3 -DNDEBUG -Werror" \
+          -DCMAKE_TRY_COMPILE_CONFIGURATION=Release
+        check probe-multi-config -G "Ninja Multi-Config" \
+          -DCMAKE_CXX_FLAGS=-Wall -DCMAKE_CXX_FLAGS_DEBUG="-g -Werror"
+        check probe-quoted -G Ninja -DCMAKE_BUILD_TYPE=Release \
+          "-DCMAKE_CXX_FLAGS=-I\"$RUNNER_TEMP/probe include\" -Wall -Werror"
+        check probe-include -G Ninja -DCMAKE_BUILD_TYPE=Release \
+          "-DCMAKE_CXX_FLAGS=-include \"$RUNNER_TEMP/probe -Werror include/header.h\" -Wall -Werror"
+        check probe-tab -G Ninja -DCMAKE_BUILD_TYPE=Release \
+          "-DCMAKE_CXX_FLAGS=$(printf -- '-Wall\t-Werror')"
+        echo "feature probes OK"
+
+    - name: Check the AVX-512 probe fallback
+      run: |
+        # A compiler that fails the AVX-512 probe must get a clean fallback,
+        # not AVX-512 intrinsics compiled without -mavx512f. Seeding the
+        # cache entry skips the probe and records it as failed.
+        cmake -S . -B build/probe-no-avx512 -G Ninja -DCMAKE_BUILD_TYPE=Release \
+          -DCRYPTOPP_BUILD_TESTING=OFF -DCRYPTOPP_HAVE_AVX512=0 > /dev/null
+        ninja -C build/probe-no-avx512 -t commands cryptopp \
+          | grep -q -- '-DCRYPTOPP_DISABLE_AVX512=1' \
+          || { echo "ERROR: CRYPTOPP_DISABLE_AVX512 not defined after a failed probe"; exit 1; }
+        ninja -C build/probe-no-avx512 \
+          CMakeFiles/cryptopp.dir/src/hash/blake3.cpp.o \
+          CMakeFiles/cryptopp.dir/src/hash/blake3_avx512.cpp.o
+        echo "AVX-512 fallback OK"
+
+  cmake-linux-noavx:
+    name: CMake Linux (GCC, QEMU Nehalem)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+
+    steps:
+    - uses: actions/checkout@v5
+
+    - name: Install Ninja and QEMU
+      timeout-minutes: 10
+      run: sudo apt-get update && sudo apt-get install -y ninja-build qemu-user-static
+
+    - name: Configure
+      run: cmake --preset=ci-linux -DCRYPTOPP_WERROR=ON
+
+    - name: Build
+      run: cmake --build build/ci-linux -j"$(nproc)"
+
+    - name: Run validation tests on a CPU without AVX
+      run: |
+        # Nehalem has SSE4.2 but no AVX. Catch AVX instructions in
+        # code dispatched on SSE4.1 or lower.
+        qemu-x86_64-static -cpu Nehalem ./build/ci-linux/cryptest.exe v
+
+  cmake-linux-gcc14:
+    name: CMake Linux (GCC 14)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+    - uses: actions/checkout@v5
+
+    - name: Install GCC 14 and Ninja
+      timeout-minutes: 10
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y gcc-14 g++-14 ninja-build
+
+    - name: Configure (GCC 14)
+      env:
+        CC: gcc-14
+        CXX: g++-14
+      run: cmake --preset=ci-linux
+
+    - name: Build
+      run: cmake --build build/ci-linux -j"$(nproc)"
+
+    - name: Run validation tests
+      run: ./build/ci-linux/cryptest.exe v
+
+    - name: Run test vectors
+      run: ./build/ci-linux/cryptest.exe tv all
+
+  cmake-linux-clang19:
+    name: CMake Linux (Clang 19)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+    - uses: actions/checkout@v5
+
+    - name: Install Clang 19 and Ninja
+      timeout-minutes: 10
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y clang-19 ninja-build
+
+    - name: Check CPU features
+      run: |
+        echo "=== CPU Information ==="
+        lscpu | grep -E "Model name|Flags"
+        echo ""
+        echo "=== AVX512 Flags ==="
+        if grep -q avx512f /proc/cpuinfo; then
+          echo "AVX512F: SUPPORTED"
+        else
+          echo "AVX512F: NOT SUPPORTED"
+        fi
+
+    - name: Configure (Clang 19)
+      env:
+        CC: clang-19
+        CXX: clang++-19
+      run: cmake --preset=ci-linux
+
+    - name: Build
+      run: cmake --build build/ci-linux -j"$(nproc)"
+
+    - name: Run validation tests
+      run: ./build/ci-linux/cryptest.exe v
+
+    - name: Run test vectors
+      run: ./build/ci-linux/cryptest.exe tv all
+
+  cmake-macos:
+    name: CMake macOS (Clang)
+    runs-on: macos-latest
+    timeout-minutes: 30
+
+    steps:
+    - uses: actions/checkout@v5
+
+    - name: Install Ninja
+      timeout-minutes: 10
+      run: brew install ninja
+
+    - name: Configure
+      run: cmake --preset=ci-macos
+
+    - name: Build
+      run: cmake --build build/ci-macos -j"$(sysctl -n hw.ncpu)"
+
+    - name: Run validation tests
+      run: |
+        set -o pipefail
+        ./build/ci-macos/cryptest.exe v | tee cryptest-v.log
+
+    - name: Check Apple arm64 hardware feature detection
+      if: runner.arch == 'ARM64'
+      run: |
+        FEATURES=$(grep -o 'hasASIMD == .*' cryptest-v.log | head -1)
+        echo "$FEATURES"
+        # Every 64-bit Apple core implements these.
+        for f in hasASIMD hasAES hasPMULL hasSHA1 hasSHA2; do
+          echo "$FEATURES" | grep -q "$f == 1" || { echo "ERROR: $f not detected"; exit 1; }
+        done
+        # The optional extensions must agree with the OS. The first key that
+        # exists wins; the second names are the pre-macOS 12 spellings.
+        check() {
+          flag=$1; shift
+          expected=0
+          for key in "$@"; do
+            if value=$(sysctl -n "$key" 2>/dev/null); then expected=$value; break; fi
+          done
+          echo "$FEATURES" | grep -q "$flag == $expected" || { echo "ERROR: $flag disagrees with the kernel ($expected)"; exit 1; }
+        }
+        check hasCRC32 hw.optional.armv8_crc32
+        check hasSHA3 hw.optional.arm.FEAT_SHA3 hw.optional.armv8_2_sha3
+        check hasSHA512 hw.optional.arm.FEAT_SHA512 hw.optional.armv8_2_sha512
+
+    - name: Run test vectors
+      run: ./build/ci-macos/cryptest.exe tv all
+
+  cmake-windows:
+    name: CMake Windows (MSVC)
+    runs-on: windows-2022
+    timeout-minutes: 30
+
+    steps:
+    - uses: actions/checkout@v5
+
+    - name: Configure
+      run: cmake --preset=ci-windows
+
+    - name: Build
+      run: cmake --build build/ci-windows --config Release
+
+    - name: Run the test suite through CTest
+      run: ctest --test-dir build/ci-windows -C Release -V --no-tests=error
+
+  cmake-windows-arm64:
+    # ARM64 Windows host with the Visual Studio generator, covering issue #43:
+    # MASM (ml64) A1000 when the generator writes ASM objects under a source
+    # subdir. Builds for x64 (MASM active) and ARM64 (ASM disabled). The
+    # runner image moved to Visual Studio 2026 in September 2026, the
+    # toolset the reporter used.
+    name: CMake Windows ARM64 host (MSVC, ${{ matrix.target }})
+    runs-on: windows-11-arm
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [x64, ARM64]
+
+    steps:
+    - uses: actions/checkout@v5
+
+    - name: Configure (Visual Studio generator, ${{ matrix.target }} target)
+      run: cmake -S . -B build/ci-win-arm -G "Visual Studio 18 2026" -A ${{ matrix.target }} -DCRYPTOPP_BUILD_TESTING=ON
+
+    - name: Build
+      run: cmake --build build/ci-win-arm --config Release
+
+  cmake-no-asm:
+    name: CMake No-ASM (Pure C++)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+    - uses: actions/checkout@v5
+
+    - name: Install Ninja
+      timeout-minutes: 10
+      run: sudo apt-get update && sudo apt-get install -y ninja-build
+
+    - name: Configure (No ASM)
+      run: cmake --preset=no-asm
+
+    - name: Build
+      run: cmake --build build/no-asm -j"$(nproc)"
+
+    - name: Run validation tests
+      run: ./build/no-asm/cryptest.exe v
+
+    - name: Run test vectors
+      run: ./build/no-asm/cryptest.exe tv all
+
+  cmake-install:
+    name: CMake Install Test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+    - uses: actions/checkout@v5
+
+    - name: Install Ninja
+      timeout-minutes: 10
+      run: sudo apt-get update && sudo apt-get install -y ninja-build
+
+    - name: Configure
+      run: cmake --preset=install-test
+
+    - name: Build
+      run: cmake --build build/install-test -j"$(nproc)"
+
+    - name: Install
+      run: cmake --install build/install-test
+
+    - name: Verify installation
+      run: |
+        test -f build/install/lib/libcryptopp.a
+        test -d build/install/include/cryptopp
+        test -f build/install/include/cryptopp/aes.h
+        # Every header except validate.h and bench.h, which only serve cryptest, and the
+        # Windows resource.h.
+        test "$(ls include/cryptopp | grep -vxE 'validate\.h|bench\.h|resource\.h')" = "$(ls build/install/include/cryptopp)"
+        test -f build/install/lib/cmake/cryptopp-modern/cryptopp-modernConfig.cmake
+        # The default install ships cryptest and its data.
+        test -f build/install/bin/cryptest.exe
+        test -d build/install/share/cryptopp/TestData
+        test -d build/install/share/cryptopp/TestVectors
+        # Both pkg-config names must resolve and yield usable flags; the
+        # cryptopp-modern alias forwards to libcryptopp through Requires.
+        export PKG_CONFIG_PATH="$PWD/build/install/lib/pkgconfig"
+        pkg-config --exists libcryptopp
+        pkg-config --exists cryptopp-modern
+        pkg-config --cflags --libs libcryptopp
+        pkg-config --cflags --libs cryptopp-modern
+        test "$(pkg-config --libs cryptopp-modern)" = "$(pkg-config --libs libcryptopp)"
+        # A mismatched libcryptopp.pc earlier in the path must not satisfy the
+        # version-pinned alias; the lookup should fail rather than resolve to it.
+        mkdir -p "$RUNNER_TEMP/fakepc"
+        printf 'Name: libcryptopp\nDescription: mismatched\nVersion: 0.0.0\nCflags: -I/nonexistent\n' > "$RUNNER_TEMP/fakepc/libcryptopp.pc"
+        if PKG_CONFIG_PATH="$RUNNER_TEMP/fakepc:$PWD/build/install/lib/pkgconfig" pkg-config --exists cryptopp-modern; then
+          echo "ERROR: alias resolved through a mismatched libcryptopp.pc" >&2
+          exit 1
+        fi
+        ls -la build/install/include/cryptopp/ | head -20
+
+    - name: Verify install without cryptest
+      run: |
+        # Keep cryptest available for CTest but omit it from this install.
+        cmake build/install-test -DCRYPTOPP_INSTALL_CRYPTEST=OFF
+        cmake --install build/install-test --prefix build/install-notest
+        test -f build/install-notest/lib/libcryptopp.a
+        test ! -e build/install-notest/bin/cryptest.exe
+        test ! -e build/install-notest/share/cryptopp/TestData
+        test ! -e build/install-notest/share/cryptopp/TestVectors
+
+    - name: Verify cryptest-only install
+      run: |
+        # Install cryptest as a tool with CRYPTOPP_BUILD_TESTING disabled.
+        cmake build/install-test -DCRYPTOPP_BUILD_TESTING=OFF -DCRYPTOPP_INSTALL_CRYPTEST=ON
+        cmake --build build/install-test --target cryptest -j"$(nproc)"
+        cmake --install build/install-test --prefix build/install-tools
+        test -f build/install-tools/bin/cryptest.exe
+        test -d build/install-tools/share/cryptopp/TestData
+        test -d build/install-tools/share/cryptopp/TestVectors
+        cd "$RUNNER_TEMP"
+        "$GITHUB_WORKSPACE/build/install-tools/bin/cryptest.exe" v
+
+    - name: Test find_package integration
+      run: |
+        mkdir -p test-project && cd test-project
+        cat > CMakeLists.txt << 'EOF'
+        cmake_minimum_required(VERSION 3.20)
+        project(test-cryptopp)
+        find_package(cryptopp-modern REQUIRED)
+        add_executable(test-app main.cpp)
+        target_link_libraries(test-app PRIVATE cryptopp::cryptopp)
+        EOF
+        cat > main.cpp << 'EOF'
+        #include <cryptopp/sha.h>
+        #include <cryptopp/hex.h>
+        #include <cryptopp/filters.h>
+        #include <iostream>
+        int main() {
+            CryptoPP::SHA256 hash;
+            std::string digest;
+            CryptoPP::StringSource ss("test", true,
+                new CryptoPP::HashFilter(hash,
+                    new CryptoPP::HexEncoder(
+                        new CryptoPP::StringSink(digest))));
+            std::cout << "SHA256: " << digest << std::endl;
+            return 0;
+        }
+        EOF
+        cmake -B build -DCMAKE_PREFIX_PATH=${{ github.workspace }}/build/install
+        cmake --build build
+        ./build/test-app
+
+  cmake-shared:
+    name: CMake Shared Library Test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+    - uses: actions/checkout@v5
+
+    - name: Install Ninja
+      timeout-minutes: 10
+      run: sudo apt-get update && sudo apt-get install -y ninja-build
+
+    - name: Configure (shared, tests on)
+      run: >
+        cmake -S . -B build/shared -G Ninja
+        -DCMAKE_BUILD_TYPE=Release
+        -DCRYPTOPP_BUILD_SHARED=ON
+        -DCRYPTOPP_BUILD_TESTING=ON
+        -DCMAKE_INSTALL_PREFIX=${{ github.workspace }}/build/shared-install
+
+    - name: Build
+      run: cmake --build build/shared -j"$(nproc)"
+
+    - name: Validate against the shared library
+      run: |
+        # cryptest links the .so, so a passing run proves the API is exported,
+        # and cryptest itself must record a NEEDED entry for the ABI SONAME.
+        cd build/shared
+        LD_LIBRARY_PATH="$PWD" ./cryptest.exe v
+        readelf -d ./cryptest.exe | grep -qE 'NEEDED.*libcryptopp\.so\.[0-9]+\]' \
+          || { echo "ERROR: cryptest is not linked against the shared library"; exit 1; }
+
+    - name: Install
+      run: cmake --install build/shared
+
+    - name: Verify SONAME, symlink chain and downstream consumers
+      run: |
+        INST="${{ github.workspace }}/build/shared-install"
+        ABI=$(grep -oE 'define[ ]+CRYPTOPP_ABI_VERSION[ ]+[0-9]+' include/cryptopp/config_ver.h | grep -oE '[0-9]+$')
+        REAL=$(find "$INST" -name 'libcryptopp.so.*' -type f | head -1)
+        LIBDIR=$(dirname "$REAL")
+        PCDIR=$(dirname "$(find "$INST" -name libcryptopp.pc | head -1)")
+        SONAME=$(readelf -d "$REAL" | grep -oE 'libcryptopp\.so\.[0-9.]+' | head -1)
+        echo "SONAME=$SONAME  file=$(basename "$REAL")  ABI=$ABI"
+        # SONAME must be exactly the ABI version, not the release version.
+        test "$SONAME" = "libcryptopp.so.$ABI" \
+          || { echo "ERROR: SONAME $SONAME != libcryptopp.so.$ABI"; exit 1; }
+        # Symlink chain: libcryptopp.so -> libcryptopp.so.$ABI -> real file.
+        test "$(readlink "$LIBDIR/libcryptopp.so")" = "$SONAME"
+        test "$(readlink "$LIBDIR/$SONAME")" = "$(basename "$REAL")"
+        # The consumer calls an out-of-line longstanding symbol (SHA256) and an
+        # out-of-line fork-added symbol (BLAKE3); a header-only call would not
+        # prove the symbols are exported. Built at the project C++11 baseline.
+        cat > consumer.cpp << 'EOF'
+        #include <cryptopp/sha.h>
+        #include <cryptopp/blake3.h>
+        #include <cryptopp/cryptlib.h>
+        #include <vector>
+        using namespace CryptoPP;
+        int main() {
+            const byte msg[3] = {'a','b','c'};
+            SHA256 sha; std::vector<byte> d1(sha.DigestSize());
+            sha.CalculateDigest(d1.data(), msg, 3);
+            BLAKE3 b3; std::vector<byte> d2(b3.DigestSize());
+            b3.CalculateDigest(d2.data(), msg, 3);
+            return (d1[0] == 0xba && d2[0] == 0x64) ? 0 : 1;  // digests of "abc"
+        }
+        EOF
+        # Consumer A: pkg-config libcryptopp
+        g++ -std=c++11 consumer.cpp \
+          $(PKG_CONFIG_PATH="$PCDIR" pkg-config --cflags --libs libcryptopp) -o consumer_pc
+        readelf -d consumer_pc | grep -qE "NEEDED.*$SONAME" \
+          || { echo "ERROR: pkg-config consumer is not linked against $SONAME"; exit 1; }
+        LD_LIBRARY_PATH="$LIBDIR" ./consumer_pc
+        # Consumer B: find_package(cryptopp-modern)
+        mkdir -p fp && cp consumer.cpp fp/ && cd fp
+        cat > CMakeLists.txt << 'EOF'
+        cmake_minimum_required(VERSION 3.20)
+        project(consumer CXX)
+        set(CMAKE_CXX_STANDARD 11)
+        set(CMAKE_CXX_STANDARD_REQUIRED ON)
+        set(CMAKE_CXX_EXTENSIONS OFF)
+        find_package(cryptopp-modern REQUIRED)
+        add_executable(consumer_fp consumer.cpp)
+        target_link_libraries(consumer_fp PRIVATE cryptopp::cryptopp)
+        EOF
+        cmake -S . -B b -DCMAKE_PREFIX_PATH="$INST" > /dev/null
+        cmake --build b > /dev/null
+        readelf -d b/consumer_fp | grep -qE "NEEDED.*$SONAME" \
+          || { echo "ERROR: find_package consumer is not linked against $SONAME"; exit 1; }
+        LD_LIBRARY_PATH="$LIBDIR" ./b/consumer_fp
+        echo "shared library consumers OK ($SONAME)"
+
+    - name: GNUmakefile shared build SONAME parity
+      run: |
+        # The GNUmakefile is the other build system; its SONAME must match the
+        # CMake one, since both derive from CRYPTOPP_ABI_VERSION.
+        ABI=$(grep -oE 'define[ ]+CRYPTOPP_ABI_VERSION[ ]+[0-9]+' include/cryptopp/config_ver.h | grep -oE '[0-9]+$')
+        make -j"$(nproc)" shared
+        MK_REAL=$(find . -maxdepth 1 -name 'libcryptopp.so.*' -type f | head -1)
+        MK_SONAME=$(readelf -d "$MK_REAL" | grep -oE 'libcryptopp\.so\.[0-9.]+' | head -1)
+        echo "GNUmakefile SONAME=$MK_SONAME (file $(basename "$MK_REAL"))  ABI=$ABI"
+        test "$MK_SONAME" = "libcryptopp.so.$ABI" \
+          || { echo "ERROR: GNUmakefile SONAME $MK_SONAME != libcryptopp.so.$ABI"; exit 1; }
+
+  cmake-dual:
+    name: CMake Dual Shared and Static Test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+    - uses: actions/checkout@v5
+
+    - name: Install Ninja
+      timeout-minutes: 10
+      run: sudo apt-get update && sudo apt-get install -y ninja-build
+
+    - name: Configure (shared and static in one pass)
+      run: >
+        cmake -S . -B build/dual -G Ninja
+        -DCMAKE_BUILD_TYPE=Release
+        -DCRYPTOPP_BUILD_SHARED=ON
+        -DCRYPTOPP_BUILD_STATIC=ON
+        -DCRYPTOPP_BUILD_TESTING=ON
+        -DCMAKE_INSTALL_PREFIX=${{ github.workspace }}/build/dual-install
+
+    - name: Build
+      run: cmake --build build/dual -j"$(nproc)"
+
+    - name: Validate against the shared primary
+      run: |
+        cd build/dual
+        LD_LIBRARY_PATH="$PWD" ./cryptest.exe v
+
+    - name: Install and verify both libraries and export files
+      run: |
+        INST="${{ github.workspace }}/build/dual-install"
+        cmake --install build/dual
+        find "$INST" -name 'libcryptopp.a' | grep -q . \
+          || { echo "ERROR: static archive not installed"; exit 1; }
+        find "$INST" -name 'libcryptopp.so.*' -type f | grep -q . \
+          || { echo "ERROR: shared library not installed"; exit 1; }
+        CMAKEDIR=$(dirname "$(find "$INST" -name cryptopp-modernConfig.cmake | head -1)")
+        test -f "$CMAKEDIR/cryptopp-modern-shared-targets.cmake" \
+          || { echo "ERROR: shared export file not installed"; exit 1; }
+        test -f "$CMAKEDIR/cryptopp-modern-static-targets.cmake" \
+          || { echo "ERROR: static export file not installed"; exit 1; }
+
+    - name: Build and run one consumer per component
+      run: |
+        INST="${{ github.workspace }}/build/dual-install"
+        LIBDIR=$(dirname "$(find "$INST" -name 'libcryptopp.so.*' -type f | head -1)")
+        mkdir -p dualc && cd dualc
+        cat > consumer.cpp << 'EOF'
+        #include <cryptopp/sha.h>
+        #include <cryptopp/cryptlib.h>
+        #include <vector>
+        using namespace CryptoPP;
+        int main() {
+            const byte msg[3] = {'a','b','c'};
+            SHA256 sha; std::vector<byte> d(sha.DigestSize());
+            sha.CalculateDigest(d.data(), msg, 3);
+            return d[0] == 0xba ? 0 : 1;  // digest of "abc"
+        }
+        EOF
+        cat > CMakeLists.txt << 'EOF'
+        cmake_minimum_required(VERSION 3.20)
+        project(consumer CXX)
+        set(CMAKE_CXX_STANDARD 11)
+        set(CMAKE_CXX_STANDARD_REQUIRED ON)
+        find_package(cryptopp-modern REQUIRED COMPONENTS ${CRYPTOPP_COMPONENT})
+        add_executable(consumer consumer.cpp)
+        target_link_libraries(consumer PRIVATE cryptopp::cryptopp)
+        EOF
+        # The static consumer must not record a NEEDED entry for the library;
+        # the shared consumer must.
+        cmake -S . -B c-static -DCMAKE_PREFIX_PATH="$INST" -DCRYPTOPP_COMPONENT=static > /dev/null
+        cmake --build c-static > /dev/null
+        if readelf -d c-static/consumer | grep -qE 'NEEDED.*libcryptopp'; then
+          echo "ERROR: static-component consumer linked the shared library"; exit 1
+        fi
+        ./c-static/consumer
+        cmake -S . -B c-shared -DCMAKE_PREFIX_PATH="$INST" -DCRYPTOPP_COMPONENT=shared > /dev/null
+        cmake --build c-shared > /dev/null
+        readelf -d c-shared/consumer | grep -qE 'NEEDED.*libcryptopp' \
+          || { echo "ERROR: shared-component consumer is not linked against the shared library"; exit 1; }
+        LD_LIBRARY_PATH="$LIBDIR" ./c-shared/consumer
+        echo "dual install consumers OK"
+
+    - name: Install with split prefixes and run one consumer per component
+      run: |
+        # Libraries under prefix A, headers under prefix B, so A/include does not
+        # exist. The exported include directory must follow CMAKE_INSTALL_INCLUDEDIR.
+        # The prefixes sit outside the checkout: CMake rejects an exported include
+        # directory that lies inside the source tree.
+        A="$RUNNER_TEMP/split-a"
+        B="$RUNNER_TEMP/split-b"
+        cmake -S . -B build/dual-split -G Ninja \
+          -DCMAKE_BUILD_TYPE=Release \
+          -DCRYPTOPP_BUILD_SHARED=ON \
+          -DCRYPTOPP_BUILD_STATIC=ON \
+          -DCRYPTOPP_BUILD_TESTING=OFF \
+          -DCMAKE_INSTALL_PREFIX="$A" \
+          -DCMAKE_INSTALL_LIBDIR="$A/lib" \
+          -DCMAKE_INSTALL_INCLUDEDIR="$B/include" > /dev/null
+        cmake --build build/dual-split -j"$(nproc)" > /dev/null
+        cmake --install build/dual-split > /dev/null
+        test ! -e "$A/include" || { echo "ERROR: headers installed under the library prefix"; exit 1; }
+        test -f "$B/include/cryptopp/cryptlib.h" || { echo "ERROR: headers not installed under the include prefix"; exit 1; }
+        cd dualc
+        for comp in static shared; do
+          cmake -S . -B "s-$comp" -DCMAKE_PREFIX_PATH="$A;$B" -DCRYPTOPP_COMPONENT=$comp > /dev/null
+          cmake --build "s-$comp" > /dev/null
+          LD_LIBRARY_PATH="$A/lib" "./s-$comp/consumer"
+        done
+        echo "split-prefix consumers OK"
+
+  cmake-build-shared-libs:
+    name: CMake BUILD_SHARED_LIBS Test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+    - uses: actions/checkout@v5
+
+    - name: Install Ninja
+      timeout-minutes: 10
+      run: sudo apt-get update && sudo apt-get install -y ninja-build
+
+    - name: Configure (BUILD_SHARED_LIBS only, tests on)
+      run: >
+        cmake -S . -B build/bsl -G Ninja
+        -DCMAKE_BUILD_TYPE=Release
+        -DBUILD_SHARED_LIBS=ON
+        -DCRYPTOPP_BUILD_TESTING=ON
+        -DCMAKE_INSTALL_PREFIX=${{ github.workspace }}/build/bsl-install
+
+    - name: Build
+      run: cmake --build build/bsl -j"$(nproc)"
+
+    - name: Validate against the shared library
+      run: |
+        cd build/bsl
+        LD_LIBRARY_PATH="$PWD" ./cryptest.exe v
+
+    - name: Install and verify the library type
+      run: |
+        # The standard variable alone must select the shared library. The
+        # SONAME, symlink and consumer checks live in the cmake-shared lane.
+        INST="${{ github.workspace }}/build/bsl-install"
+        cmake --install build/bsl
+        find "$INST" -name 'libcryptopp.so.*' -type f | grep -q . \
+          || { echo "ERROR: shared library not installed"; exit 1; }
+        if find "$INST" -name 'libcryptopp.a' | grep -q .; then
+          echo "ERROR: static archive installed with BUILD_SHARED_LIBS=ON"; exit 1
+        fi
+
+    - name: Check precedence (configure only)
+      run: |
+        # An explicit CRYPTOPP_BUILD_SHARED wins over BUILD_SHARED_LIBS, and a
+        # defined-but-OFF BUILD_SHARED_LIBS keeps the static default.
+        cmake -S . -B build/prec-off -G Ninja -DCRYPTOPP_BUILD_TESTING=OFF           -DBUILD_SHARED_LIBS=ON -DCRYPTOPP_BUILD_SHARED=OFF > /dev/null
+        grep -q '^CRYPTOPP_BUILD_SHARED:BOOL=OFF$' build/prec-off/CMakeCache.txt           || { echo "ERROR: explicit CRYPTOPP_BUILD_SHARED=OFF did not win"; exit 1; }
+        cmake -S . -B build/prec-bsl-off -G Ninja -DCRYPTOPP_BUILD_TESTING=OFF           -DBUILD_SHARED_LIBS=OFF > /dev/null
+        grep -q '^CRYPTOPP_BUILD_SHARED:BOOL=OFF$' build/prec-bsl-off/CMakeCache.txt           || { echo "ERROR: BUILD_SHARED_LIBS=OFF did not keep the static default"; exit 1; }
+        echo "precedence OK"
+
+  makefile-macos-dylib:
+    name: Makefile macOS dylib
+    runs-on: macos-latest
+    timeout-minutes: 30
+
+    steps:
+    - uses: actions/checkout@v5
+
+    - name: make dylib and check versions
+      run: |
+        # compatibility_version must be the ABI version; current_version keeps
+        # the release version. macOS pads a bare version to X.Y.Z.
+        ABI=$(grep -oE 'define[ ]+CRYPTOPP_ABI_VERSION[ ]+[0-9]+' include/cryptopp/config_ver.h | grep -oE '[0-9]+$')
+        make -j"$(sysctl -n hw.ncpu)" dylib
+        otool -l libcryptopp.dylib | grep -A5 LC_ID_DYLIB
+        COMPAT=$(otool -l libcryptopp.dylib | awk '/LC_ID_DYLIB/{f=1} f&&/compatibility version/{print $3; exit}')
+        CURRENT=$(otool -l libcryptopp.dylib | awk '/LC_ID_DYLIB/{f=1} f&&/current version/{print $3; exit}')
+        echo "compatibility_version=$COMPAT  current_version=$CURRENT  ABI=$ABI"
+        case "$COMPAT" in
+          "$ABI"|"$ABI.0"|"$ABI.0.0") echo "compatibility_version matches ABI" ;;
+          *) echo "ERROR: compatibility_version $COMPAT != ABI $ABI"; exit 1 ;;
+        esac
+
+  # =============================================================================
+  # CMake Android Cross-compile (build-only, no emulator)
+  # =============================================================================
+
+  cmake-android-arm64-v8a:
+    name: CMake Android (arm64-v8a)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+    - uses: actions/checkout@v5
+
+    - name: Install Ninja
+      timeout-minutes: 10
+      run: sudo apt-get update && sudo apt-get install -y ninja-build
+
+    - name: Configure (Android arm64-v8a)
+      run: cmake --preset=ci-android-arm64-v8a
+
+    - name: Build cryptopp library
+      run: cmake --build build/ci-android-arm64-v8a --target cryptopp -j"$(nproc)"
+
+  cmake-android-armeabi-v7a:
+    name: CMake Android (armeabi-v7a)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+    - uses: actions/checkout@v5
+
+    - name: Install Ninja
+      timeout-minutes: 10
+      run: sudo apt-get update && sudo apt-get install -y ninja-build
+
+    - name: Configure (Android armeabi-v7a)
+      run: cmake --preset=ci-android-armeabi-v7a
+
+    - name: Build cryptopp library
+      run: cmake --build build/ci-android-armeabi-v7a --target cryptopp -j"$(nproc)"
+
+  cmake-android-x86_64:
+    name: CMake Android (x86_64)
+    runs-on: ubuntu-24.04
+
+    steps:
+    - uses: actions/checkout@v5
+
+    - name: Install Ninja
+      timeout-minutes: 10
+      run: sudo apt-get update && sudo apt-get install -y ninja-build
+
+    - name: Configure (Android x86_64)
+      run: cmake --preset=ci-android-x86_64
+
+    - name: Build cryptopp library
+      run: cmake --build build/ci-android-x86_64 --target cryptopp -j"$(nproc)"
+
+  cmake-android-x86:
+    name: CMake Android (x86)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+    - uses: actions/checkout@v5
+
+    - name: Install Ninja
+      timeout-minutes: 10
+      run: sudo apt-get update && sudo apt-get install -y ninja-build
+
+    - name: Configure (Android x86)
+      run: cmake --preset=ci-android-x86
+
+    - name: Build cryptopp library
+      run: cmake --build build/ci-android-x86 --target cryptopp -j"$(nproc)"
+
+  # =============================================================================
+  # Makefile Builds (Backward Compatibility)
+  # =============================================================================
+
+  makefile-linux-i386-lto:
+    # 32-bit x86 with GCC link-time optimisation, the ALT Linux shape. The
+    # SSE2 subroutine labels in integer.cpp were referenced across functions,
+    # which only linked while the file was one object. -flto-partition=max
+    # puts every function in its own partition so a regression fails the link.
+    name: Makefile Linux i386 LTO (GCC)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+
+    steps:
+    - uses: actions/checkout@v5
+
+    - name: Install multilib
+      timeout-minutes: 10
+      run: sudo apt-get update && sudo apt-get install -y gcc-multilib g++-multilib
+
+    - name: Build library (32-bit, LTO, one function per partition)
+      shell: bash
+      run: |
+        export CXXFLAGS="-DNDEBUG -m32 -O2 -flto=auto -flto-partition=max"
+        make -j"$(nproc)" static dynamic cryptest.exe 2>&1 | tee build.log
+        test "${PIPESTATUS[0]}" -eq 0
+
+    - name: Check LTO was on and the feature probes kept the SIMD paths
+      run: |
+        total=$(grep -cE -- ' -c ' build.log || true)
+        lto=$(grep -E -- ' -c ' build.log | grep -cE -- ' -flto(=| |$)' || true)
+        echo "compile lines: $total, with -flto: $lto"
+        test "$total" -gt 0
+        test "$lto" -eq "$total"
+        if grep -q -- '-DCRYPTOPP_DISABLE_ASM' build.log; then
+          echo "ERROR: feature probes failed under LTO; asm and SIMD disabled"; exit 1
+        fi
+        n=$(grep -cE -- ' -m(sse4\.1|aes|pclmul|sha|avx2) ' build.log || true)
+        echo "SIMD compile lines: $n"
+        test "$n" -gt 0
+
+    - name: Run validation tests
+      run: ./cryptest.exe v
+
+    - name: Run test vectors
+      run: ./cryptest.exe tv all
+
+  makefile-fedora-lto:
+    # With Fedora's RPM flags, -flto in the feature probes made annobin
+    # emit warnings. The probes failed and the build fell back to
+    # -DCRYPTOPP_DISABLE_ASM.
+    name: Makefile Fedora LTO (GCC, rpm optflags)
+    runs-on: ubuntu-24.04
+    container: fedora:44
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+    - name: Install toolchain
+      timeout-minutes: 10
+      run: dnf -y install gcc-c++ make git-core redhat-rpm-config annobin-plugin-gcc rpm-build
+
+    - uses: actions/checkout@v5
+
+    - name: Build library with rpm build flags
+      run: |
+        export CXXFLAGS="$(rpm --eval '%{optflags}') -DNDEBUG"
+        export LDFLAGS="$(rpm --eval '%{build_ldflags}')"
+        export AR=gcc-ar RANLIB=gcc-ranlib
+        make -j"$(nproc)" static dynamic cryptest.exe 2>&1 | tee build.log
+        test "${PIPESTATUS[0]}" -eq 0
+
+    - name: Check LTO was on and the feature probes kept the SIMD paths
+      run: |
+        # grep -c exits 1 on zero matches; keep going so the error below prints
+        total=$(grep -cE -- ' -c ' build.log || true)
+        lto=$(grep -E -- ' -c ' build.log | grep -cE -- ' -flto(=| |$)' || true)
+        echo "compile lines: $total, with -flto: $lto"
+        if [ "$lto" -eq 0 ]; then
+          echo "ERROR: the rpm build flags no longer enable LTO, so this job does not test it"; exit 1
+        fi
+        test "$lto" -eq "$total"
+        if grep -q -- '-DCRYPTOPP_DISABLE_ASM' build.log; then
+          echo "ERROR: feature probes failed under rpm optflags; asm and SIMD disabled"; exit 1
+        fi
+        n=$(grep -cE -- ' -m(sse4\.1|aes|pclmul|sha|avx2) ' build.log || true)
+        echo "SIMD compile lines: $n"
+        test "$n" -gt 0
+
+    - name: Run validation tests
+      run: ./cryptest.exe v
+
+    - name: Run test vectors
+      run: ./cryptest.exe tv all
+
+  makefile-clang-lto:
+    # Clang link-time optimisation through the GNUmakefile. CXXFLAGS is exported
+    # rather than passed as a make argument: a make argument overrides the
+    # makefile's CXXFLAGS fold, drops -fPIC, and the shared library then fails
+    # with "recompile with -fPIC".
+    name: Makefile Clang LTO
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+    - uses: actions/checkout@v5
+
+    - name: Install toolchain
+      timeout-minutes: 10
+      run: sudo apt-get update && sudo apt-get install -y clang llvm
+
+    - name: Build library (Clang, LTO, llvm archiver)
+      run: |
+        export CXX=clang++ AR=llvm-ar RANLIB=llvm-ranlib
+        export CXXFLAGS="-DNDEBUG -O2 -flto"
+        make -j"$(nproc)" static dynamic cryptest.exe 2>&1 | tee build.log
+        test "${PIPESTATUS[0]}" -eq 0
+
+    - name: Check LTO was on, -fPIC was kept and the feature probes kept the SIMD paths
+      run: |
+        total=$(grep -cE -- ' -c ' build.log || true)
+        lto=$(grep -E -- ' -c ' build.log | grep -cE -- ' -flto(=| |$)' || true)
+        echo "compile lines: $total, with -flto: $lto"
+        test "$total" -gt 0
+        test "$lto" -eq "$total"
+        fpic=$(grep -E -- ' -c ' build.log | grep -cE -- ' -fPIC( |$)' || true)
+        echo "compile lines with -fPIC: $fpic"
+        test "$fpic" -eq "$total"
+        if grep -q -- '-DCRYPTOPP_DISABLE_ASM' build.log; then
+          echo "ERROR: feature probes failed under LTO; asm and SIMD disabled"; exit 1
+        fi
+        n=$(grep -cE -- ' -m(sse4\.1|aes|pclmul|sha|avx2) ' build.log || true)
+        echo "SIMD compile lines: $n"
+        test "$n" -gt 0
+
+    - name: Run validation tests
+      run: ./cryptest.exe v
+
+    - name: Run test vectors
+      run: ./cryptest.exe tv all
+
+  cmake-lto-flags:
+    # -flto in the compiler flags with the GCC archiver wrapper. Checks that
+    # CMake's feature probes keep the SIMD paths under -flto.
+    name: CMake LTO flags (GCC)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+    - uses: actions/checkout@v5
+
+    - name: Configure (-flto in CMAKE_CXX_FLAGS)
+      run: |
+        cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS="-flto" \
+          -DCMAKE_AR="$(command -v gcc-ar)" -DCMAKE_RANLIB="$(command -v gcc-ranlib)"
+
+    - name: Build (verbose, for the flag checks)
+      run: |
+        cmake --build build -j"$(nproc)" -v 2>&1 | tee build.log
+        test "${PIPESTATUS[0]}" -eq 0
+
+    - name: Check LTO was on and the feature probes kept the SIMD paths
+      run: |
+        total=$(grep -cE -- ' -c ' build.log || true)
+        lto=$(grep -E -- ' -c ' build.log | grep -cE -- ' -flto(=| |$)' || true)
+        echo "compile lines: $total, with -flto: $lto"
+        test "$total" -gt 0
+        test "$lto" -eq "$total"
+        if grep -q -- '-DCRYPTOPP_DISABLE_ASM' build.log; then
+          echo "ERROR: feature probes failed under -flto; asm and SIMD disabled"; exit 1
+        fi
+        n=$(grep -cE -- ' -m(sse4\.1|aes|pclmul|sha|avx2) ' build.log || true)
+        echo "SIMD compile lines: $n"
+        test "$n" -gt 0
+
+    - name: Run validation tests
+      run: ./build/cryptest.exe v
+
+    - name: Test HSS rebuild recovery
+      run: ./build/cryptopp-hss-recovery
+
+    - name: Test ML-DSA key state after allocation failures
+      run: ./build/cryptopp-mldsa-recovery
+
+    - name: Run test vectors
+      run: ./build/cryptest.exe tv all
+
+  cmake-ipo:
+    # CMake-native interprocedural optimisation. CMake adds the LTO flags and
+    # the archiver wrapper for the compiler itself.
+    name: CMake IPO (GCC)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+    - uses: actions/checkout@v5
+
+    - name: Configure (CMAKE_INTERPROCEDURAL_OPTIMIZATION=ON)
+      run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON
+
+    - name: Build (verbose, for the flag checks)
+      run: |
+        cmake --build build -j"$(nproc)" -v 2>&1 | tee build.log
+        test "${PIPESTATUS[0]}" -eq 0
+
+    - name: Check LTO was on and the feature probes kept the SIMD paths
+      run: |
+        total=$(grep -cE -- ' -c ' build.log || true)
+        lto=$(grep -E -- ' -c ' build.log | grep -cE -- ' -flto(=| |$)' || true)
+        echo "compile lines: $total, with -flto: $lto"
+        test "$total" -gt 0
+        test "$lto" -eq "$total"
+        if grep -q -- '-DCRYPTOPP_DISABLE_ASM' build.log; then
+          echo "ERROR: feature probes failed under IPO; asm and SIMD disabled"; exit 1
+        fi
+        n=$(grep -cE -- ' -m(sse4\.1|aes|pclmul|sha|avx2) ' build.log || true)
+        echo "SIMD compile lines: $n"
+        test "$n" -gt 0
+
+    - name: Run validation tests
+      run: ./build/cryptest.exe v
+
+    - name: Test HSS rebuild recovery
+      run: ./build/cryptopp-hss-recovery
+
+    - name: Test ML-DSA key state after allocation failures
+      run: ./build/cryptopp-mldsa-recovery
+
+    - name: Run test vectors
+      run: ./build/cryptest.exe tv all
+
+  linux-armhf-qemu:
+    # 32-bit ARM hard-float, both build systems, tests under QEMU. Checks that the
+    # Cryptogams asm builds without dropping the FPU and that every program has a
+    # non-executable stack.
+    name: Linux armhf (GCC cross, QEMU)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+
+    steps:
+    - uses: actions/checkout@v5
+
+    - name: Install cross toolchain and QEMU
+      timeout-minutes: 10
+      run: sudo apt-get update && sudo apt-get install -y g++-arm-linux-gnueabihf qemu-user-static ninja-build
+
+    - name: Configure and build (CMake)
+      run: |
+        cmake -S . -B build-armhf -G Ninja -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR=armv7l \
+          -DCMAKE_C_COMPILER=arm-linux-gnueabihf-gcc \
+          -DCMAKE_CXX_COMPILER=arm-linux-gnueabihf-g++ \
+          -DCMAKE_ASM_COMPILER=arm-linux-gnueabihf-gcc \
+          -DCMAKE_EXE_LINKER_FLAGS=-static
+        cmake --build build-armhf -j"$(nproc)"
+
+    - name: Build (GNUmakefile, -Wall)
+      run: |
+        make -j"$(nproc)" CXX=arm-linux-gnueabihf-g++ CC=arm-linux-gnueabihf-gcc \
+          AR=arm-linux-gnueabihf-ar RANLIB=arm-linux-gnueabihf-ranlib \
+          CXXFLAGS="-DNDEBUG -O2 -Wall" LDFLAGS=-static static cryptest.exe
+
+    - name: Check -fno-devirtualize is kept with command-line CXXFLAGS
+      shell: bash
+      run: |
+        fail=0
+        check() {
+          want=$1; shift
+          line=$("$@" -Bn CXX=arm-linux-gnueabihf-g++ validat9.o | grep -F validat9.cpp)
+          n=$(printf '%s\n' "$line" | tr ' ' '\n' | grep -cx -- -fno-devirtualize || true)
+          echo "$n: $line"
+          test -n "$line" && test "$n" -eq "$want" || { echo "ERROR: expected $want"; fail=1; }
+        }
+        check 1 make CXXFLAGS="-DNDEBUG -O2 -Wall"
+        check 1 env CXXFLAGS="-DNDEBUG -O2 -Wall" make
+        check 0 make CXXFLAGS="-DNDEBUG -O2 -Wall -fdevirtualize"
+        exit $fail
+
+    - name: Check the asm objects and programs have a non-executable stack
+      run: |
+        fail=0
+        for o in $(find build-armhf -name '*_armv4.S.o') aes_armv4.o sha1_armv4.o sha256_armv4.o sha512_armv4.o; do
+          if arm-linux-gnueabihf-readelf -SW "$o" | grep -q '\.note\.GNU-stack'; then
+            echo "ok: $o"
+          else
+            echo "ERROR: $o has no .note.GNU-stack"; fail=1
+          fi
+        done
+        test "$(find build-armhf -name '*_armv4.S.o' | wc -l)" -eq 4 || { echo "ERROR: expected 4 CMake asm objects"; fail=1; }
+        for e in build-armhf/cryptest.exe cryptest.exe; do
+          flags=$(arm-linux-gnueabihf-readelf -lW "$e" | awk '/GNU_STACK/ {print $7}')
+          echo "$e GNU_STACK $flags"
+          test "$flags" = RW || { echo "ERROR: $e stack is not RW"; fail=1; }
+        done
+        exit $fail
+
+    - name: Run validation tests (CMake build)
+      working-directory: build-armhf
+      run: qemu-arm-static ./cryptest.exe v
+
+    - name: Run test vectors (CMake build)
+      working-directory: build-armhf
+      run: qemu-arm-static ./cryptest.exe tv all
+
+    - name: Run validation tests (GNUmakefile build)
+      run: qemu-arm-static ./cryptest.exe v
+
+    - name: Check incremental rebuilds keep the per-file recipes
+      shell: bash
+      run: |
+        fail=0
+        touch src/symmetric/chacha_simd.cpp src/test/test.cpp src/hash/sha256_armv4.S
+        out=$(make -n CXX=arm-linux-gnueabihf-g++ CC=arm-linux-gnueabihf-gcc \
+          AR=arm-linux-gnueabihf-ar RANLIB=arm-linux-gnueabihf-ranlib \
+          CXXFLAGS="-DNDEBUG -O2 -Wall" CRYPTOPP_DATA_DIR=/usr/share/cryptopp/ static cryptest.exe)
+        check() {
+          line=$(printf '%s\n' "$out" | grep -F -- "$1" || true)
+          echo "$line"
+          printf '%s\n' "$line" | grep -q -- "$2" || { echo "ERROR: $1 rebuild lacks $2"; fail=1; }
+        }
+        check src/symmetric/chacha_simd.cpp -mfpu=neon
+        check src/test/test.cpp -DCRYPTOPP_DATA_DIR=
+        check src/hash/sha256_armv4.S '^arm-linux-gnueabihf-g++ '
+        exit $fail
+
+  linux-armel-cryptogams:
+    # 32-bit ARM soft-float, library only. The NEON probe fails with the soft-float
+    # ABI, so both build systems leave the Cryptogams asm out. The NEON probe
+    # succeeds with softfp, but the toolchain still defaults to ARMv5, so both take
+    # the probe's "no" branch and add -march=armv7-a.
+    name: Linux armel (GCC cross, Cryptogams probe)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+    - uses: actions/checkout@v5
+
+    - name: Install cross toolchain
+      timeout-minutes: 10
+      run: sudo apt-get update && sudo apt-get install -y g++-arm-linux-gnueabi ninja-build
+
+    - name: Check soft-float leaves the Cryptogams asm out (CMake)
+      shell: bash
+      run: |
+        cmake -S . -B build-soft -G Ninja -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR=arm \
+          -DCMAKE_C_COMPILER=arm-linux-gnueabi-gcc \
+          -DCMAKE_CXX_COMPILER=arm-linux-gnueabi-g++ \
+          -DCMAKE_ASM_COMPILER=arm-linux-gnueabi-gcc \
+          -DCRYPTOPP_BUILD_TESTING=OFF | tee soft.log
+        targets=$(ninja -C build-soft -t targets all)
+        n=$(printf '%s\n' "$targets" | grep -c '_armv4\.S\.o' || true)
+        echo "soft-float asm objects: $n"
+        test "$n" -eq 0
+
+    - name: Configure and build the library with softfp (CMake)
+      shell: bash
+      run: |
+        cmake -S . -B build-softfp -G Ninja -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR=arm \
+          -DCMAKE_C_COMPILER=arm-linux-gnueabi-gcc \
+          -DCMAKE_CXX_COMPILER=arm-linux-gnueabi-g++ \
+          -DCMAKE_ASM_COMPILER=arm-linux-gnueabi-gcc \
+          -DCMAKE_C_FLAGS=-mfloat-abi=softfp -DCMAKE_CXX_FLAGS=-mfloat-abi=softfp \
+          -DCMAKE_ASM_FLAGS=-mfloat-abi=softfp \
+          -DCRYPTOPP_BUILD_TESTING=OFF | tee softfp.log
+        grep -F "Cryptogams ARM assembler targets ARMv7 or later - no, adding -march=armv7-a" softfp.log
+        cmake --build build-softfp -j"$(nproc)" --target cryptopp
+
+    - name: Check the softfp Cryptogams objects
+      shell: bash
+      run: |
+        o=$(find build-softfp -name 'sha1_armv4.S.o')
+        test -n "$o"
+        arm-linux-gnueabi-nm "$o" | grep -w cryptogams_sha1_block_data_order_neon
+
+    - name: Check the GNUmakefile Cryptogams decisions
+      shell: bash
+      run: |
+        # The NEON probe fails with the soft-float ABI, so the asm is left out, also
+        # with CXXFLAGS on the command line.
+        out=$(make -Bn CXX=arm-linux-gnueabi-g++ CXXFLAGS="-DNDEBUG -O2" static)
+        n=$(printf '%s\n' "$out" | grep -c '_armv4\.S' || true)
+        echo "soft-float asm compiles: $n"
+        test "$n" -eq 0
+        # The NEON probe succeeds with softfp, but the toolchain defaults to ARMv5,
+        # so the probe adds -march=armv7-a.
+        line=$(make -n CXX=arm-linux-gnueabi-g++ CXXFLAGS="-DNDEBUG -O2 -mfloat-abi=softfp" sha1_armv4.o | grep -F sha1_armv4.S)
+        echo "$line"
+        printf '%s\n' "$line" | grep -q -- -march=armv7-a
+
+  makefile-linux-gcc:
+    name: Makefile Linux GCC ${{ matrix.gcc-version }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        gcc-version: [11, 12, 13]
+        cxx-standard: [14, 17, 20]
+
+    steps:
+    - uses: actions/checkout@v5
+
+    - name: Install GCC ${{ matrix.gcc-version }}
+      timeout-minutes: 10
+      run: |
+        sudo add-apt-repository ppa:ubuntu-toolchain-r/test -y
+        sudo apt-get update
+        sudo apt-get install -y gcc-${{ matrix.gcc-version }} g++-${{ matrix.gcc-version }}
+
+    - name: Build library (C++${{ matrix.cxx-standard }})
+      run: |
+        export CXX=g++-${{ matrix.gcc-version }}
+        export CXXFLAGS="-DNDEBUG -g2 -O3 -std=c++${{ matrix.cxx-standard }}"
+        make clean
+        make -j"$(nproc)"
+
+    - name: Run validation tests
+      run: ./cryptest.exe v
+
+    - name: Run test vectors
+      run: ./cryptest.exe tv all
+
+    - name: Check the installed headers
+      run: |
+        make install-lib DESTDIR="$PWD/staging" PREFIX=/usr
+        test "$(ls include/cryptopp | grep -vxE 'validate\.h|bench\.h')" = "$(ls staging/usr/include/cryptopp)"
+
+  makefile-linux-clang-old:
+    name: Makefile Linux Clang ${{ matrix.clang-version }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        clang-version: [15, 16, 17]
+        cxx-standard: [14, 17, 20]
+
+    steps:
+    - uses: actions/checkout@v5
+
+    - name: Install Clang ${{ matrix.clang-version }}
+      timeout-minutes: 10
+      run: |
+        wget https://apt.llvm.org/llvm.sh
+        chmod +x llvm.sh
+        sudo ./llvm.sh ${{ matrix.clang-version }}
+        sudo apt-get install -y clang-${{ matrix.clang-version }}
+
+    - name: Build library (C++${{ matrix.cxx-standard }})
+      run: |
+        export CXX=clang++-${{ matrix.clang-version }}
+        export CXXFLAGS="-DNDEBUG -g2 -O3 -std=c++${{ matrix.cxx-standard }}"
+        make clean
+        make -j"$(nproc)"
+
+    - name: Run validation tests
+      run: ./cryptest.exe v
+
+    - name: Run test vectors
+      run: ./cryptest.exe tv all
+
+  makefile-linux-clang-new:
+    name: Makefile Linux Clang ${{ matrix.clang-version }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        clang-version: [18, 19]
+        cxx-standard: [14, 17, 20]
+
+    steps:
+    - uses: actions/checkout@v5
+
+    - name: Install Clang ${{ matrix.clang-version }}
+      timeout-minutes: 10
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y clang-${{ matrix.clang-version }}
+
+    - name: Build library (C++${{ matrix.cxx-standard }})
+      run: |
+        export CXX=clang++-${{ matrix.clang-version }}
+        export CXXFLAGS="-DNDEBUG -g2 -O3 -std=c++${{ matrix.cxx-standard }}"
+        make clean
+        make -j"$(nproc)"
+
+    - name: Run validation tests
+      run: ./cryptest.exe v
+
+    - name: Run test vectors
+      run: ./cryptest.exe tv all
+
+  makefile-macos:
+    name: Makefile macOS (Apple Clang)
+    runs-on: macos-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        cxx-standard: [14, 17, 20]
+
+    steps:
+    - uses: actions/checkout@v5
+
+    - name: Build library (C++${{ matrix.cxx-standard }})
+      run: |
+        export CXXFLAGS="-DNDEBUG -g2 -O3 -std=c++${{ matrix.cxx-standard }} -stdlib=libc++"
+        make clean
+        make -j"$(sysctl -n hw.ncpu)"
+
+    - name: Run validation tests
+      run: ./cryptest.exe v
+
+    - name: Run test vectors
+      run: ./cryptest.exe tv all
+
+  makefile-windows-msvc:
+    name: Makefile Windows MSVC
+    runs-on: windows-2022
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [x64, Win32]
+        configuration: [Release]
+
+    steps:
+    - uses: actions/checkout@v5
+
+    - name: Setup MSBuild
+      uses: microsoft/setup-msbuild@v3
+
+    - name: Build library and tests
+      run: msbuild cryptest.sln /p:Configuration=${{ matrix.configuration }} /p:Platform=${{ matrix.platform }} /m
+
+    - name: Run validation tests
+      shell: cmd
+      run: ${{ matrix.platform }}\Output\${{ matrix.configuration }}\cryptest.exe v
+
+    - name: Run test vectors
+      shell: cmd
+      run: ${{ matrix.platform }}\Output\${{ matrix.configuration }}\cryptest.exe tv all
+
+  # =============================================================================
+  # Sanitizer Builds
+  # =============================================================================
+
+  sanitizers:
+    name: Sanitizer ${{ matrix.sanitizer }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        sanitizer: [ubsan, asan]
+
+    steps:
+    - uses: actions/checkout@v5
+
+    - name: Install GCC 13
+      timeout-minutes: 10
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y gcc-13 g++-13
+
+    - name: Build with ${{ matrix.sanitizer }}
+      run: |
+        export CXX=g++-13
+        make clean
+        make ${{ matrix.sanitizer }} -j"$(nproc)"
+
+    - name: Run validation tests
+      run: ./cryptest.exe v 2>&1 | tee validation.log
+
+    - name: Run test vectors
+      run: ./cryptest.exe tv all 2>&1 | tee -a validation.log
+
+    - name: Check for sanitizer errors
+      run: |
+        if grep -E "(runtime error:|ERROR:|ASAN)" validation.log; then
+          echo "Sanitizer errors found"
+          exit 1
+        fi
+
+  # =============================================================================
+  # AVX512 Testing
+  # =============================================================================
+
+  avx512-test:
+    name: AVX512 Feature Test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+    - uses: actions/checkout@v5
+
+    - name: Check CPU features
+      run: |
+        echo "=== CPU Information ==="
+        lscpu | grep -E "Model name|Flags"
+        echo ""
+        echo "=== AVX512 Flags ==="
+        if grep -q avx512f /proc/cpuinfo; then
+          echo "AVX512F: SUPPORTED"
+        else
+          echo "AVX512F: NOT SUPPORTED"
+        fi
+        if grep -q avx512vl /proc/cpuinfo; then
+          echo "AVX512VL: SUPPORTED"
+        else
+          echo "AVX512VL: NOT SUPPORTED"
+        fi
+
+    - name: Install Ninja
+      timeout-minutes: 10
+      run: sudo apt-get update && sudo apt-get install -y ninja-build
+
+    - name: Configure
+      run: cmake --preset=ci-linux
+
+    - name: Build
+      run: cmake --build build/ci-linux -j"$(nproc)"
+
+    - name: Run validation tests
+      run: ./build/ci-linux/cryptest.exe v
+
+    - name: Run test vectors
+      run: ./build/ci-linux/cryptest.exe tv all

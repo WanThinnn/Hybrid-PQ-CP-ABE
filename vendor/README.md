@@ -35,6 +35,21 @@ python scripts/vendor.py git cover_crypt remote -v
 Do not use plain `git pull` after changing into a vendor directory: with this
 layout Git discovers the **main** repository. Use the helper instead.
 
+## Crypto++ Modern (optional vendor)
+
+`vendor/cryptopp-modern/` is registered separately from the existing
+`vendor/cryptopp/`. Registration does not switch SDK build dependencies.
+If this directory was cloned with its own `.git`, run the following once from
+the SDK root to preserve its Git history and initialize the private database:
+
+```sh
+python scripts/vendor.py adopt cryptopp-modern
+python scripts/vendor.py init cryptopp-modern
+python scripts/vendor.py status cryptopp-modern
+```
+
+If the source directory has no embedded `.git`, omit `adopt`.
+
 ## Update workflow
 
 ### PQC PDF signing fork (`pqc-underskrift`)
