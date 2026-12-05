@@ -13,7 +13,11 @@ import (
 )
 
 func jsBytes(v js.Value) []byte {
-	b := make([]byte, v.Get("byteLength").Int())
+	size := v.Get("byteLength").Int()
+	if size < 0 || size > 256*1024*1024 {
+		panic("WASM input exceeds SDK buffer limit")
+	}
+	b := make([]byte, size)
 	js.CopyBytesToGo(b, v)
 	return b
 }
@@ -21,6 +25,9 @@ func jsBytes(v js.Value) []byte {
 func jsResult(values ...[]byte) interface{} {
 	result := js.Global().Get("Array").New(len(values))
 	for i, value := range values {
+		if len(value) > 256*1024*1024 {
+			panic("WASM output exceeds SDK buffer limit")
+		}
 		array := js.Global().Get("Uint8Array").New(len(value))
 		js.CopyBytesToJS(array, value)
 		result.SetIndex(i, array)

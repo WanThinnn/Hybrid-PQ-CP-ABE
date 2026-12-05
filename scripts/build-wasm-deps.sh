@@ -98,7 +98,7 @@ digest="$({
   printf '%s\n' "$source_digest"
   emcc --version && cargo +"$rust_toolchain" --version && rustc +"$rust_toolchain" -vV &&
     (cd bindings/ffi/circl && go version) &&
-    "${hash[@]}" scripts/{build-wasm-deps.sh,wasm-source-digest.py} bindings/ffi/rabe/include/rabe_ffi.h bindings/ffi/covercrypt/include/covercrypt_ffi.h bindings/ffi/rabe/Cargo.{toml,lock} vendor/rabe/Cargo.toml vendor/cover_crypt/Cargo.{toml,lock} bindings/ffi/covercrypt/Cargo.{toml,lock}
+    "${hash[@]}" scripts/{build-wasm-deps.sh,wasm-source-digest.py,wasm-hardening.py} bindings/ffi/rabe/include/rabe_ffi.h bindings/ffi/covercrypt/include/covercrypt_ffi.h bindings/ffi/rabe/Cargo.{toml,lock} vendor/rabe/Cargo.toml vendor/cover_crypt/Cargo.{toml,lock} bindings/ffi/covercrypt/Cargo.{toml,lock}
 } | "${hash[@]}" | cut -d' ' -f1)"
 outputs=(lib/cryptopp/libcryptopp.a lib/liboqs/liboqs.a lib/rabe/librabe_ffi.a lib/covercrypt/libcovercrypt_ffi.a lib/circl/circl_ffi.wasm lib/circl/tkn20.wasm lib/circl/wasm_exec.js include/cryptopp/aes.h include/liboqs/oqs/oqs.h include/rabe/rabe_ffi.h include/covercrypt/covercrypt_ffi.h)
 cached=true
@@ -164,6 +164,7 @@ mkdir -p "$DEPS/lib/circl"
   # SDK source fingerprints already record provenance. Avoid Go invoking git
   # status on the entire SDK (including large tracked artifacts) through WSL.
   GOOS=js GOARCH=wasm CGO_ENABLED=0 go build -buildvcs=false -mod=readonly -p "$JOBS" -o "$DEPS/lib/circl/circl_ffi.wasm" .
+  python3 "$ROOT/scripts/wasm-hardening.py" --cap-go "$DEPS/lib/circl/circl_ffi.wasm"
   cp "$DEPS/lib/circl/circl_ffi.wasm" "$DEPS/lib/circl/tkn20.wasm"
   goroot="$(go env GOROOT)"
   if (( windows )); then goroot="$(cygpath -u "$goroot")"; fi

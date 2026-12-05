@@ -10,6 +10,8 @@
 BUILD_ROOT = build
 VERSION_HEADER = include/hybrid_pq_cp_abe/version.h
 VERSION_FILE ?= VERSION
+# CET is opt-in until the mixed-language runtime has enforced Shadow Stack acceptance.
+WINDOWS_CET ?= 0
 # Override with e.g. make CXX_STANDARD=c++20.
 CXX_STANDARD ?= c++17
 
@@ -174,10 +176,16 @@ ifeq ($(COMPILER),msvc)
     WIN_LINK_DEPS = $(WIN_STATIC_DEPS) $(CIRCL_IMPORT_LIB)
     WIN_SYSTEM_LIBS = bcrypt.lib advapi32.lib ntdll.lib userenv.lib ws2_32.lib
     LDFLAGS = /link /ignore:4099 /MACHINE:X64 /DYNAMICBASE /HIGHENTROPYVA /NXCOMPAT /GUARD:CF
+    ifeq ($(WINDOWS_CET),1)
+        LDFLAGS += /CETCOMPAT
+    else ifneq ($(WINDOWS_CET),0)
+        $(error WINDOWS_CET must be 0 or 1)
+    endif
 else
     ifeq ($(PLATFORM),macos)
         CXX_BASE = clang++
-        SHARED_FLAG = -DBUILD_DLL -dynamiclib -Wl,-install_name,@rpath/libhybrid-pq-cp-abe.dylib
+        MACOS_EXPORT_LIST = $(BUILD_DIR)/exports.txt
+        SHARED_FLAG = -DBUILD_DLL -dynamiclib -Wl,-install_name,@rpath/libhybrid-pq-cp-abe.dylib -Wl,-exported_symbols_list,$(MACOS_EXPORT_LIST)
         SHARED_LIB = $(BUILD_DIR)/libhybrid-pq-cp-abe.dylib
         # pqc-underskrift's Rust iana-time-zone dependency uses CFTimeZone* symbols.
         LDFLAGS = -lpthread -lm -framework CoreFoundation
@@ -204,6 +212,14 @@ else
         CXXFLAGS += $(LINUX_CXX_HARDENING)
         CLI_CXXFLAGS = -fPIE
         CLI_LDFLAGS = -pie
+    endif
+    ifeq ($(PLATFORM),macos)
+        MACOS_CXX_HARDENING := $(shell python3 scripts/macos-hardening.py probe --compiler "$(CXX_BASE)" --language c++)
+        ifeq ($(strip $(MACOS_CXX_HARDENING)),)
+            $(error macOS stack protector compiler probe failed)
+        endif
+        CXXFLAGS += $(MACOS_CXX_HARDENING)
+        CLI_LDFLAGS = -Wl,-pie
     endif
 
     CORE_OBJ_DIR = $(OBJ_DIR)/core
@@ -238,12 +254,15 @@ endif
 PFX_INTEROP_SRCS = tests/cpp/pfx_interop_test.cpp $(SECURITY_DIR)/keys/composite-sign.cpp \
     $(SECURITY_DIR)/pki/der-internal.cpp $(SECURITY_DIR)/pki/pfx-mac-internal.cpp $(SECURITY_DIR)/pki/key-formats.cpp
 PFX_INTEROP_TEST = $(BUILD_DIR)/pfx-interop-test$(if $(filter windows,$(PLATFORM)),.exe,)
+COVERCRYPT_ENV_TEST = $(BUILD_DIR)/covercrypt-environment-test$(if $(filter windows,$(PLATFORM)),.exe,)
 .PHONY: test-pfx-interop test-security
 test-pfx-interop:
 	@$(VERSION_PYTHON) scripts/check-build-artifacts.py "$(PFX_INTEROP_TEST)"
 	$(VERSION_PYTHON) tests/test_pfx_openssl_interop.py "$(PFX_INTEROP_TEST)"
 
 test-security: test-pfx-interop
+	@$(VERSION_PYTHON) scripts/check-build-artifacts.py "$(COVERCRYPT_ENV_TEST)"
+	"$(COVERCRYPT_ENV_TEST)" "$(BUILD_DIR)/covercrypt-environment-fixture.json"
 	$(VERSION_PYTHON) tests/test_unified_test_target.py
 	$(VERSION_PYTHON) tests/test_optional_openssl.py
 	$(VERSION_PYTHON) tests/test_windows_header_install.py
@@ -279,7 +298,7 @@ python-install:
 	"$(PYTHON)" -m pip install --no-index --no-deps --no-build-isolation --editable ./bindings/python
 
 # Build test executables with the SDK; test targets run prebuilt artifacts only.
-all: static shared executable $(COVERCRYPT_TEST) $(PARAMS_TEST) $(SIGNATURE_LEGACY_TEST) $(PFX_INTEROP_TEST)
+all: static shared executable $(COVERCRYPT_TEST) $(PARAMS_TEST) $(SIGNATURE_LEGACY_TEST) $(PFX_INTEROP_TEST) $(COVERCRYPT_ENV_TEST)
 	@echo "================================================================"
 	@echo " Native build complete"
 	@echo " Platform : $(PLATFORM)"
@@ -424,11 +443,6 @@ endif
 
 ifeq ($(COMPILER),msvc)
 
-# /sdl promotes the existing getenv calls in covercrypt.cpp to C4996 errors.
-# Keep GS/CFG here and do not suppress C4996 globally. Source remediation and
-# enabling SDL for this translation unit are tracked in security-phase-3.md.
-$(STATIC_OBJ_DIR)/covercrypt.obj $(SHARED_OBJ_DIR)/covercrypt.obj: private CXXFLAGS := $(filter-out /sdl,$(CXXFLAGS))
-
 $(COVERCRYPT_TEST): $(COVERCRYPT_TEST_SRC) $(PROJECT_HEADERS) $(STATIC_LIB) $(COVERCRYPT_HEADER) $(CIRCL_IMPORT_LIB) $(CIRCL_DLL) | $(BUILD_DIR) $(MAIN_OBJ_DIR)
 	$(CXX) $(CXXFLAGS) /Fo"$(subst /,\,$(MAIN_OBJ_DIR))\\" /Fe:"$(subst /,\,$@)" $(COVERCRYPT_TEST_SRC) $(LDFLAGS) "$(subst /,\,$(STATIC_LIB))" "$(subst /,\,$(CIRCL_IMPORT_LIB))" $(WIN_SYSTEM_LIBS)
 	@copy /Y "$(subst /,\,$(CIRCL_DLL))" "$(subst /,\,$(BUILD_DIR))\" >nul
@@ -510,6 +524,10 @@ $(PARAMS_TEST): $(PARAMS_TEST_SRC) $(PROJECT_HEADERS) $(STATIC_LIB) $(CIRCL_IMPO
 	$(CXX) $(CXXFLAGS) /Fo"$(subst /,\,$(MAIN_OBJ_DIR))\\" /Fe:"$(subst /,\,$@)" $(PARAMS_TEST_SRC) $(LDFLAGS) "$(subst /,\,$(STATIC_LIB))" "$(subst /,\,$(CIRCL_IMPORT_LIB))" $(WIN_SYSTEM_LIBS)
 	@copy /Y "$(subst /,\,$(CIRCL_DLL))" "$(subst /,\,$(BUILD_DIR))\\" >nul
 
+$(COVERCRYPT_ENV_TEST): tests/cpp/covercrypt_environment_test.cpp $(PROJECT_HEADERS) $(STATIC_LIB) $(CIRCL_IMPORT_LIB) $(CIRCL_DLL) | $(BUILD_DIR) $(MAIN_OBJ_DIR)
+	$(CXX) $(CXXFLAGS) /Fo"$(subst /,\,$(MAIN_OBJ_DIR))\\" /Fe:"$(subst /,\,$@)" "$<" $(LDFLAGS) "$(subst /,\,$(STATIC_LIB))" "$(subst /,\,$(CIRCL_IMPORT_LIB))" $(WIN_SYSTEM_LIBS)
+	@copy /Y "$(subst /,\,$(CIRCL_DLL))" "$(subst /,\,$(BUILD_DIR))\\" >nul
+
 $(PFX_INTEROP_TEST): $(PFX_INTEROP_SRCS) $(PROJECT_HEADERS) $(WIN_LINK_DEPS) Makefile | $(BUILD_DIR) $(MAIN_OBJ_DIR)
 	$(CXX) $(CXXFLAGS) /Fo"$(subst /,\,$(MAIN_OBJ_DIR))\\" /Fe:"$(subst /,\,$@)" $(PFX_INTEROP_SRCS) $(LDFLAGS) $(foreach l,$(WIN_LINK_DEPS),"$(subst /,\,$(l))") $(WIN_SYSTEM_LIBS)
 	@copy /Y "$(subst /,\,$(CIRCL_DLL))" "$(subst /,\,$(BUILD_DIR))\\" >nul
@@ -577,8 +595,13 @@ ifeq ($(PLATFORM),linux)
 $(LINUX_EXPORT_MAP): $(INC_DIR)/hybrid_pq_cp_abe/hybrid-pq-cp-abe.h $(PROJECT_HEADERS) scripts/native-exports.py scripts/public_api.py
 	@python3 scripts/native-exports.py "$<" "$@"
 endif
+ifeq ($(PLATFORM),macos)
+$(MACOS_EXPORT_LIST): $(OBJS) $(PROJECT_HEADERS) scripts/macos-hardening.py scripts/public_api.py
+	@python3 scripts/macos-hardening.py exports --header $(INC_DIR)/hybrid_pq_cp_abe/hybrid-pq-cp-abe.h --output "$@" --objects $(OBJS)
+	@touch "$@"
+endif
 
-$(SHARED_LIB): $(OBJS) $(STATIC_LIBS_GCC) Makefile $(LINUX_EXPORT_MAP)
+$(SHARED_LIB): $(OBJS) $(STATIC_LIBS_GCC) Makefile $(LINUX_EXPORT_MAP) $(MACOS_EXPORT_LIST)
 	@mkdir -p $(BUILD_DIR)
 	$(CXX) $(SHARED_FLAG) $(OBJS) -o $(SHARED_LIB) $(STATIC_LIBS_GCC) $(LDFLAGS)
 	@mkdir -p $(LIB_DIR)
@@ -632,6 +655,10 @@ $(BUILD_DIR)/crypto-params-header.o: tests/cpp/header_checks/crypto_params.c $(P
 $(PARAMS_TEST): $(PARAMS_TEST_SRC) $(PROJECT_HEADERS) $(STATIC_LIB) $(BUILD_DIR)/crypto-params-header.o
 	@mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) $(PARAMS_TEST_SRC) $(STATIC_LIB) -o "$@" $(LDFLAGS)
+
+$(COVERCRYPT_ENV_TEST): tests/cpp/covercrypt_environment_test.cpp $(PROJECT_HEADERS) $(STATIC_LIB)
+	@mkdir -p $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) "$<" $(STATIC_LIB) -o "$@" $(LDFLAGS)
 
 $(PFX_INTEROP_TEST): $(PFX_INTEROP_SRCS) $(PROJECT_HEADERS) $(STATIC_LIBS_GCC) Makefile
 	@mkdir -p $(BUILD_DIR)

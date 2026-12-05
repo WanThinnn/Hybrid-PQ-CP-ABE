@@ -233,6 +233,10 @@ for interoperability tests, while SDK/RFC tests and the remaining suite continue
 With a capable OpenSSL (3.6+), tests verify SDK PFX MACs without `-nomacver`
 and import OpenSSL PBMAC1 and legacy MAC PFX files. Release CI sets
 `HCPABE_REQUIRE_OPENSSL_TESTS=1` so these external checks cannot be skipped.
+Python wheel CI also requires this capability and repeats offline-PKI acceptance
+against the installed/repaired wheel. WASM release and npm packaging run real
+OpenSSL PKCS#8/PFX exchange against their runtime, extracted SDK and installed
+package. Missing ML-DSA/PBMAC1 support fails those CI jobs before artifact upload.
 Tests cover
 Unicode, wrong passwords, tampering, ignored outer parameters and missing
 keyLength. Re-run after changing the source; SDK-only round trips are not a

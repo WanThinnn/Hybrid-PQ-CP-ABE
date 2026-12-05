@@ -10,6 +10,84 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class WorkflowCompatibility(unittest.TestCase):
+    def test_platform_mitigation_gates_remain_required(self):
+        release = yaml.safe_load((ROOT / '.github/workflows/release.yml').read_text(encoding='utf-8'))
+        self.assertIs(release[True]['workflow_dispatch']['inputs']['windows_cet']['default'], False)
+        steps = release['jobs']['build']['steps']
+        pe = next(step for step in steps if 'check-windows-hardening.py' in step.get('run', ''))
+        self.assertEqual(pe['if'], "runner.os == 'Windows'")
+        self.assertNotIn('continue-on-error', pe)
+        vault = yaml.safe_load((ROOT / '.github/workflows/publish-vault.yml').read_text(encoding='utf-8'))
+        steps = vault['jobs']['build']['steps']
+        gate = next(i for i, step in enumerate(steps) if 'check-elf-hardening.py' in step.get('run', ''))
+        package = next(i for i, step in enumerate(steps) if '--vault --platform' in step.get('run', ''))
+        self.assertLess(gate, package)
+        self.assertNotIn('continue-on-error', steps[gate])
+
+    def test_macos_binary_acceptance_runs_on_both_architectures_and_keeps_reports(self):
+        config = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8"))
+        build = config['jobs']['build']
+        architectures = {row['arch'] for row in build['strategy']['matrix']['include']
+                         if row['platform'] == 'macos'}
+        self.assertEqual(architectures, {'x86_64', 'arm64'})
+        native = next(step for step in build['steps']
+                      if step.get('run') == 'python tests/test_macos_hardening.py')
+        self.assertEqual(native['if'], "runner.os == 'macOS'")
+        self.assertNotIn('continue-on-error', native)
+        evidence = next(step for step in build['steps']
+                        if step.get('name') == 'Retain macOS hardening evidence')
+        self.assertIn('always()', evidence['if'])
+        self.assertIn('macos-*-hardening.json', evidence['with']['path'])
+        self.assertIn('exports.txt', evidence['with']['path'])
+
+    def test_wasm_and_npm_openssl_checks_are_required_before_packaging(self):
+        for workflow, job_name, test_command in (
+            ("release.yml", "build-wasm", "make wasm-test"),
+            ("publish-npm.yml", "pack", "bindings/npm/pack_release.py"),
+        ):
+            config = yaml.safe_load((ROOT / ".github/workflows" / workflow).read_text(encoding="utf-8"))
+            job = config["jobs"][job_name]
+            self.assertEqual(job["env"]["HCPABE_REQUIRE_OPENSSL_TESTS"], "1")
+            steps = job["steps"]
+            setup = next(i for i, step in enumerate(steps)
+                         if "brew install --force-bottle openssl@3" in step.get("run", ""))
+            probe = next(i for i, step in enumerate(steps)
+                         if step.get("run") == "python scripts/check-openssl.py")
+            test = next(i for i, step in enumerate(steps) if test_command in step.get("run", ""))
+            self.assertLess(setup, probe)
+            self.assertLess(probe, test)
+            self.assertNotIn("continue-on-error", steps[probe])
+            self.assertNotIn("continue-on-error", steps[test])
+
+    def test_wheel_interoperability_is_required_before_artifact_upload(self):
+        config = yaml.safe_load((ROOT / ".github/workflows/publish-pypi.yml").read_text(encoding="utf-8"))
+        job = config["jobs"]["wheels"]
+        self.assertEqual(job["env"]["HCPABE_REQUIRE_OPENSSL_TESTS"], "1")
+        steps = job["steps"]
+        probe = next(i for i, step in enumerate(steps)
+                     if step.get("run") == "python scripts/check-openssl.py")
+        unix_setup = next(i for i, step in enumerate(steps)
+                          if "brew install --force-bottle openssl@3" in step.get("run", ""))
+        windows_setup = next(i for i, step in enumerate(steps)
+                             if "mingw-w64-x86_64-openssl" in step.get("with", {}).get("install", ""))
+        windows_path = next(i for i, step in enumerate(steps)
+                            if "opensslBin" in step.get("run", ""))
+        source_test = next(i for i, step in enumerate(steps)
+                           if "test_offline_pki.py" in step.get("run", ""))
+        installed_test = next(i for i, step in enumerate(steps)
+                              if "bindings/python/verify_wheel.py" in step.get("run", ""))
+        upload = next(i for i, step in enumerate(steps)
+                      if step.get("uses", "").startswith("actions/upload-artifact@"))
+        self.assertLess(unix_setup, probe)
+        self.assertLess(windows_setup, windows_path)
+        self.assertLess(windows_path, probe)
+        self.assertLess(probe, source_test)
+        self.assertLess(source_test, installed_test)
+        self.assertLess(installed_test, upload)
+        for index in (probe, source_test, installed_test):
+            self.assertNotIn("continue-on-error", steps[index])
+            self.assertNotIn("HCPABE_REQUIRE_OPENSSL_TESTS", steps[index].get("env", {}))
+
     def test_manual_builds_select_version_and_keep_artifacts(self):
         for name in ("release.yml", "publish-npm.yml", "publish-pypi.yml", "publish-vault.yml"):
             with self.subTest(workflow=name):

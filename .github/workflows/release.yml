@@ -16,6 +16,10 @@ on:
           - VERSION
           - VERSION-DEV
         default: VERSION-DEV
+      windows_cet:
+        description: "Opt-in CET compatibility marker; full mixed-runtime enforcement acceptance remains separate"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -83,6 +87,8 @@ jobs:
           python tests/test_unified_test_target.py
           python tests/test_optional_openssl.py
           python tests/test_release_package.py
+          python tests/test_macos_hardening.py
+          python tests/test_binary_hardening.py
 
       - name: Generate and validate third-party license bundle
         run: bash scripts/gen-third-party-licenses.sh --all
@@ -116,6 +122,7 @@ jobs:
       CARGO_TERM_COLOR: never
       JOBS: '4'
       MACOSX_DEPLOYMENT_TARGET: ${{ matrix.platform == 'macos' && '12.0' || '' }}
+      WINDOWS_CET: ${{ inputs.windows_cet && '1' || '0' }}
     steps:
       - name: Keep shell scripts in LF format
         run: git config --global core.autocrlf input
@@ -187,6 +194,10 @@ jobs:
       - name: Test release packaging checks
         run: python -m unittest discover -s tests -p test_release_package.py
 
+      - name: Test native macOS export and code-signature enforcement
+        if: runner.os == 'macOS'
+        run: python tests/test_macos_hardening.py
+
       - name: Test release helper preflight without publishing
         if: runner.os == 'Linux'
         run: python -m unittest discover -s tests -p test_release_script.py -v
@@ -220,6 +231,24 @@ jobs:
           & ./build/artifacts/windows/tests/cryptopp_dll_runtime_test.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Verify Windows PE mitigations and evaluate CET/MinGW CFG
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:PATH = (Split-Path (Get-Command cl.exe).Source) + ';' + $env:PATH
+          $checkArgs = @('scripts/check-windows-hardening.py', '--core', 'build/artifacts/windows/libhybrid-pq-cp-abe.dll', '--cli', 'build/artifacts/windows/pq-cp-abe.exe', '--circl', 'build/deps/windows/lib/circl/libcircl_ffi.dll', '--report', 'build/reports/security/windows-hardening.json')
+          if ($env:WINDOWS_CET -eq '1') { $checkArgs += '--require-cet' }
+          & python @checkArgs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Retain Windows mitigation evidence
+        if: ${{ always() && runner.os == 'Windows' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-hardening-v${{ needs.license-compliance.outputs.version }}
+          path: build/reports/security/windows-hardening.json
+          if-no-files-found: warn
+
       - name: Package and verify release archive
         # Both platform build steps above have completed before these CLI checks.
         # bash -e also stops Windows on any failed Python test, not just the last command.
@@ -230,6 +259,24 @@ jobs:
           python -m unittest discover -s tests -p test_covercrypt_growth.py -v
           python -m unittest discover -s tests -p test_version_header.py -v
           python scripts/package-release.py --platform ${{ matrix.platform }} --arch ${{ matrix.arch }} --version "$(tr -d '\r\n' < "$VERSION_FILE")"
+
+      - name: Retain macOS hardening evidence
+        if: ${{ always() && runner.os == 'macOS' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: macos-hardening-${{ matrix.arch }}-v${{ needs.license-compliance.outputs.version }}
+          path: |
+            build/reports/security/macos-*-hardening.json
+            build/artifacts/macos/exports.txt
+          if-no-files-found: warn
+
+      - name: Retain packaged Windows mitigation evidence
+        if: ${{ always() && runner.os == 'Windows' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-package-hardening-v${{ needs.license-compliance.outputs.version }}
+          path: build/reports/security/windows-package-hardening.json
+          if-no-files-found: warn
 
       - uses: actions/setup-node@v6
         with:
@@ -324,6 +371,7 @@ jobs:
       CARGO_TERM_COLOR: never
       JOBS: '4'
       EMSDK_VERSION: '7.0.0'
+      HCPABE_REQUIRE_OPENSSL_TESTS: '1'
     steps:
       - uses: actions/checkout@v6
         with:
@@ -343,6 +391,16 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
+
+      - name: Install OpenSSL for WebAssembly interoperability
+        shell: bash
+        run: |
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          brew install --force-bottle openssl@3
+          echo "$(brew --prefix openssl@3)/bin" >> "$GITHUB_PATH"
+
+      - name: Require OpenSSL ML-DSA and PBMAC1 capabilities
+        run: python scripts/check-openssl.py
 
       - name: Install Emscripten and Rust toolchains
         run: |
@@ -370,6 +428,14 @@ jobs:
       - name: Write SDK artifact checksums
         working-directory: build/release
         run: sha256sum libhybrid-pq-cp-abe_*.zip > SHA256SUMS.txt
+
+      - name: Retain WebAssembly hardening evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: wasm-hardening-v${{ needs.license-compliance.outputs.version }}
+          path: build/reports/security/wasm-*-hardening.json
+          if-no-files-found: warn
 
       - uses: actions/upload-artifact@v7
         with:

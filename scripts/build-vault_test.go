@@ -4,8 +4,18 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
+
+func TestVaultBuildRequiresPIEAndExternalFullRelro(t *testing.T) {
+	args := strings.Join(vaultBuildArgs("candidate"), " ")
+	for _, flag := range []string{"-buildmode=pie", "-linkmode=external", "-z,relro,-z,now,-z,noexecstack"} {
+		if !strings.Contains(args, flag) {
+			t.Fatalf("missing hardening %s: %s", flag, args)
+		}
+	}
+}
 
 func fixtureFile(t *testing.T, path, value string) {
 	t.Helper()

@@ -101,6 +101,7 @@ def fingerprint(args):
             'scripts/build-deps.sh', 'scripts/build-deps.ps1',
             'scripts/native-dependency-cache.py', 'scripts/cryptopp-msvc.props',
             'scripts/linux-hardening.py',
+            'scripts/macos-hardening.py',
             'scripts/cryptopp-dll.props', 'scripts/normalize-msvc-library.ps1',
             'vendor/upstreams.json']:
         paths.update(tree(ROOT / name, source=True))

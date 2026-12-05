@@ -80,7 +80,9 @@ jobs:
           fi
 
       - name: Check release packaging helpers
-        run: python tests/test_release_package.py
+        run: |
+          python tests/test_release_package.py
+          python tests/test_binary_hardening.py
 
       - name: Set up Go
         uses: actions/setup-go@v7
@@ -116,6 +118,9 @@ jobs:
       - name: Test prebuilt Vault artifacts
         run: make test-vault VERSION_FILE="$VERSION_FILE"
 
+      - name: Require PIE and full RELRO on Vault artifacts
+        run: python scripts/check-elf-hardening.py --executable build/artifacts/linux/vault/vault-plugin-abe --library build/artifacts/linux/vault/libhybrid-pq-cp-abe.so --report build/reports/security/vault-build-hardening.json
+
       - name: Package and verify Vault archive
         shell: bash
         env:
@@ -137,6 +142,14 @@ jobs:
           name: vault-plugin-failure-logs
           path: build/logs/vault-*.log
           if-no-files-found: ignore
+
+      - name: Retain Vault hardening evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: vault-hardening-v${{ steps.version.outputs.version }}
+          path: build/reports/security/vault-*-hardening.json
+          if-no-files-found: warn
 
   attach:
     name: Attach Vault plugin to GitHub Release

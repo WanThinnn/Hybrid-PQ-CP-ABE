@@ -31,7 +31,7 @@ RUNTIME = {
     "lib/wasm/utils/encoding.mjs", "lib/wasm/pq_cp_abe.mjs", "lib/wasm/abe/index.mjs", "lib/wasm/abe/base.mjs",
     "lib/wasm/abe/ac17.mjs", "lib/wasm/abe/tkn20.mjs", "lib/wasm/abe/covercrypt.mjs",
     "lib/wasm/primitives/index.mjs", "lib/wasm/primitives/aes_gcm.mjs", "lib/wasm/primitives/ml_dsa.mjs",
-    "lib/wasm/primitives/ml_kem.mjs", "lib/wasm/runtime/primitive.mjs",
+    "lib/wasm/primitives/ml_kem.mjs", "lib/wasm/runtime/primitive.mjs", "lib/wasm/runtime/limits.mjs",
 }
 REQUIRED_NOTICES = {
     "LICENSE", "NOTICE", "THIRD_PARTY_LICENSES.txt", "licenses/go-runtime/LICENSE",
@@ -147,9 +147,16 @@ def main():
             encoding="utf-8",
         )
         subprocess.run(["node", str(entry), version], cwd=consumer, check=True)
+        subprocess.run([sys.executable, str(ROOT / "scripts/wasm-hardening.py"),
+                        "--directory", str(consumer / "node_modules" / name / "lib/wasm"),
+                        "--report", str(ROOT / "build/reports/security/npm-wasm-hardening.json")], check=True)
+        subprocess.run(["node", str(ROOT / "tests/wasm/resource-limits.mjs"),
+                        str(consumer / "node_modules" / name / "lib/wasm/loader.mjs")], cwd=consumer, check=True)
         subprocess.run(["node", str(ROOT / "tests/wasm/signatures.mjs"),
                         str(consumer / "node_modules" / name / "lib/wasm/loader.mjs")], cwd=consumer, check=True)
         subprocess.run(["node", str(ROOT / "tests/wasm/key-formats.mjs"),
+                        str(consumer / "node_modules" / name / "lib/wasm/loader.mjs")], cwd=consumer, check=True)
+        subprocess.run(["node", str(ROOT / "tests/wasm/openssl-interop.mjs"),
                         str(consumer / "node_modules" / name / "lib/wasm/loader.mjs")], cwd=consumer, check=True)
         subprocess.run(["node", str(ROOT / "tests/wasm/offline-pki.mjs"),
                         str(consumer / "node_modules" / name / "lib/wasm/loader.mjs")], cwd=consumer, check=True)

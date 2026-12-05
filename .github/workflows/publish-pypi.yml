@@ -44,6 +44,7 @@ jobs:
           - {runner: macos-15, platform: macos, arch: arm64}
     env:
       MACOSX_DEPLOYMENT_TARGET: ${{ matrix.platform == 'macos' && '12.0' || '' }}
+      HCPABE_REQUIRE_OPENSSL_TESTS: '1'
 
     steps:
       - name: Checkout project sources
@@ -56,6 +57,41 @@ jobs:
         uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.platform == 'macos' && '3.14' || '3.12' }}
+
+      - name: Install OpenSSL binary for Linux and macOS tests
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          fi
+          brew install --force-bottle openssl@3
+          echo "$(brew --prefix openssl@3)/bin" >> "$GITHUB_PATH"
+
+      - name: Install Windows OpenSSL for interoperability tests
+        if: runner.os == 'Windows'
+        id: msys2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          install: mingw-w64-x86_64-openssl
+
+      - name: Select MSYS2 OpenSSL binary for Windows tests
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          MSYS_ROOT: ${{ steps.msys2.outputs.msys2-location }}
+        run: |
+          $opensslBin = Join-Path $env:MSYS_ROOT 'mingw64\bin'
+          if (-not (Test-Path (Join-Path $opensslBin 'openssl.exe'))) {
+            throw 'MSYS2 OpenSSL binary was not installed at the expected location.'
+          }
+          & (Join-Path $opensslBin 'openssl.exe') version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "$opensslBin" >> $env:GITHUB_PATH
+
+      - name: Require OpenSSL ML-DSA and PBMAC1 capabilities
+        run: python scripts/check-openssl.py
 
       - name: Download and verify the selected native SDK
         id: sdk

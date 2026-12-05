@@ -22,6 +22,12 @@ API/SDK source download links and a copy of the plugin's Go manifest.
 ## Install and mount
 
 Use the Linux Vault plugin release archive or build it with `make vault`.
+Source builds use Go PIE with external linking and request full RELRO/NOW and
+a non-executable stack. CGO compilation enables strong stack protection and
+PIE. The Vault workflow and extracted-package verifier inspect the resulting
+ELF executable and shared library; packaging fails when required mitigations
+are missing. These gates require a fresh successful build for release acceptance.
+
 Place `vault-plugin-abe` and `libhybrid-pq-cp-abe.so` together in the directory
 configured as Vault's `plugin_directory`. Register the executable with its
 SHA-256 checksum and enable a mount named `abe`.

@@ -67,12 +67,20 @@ mkdir -p "$WORK_DIR" "$INCLUDE_DIR" "$LIB_DIR"
 LINUX_C_HARDENING=""
 LINUX_CXX_HARDENING=""
 LINUX_LD_HARDENING=""
+MACOS_C_HARDENING=""
+MACOS_CXX_HARDENING=""
 if [[ "$PLATFORM" == "linux" ]]; then
   LINUX_C_HARDENING="$(python3 scripts/linux-hardening.py --compiler "${CC:-gcc}" --language c --format flags)"
   LINUX_CXX_HARDENING="$(python3 scripts/linux-hardening.py --compiler g++ --language c++ --format flags)"
   LINUX_LD_HARDENING="-Wl,-z,noexecstack -Wl,-z,relro -Wl,-z,now"
   echo "Linux C hardening: $LINUX_C_HARDENING"
   echo "Linux C++ hardening: $LINUX_CXX_HARDENING"
+fi
+if [[ "$PLATFORM" == "macos" ]]; then
+  MACOS_C_HARDENING="$(python3 scripts/macos-hardening.py probe --compiler "${CC:-clang}" --language c)"
+  MACOS_CXX_HARDENING="$(python3 scripts/macos-hardening.py probe --compiler clang++ --language c++)"
+  echo "macOS C hardening: $MACOS_C_HARDENING"
+  echo "macOS C++ hardening: $MACOS_CXX_HARDENING"
 fi
 
 linux_rust_hardening() {
@@ -100,7 +108,7 @@ fingerprint_file() {
 }
 
 native_fingerprint() {
-  python3 scripts/native-dependency-cache.py fingerprint "$PLATFORM" "$1" "$2|linux_c=$LINUX_C_HARDENING|linux_cxx=$LINUX_CXX_HARDENING|linux_ld=$LINUX_LD_HARDENING"
+  python3 scripts/native-dependency-cache.py fingerprint "$PLATFORM" "$1" "$2|linux_c=$LINUX_C_HARDENING|linux_cxx=$LINUX_CXX_HARDENING|linux_ld=$LINUX_LD_HARDENING|macos_c=$MACOS_C_HARDENING|macos_cxx=$MACOS_CXX_HARDENING"
 }
 
 cache_matches() {
@@ -163,7 +171,7 @@ build_cryptopp() {
 
   [[ -n "$sccache_prefix" ]] && cxx="sccache $cxx"
   if [[ "$PLATFORM" == "macos" ]]; then
-    make -C "$work" -j"$INNER_JOBS" static libcryptopp.dylib CXX="$cxx" CXXFLAGS="-DNDEBUG -O2 -fPIC"
+    make -C "$work" -j"$INNER_JOBS" static libcryptopp.dylib CXX="$cxx" CXXFLAGS="-DNDEBUG -O2 -fPIC $MACOS_CXX_HARDENING"
   else
     make -C "$work" -j"$INNER_JOBS" static libcryptopp.so CXX="$cxx" CXXFLAGS="-DNDEBUG -O2 -fPIC $LINUX_CXX_HARDENING" LDFLAGS="${LDFLAGS:-} $LINUX_LD_HARDENING"
   fi
@@ -229,6 +237,11 @@ build_liboqs() {
       "-DCMAKE_C_FLAGS=${CFLAGS:-} $LINUX_C_HARDENING"
       "-DCMAKE_CXX_FLAGS=${CXXFLAGS:-} $LINUX_CXX_HARDENING"
       "-DCMAKE_SHARED_LINKER_FLAGS=${LDFLAGS:-} $LINUX_LD_HARDENING")
+  fi
+  if [[ "$PLATFORM" == "macos" ]]; then
+    cmake_args+=("-DCMAKE_C_COMPILER=${CC:-clang}" "-DCMAKE_CXX_COMPILER=clang++"
+      "-DCMAKE_C_FLAGS=${CFLAGS:-} $MACOS_C_HARDENING"
+      "-DCMAKE_CXX_FLAGS=${CXXFLAGS:-} $MACOS_CXX_HARDENING")
   fi
   if [[ -n "$sccache_prefix" ]]; then
     cmake_args+=(-DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache)
@@ -392,6 +405,12 @@ build_circl() (
     export CGO_CFLAGS="${CGO_CFLAGS:--O2 -g} $cgo_hardening"
     export CGO_CXXFLAGS="${CGO_CXXFLAGS:--O2 -g} $LINUX_CXX_HARDENING"
     export CGO_LDFLAGS="${CGO_LDFLAGS:-} $LINUX_LD_HARDENING"
+  fi
+  if [[ "$PLATFORM" == "macos" ]]; then
+    local cgo_hardening
+    cgo_hardening="$(python3 scripts/macos-hardening.py probe --compiler "$cc" --language c)"
+    export CGO_CFLAGS="${CGO_CFLAGS:--O2 -g} $cgo_hardening"
+    export CGO_CXXFLAGS="${CGO_CXXFLAGS:--O2 -g} $MACOS_CXX_HARDENING"
   fi
   fingerprint="$(native_fingerprint circl "circl|$BUILD_VERSION|$PLATFORM|$upstream|$gomod|$gosum|$tknbridge|$ed448bridge|$mldsabridge|$header|$gover|$ccver|v6.2-canonical")"
   outlib="$LIB_DIR/circl/libcircl_ffi.a"

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { AbeError, PolicyMismatchError, SignatureInvalidError } from '../utils/errors.mjs';
 import { text, schemeValue } from '../utils/validation.mjs';
+import { budget, boundedText, heapRange } from './limits.mjs';
 
 /** Owns temporary heap allocations for one synchronous C ABI call. */
 export function createInvoker(native) {
@@ -17,11 +18,14 @@ export function createInvoker(native) {
     const outputs = [];
     const args = [];
     const types = [];
+    const reserve = budget();
     const add = (value, type = 'number') => { args.push(value); types.push(type); };
     const allocate = size => {
+      reserve(size);
       const pointer = native._malloc(size);
       if (!pointer) throw new AbeError(-6, name, 'WASM allocation failed');
-      inputs.push(pointer);
+      heapRange(native, pointer, size);
+      inputs.push([pointer, size]);
       return pointer;
     };
     try {
@@ -37,7 +41,9 @@ export function createInvoker(native) {
         } else if (typeof value === 'number' && Number.isSafeInteger(value)) {
           add(value);
         } else {
-          add(text(value), 'string');
+          const string = boundedText(text(value));
+          reserve(new TextEncoder().encode(string).length + 1);
+          add(string, 'string');
         }
       }
       for (let i = 0; i < count; i++) {
@@ -55,15 +61,24 @@ export function createInvoker(native) {
       const result = outputs.map(slot => {
         const pointer = view.getUint32(slot, true);
         const length = view.getUint32(slot + 4, true);
+        heapRange(native, pointer, length);
+        reserve(length);
         return native.HEAPU8.slice(pointer, pointer + length);
       });
       return count === 1 ? result[0] : count ? result : undefined;
     } finally {
       for (const slot of sizeOnly ? [] : outputs) {
         const pointer = new DataView(native.HEAPU8.buffer).getUint32(slot, true);
-        if (pointer) native._freeBuffer(pointer);
+        const length = new DataView(native.HEAPU8.buffer).getUint32(slot + 4, true);
+        if (pointer && pointer < native.HEAPU8.length) {
+          if (length <= native.HEAPU8.length - pointer) native.HEAPU8.fill(0, pointer, pointer + length);
+          native._freeBuffer(pointer);
+        }
       }
-      for (const pointer of inputs) native._free(pointer);
+      for (const [pointer, size] of inputs) {
+        native.HEAPU8.fill(0, pointer, pointer + size);
+        native._free(pointer);
+      }
     }
   };
   return invoke;

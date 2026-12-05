@@ -125,7 +125,7 @@ class NativeDependencyCacheTests(unittest.TestCase):
         self.write('vendor/rabe/src/lib.rs')
         self.write('vendor/upstreams.json')
         for name in ['build-deps.sh', 'build-deps.ps1', 'native-dependency-cache.py',
-                     'linux-hardening.py',
+                     'linux-hardening.py', 'macos-hardening.py',
                      'cryptopp-msvc.props', 'cryptopp-dll.props', 'normalize-msvc-library.ps1']:
             self.write('scripts/' + name)
         identity = ['compiler-v1']
@@ -153,6 +153,11 @@ class NativeDependencyCacheTests(unittest.TestCase):
             os.utime(source, ns=(old_stat.st_atime_ns, old_stat.st_mtime_ns))
             self.assertNotEqual(original, fingerprint())
             source.write_bytes(b'abc')
+            self.assertEqual(original, fingerprint())
+            macos_probe = self.root / 'scripts/macos-hardening.py'
+            macos_probe.write_bytes(b'updated hardening policy')
+            self.assertNotEqual(original, fingerprint())
+            macos_probe.write_bytes(b'abc')
             self.assertEqual(original, fingerprint())
             with patch.dict(os.environ, {'RUSTFLAGS': '-C opt-level=2'}):
                 self.assertNotEqual(original, fingerprint())

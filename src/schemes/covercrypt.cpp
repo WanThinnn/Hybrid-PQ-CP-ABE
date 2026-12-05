@@ -8,6 +8,8 @@
 #include <cstdlib>
 #include <limits>
 #include <memory>
+#include <optional>
+#include <cerrno>
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -167,12 +169,30 @@ namespace
         output(reinterpret_cast<const unsigned char *>(raw.data()), raw.size(), data, length); });
     }
 
+    std::optional<std::string> environment_value(const char *name)
+    {
+#ifdef _MSC_VER
+        char *raw = nullptr;
+        size_t length = 0;
+        const errno_t status = _dupenv_s(&raw, &length, name);
+        std::unique_ptr<char, decltype(&std::free)> owned(raw, &std::free);
+        if (status != 0)
+            throw Error{status == ENOMEM ? HCPABE_ERR_MEMORY : HCPABE_ERR_INVALID_PARAM};
+        if (!raw)
+            return std::nullopt;
+        return std::string(raw);
+#else
+        const char *raw = std::getenv(name);
+        return raw ? std::optional<std::string>(raw) : std::nullopt;
+#endif
+    }
+
     int configured_mode()
     {
-        const char *value = std::getenv("HCPABE_COVERCRYPT_MODE");
+        const auto value = environment_value("HCPABE_COVERCRYPT_MODE");
         if (!value)
             return CC_HYBRIDIZED;
-        const std::string choice = toLowerCase(value);
+        const std::string choice = toLowerCase(*value);
         if (choice == "hybridized")
             return CC_HYBRIDIZED;
         if (choice == "classic")
@@ -286,10 +306,10 @@ int covercrypt_setupBuffer(unsigned char **pkBuffer, size_t *pkLen, unsigned cha
     *mskLen = 0;
     return run([&]
                {
-        const char *path = std::getenv("HCPABE_COVERCRYPT_CONFIG");
-        if (!path || !*path) throw Error{HCPABE_ERR_INVALID_PARAM};
+        const auto path = environment_value("HCPABE_COVERCRYPT_CONFIG");
+        if (!path || path->empty()) throw Error{HCPABE_ERR_INVALID_PARAM};
         std::string json;
-        if (!LoadFile(path, json, "Original")) throw Error{HCPABE_ERR_FILE_NOT_FOUND};
+        if (!LoadFile(*path, json, "Original")) throw Error{HCPABE_ERR_FILE_NOT_FOUND};
         int status = covercrypt_setupBuffer_from_json(json.c_str(), configured_mode(), pkBuffer, pkLen, mskBuffer, mskLen);
         if (status != HCPABE_SUCCESS) throw Error{status}; });
 }

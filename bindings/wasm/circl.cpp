@@ -17,16 +17,28 @@ EM_JS(int, circl_call, (int op, const uint8_t *a, size_t alen, const char *text,
         HEAPU32[out2 >> 2] = 0;
         HEAPU32[(out2 + 4) >> 2] = 0;
     }
-    const inputA = HEAPU8.slice(a, a + alen);
+    let inputA;
     let result;
     try
     {
+        const maxBuffer = 256 * 1024 * 1024;
+        const valid = (p, n) => Number.isSafeInteger(n) && n >= 0 && n <= maxBuffer &&
+            Number.isSafeInteger(p) && p >= 0 && (!n || p > 0) && p <= HEAPU8.length - n;
+        if (!valid(a, alen) || !valid(b, blen)) return -1;
+        if (text) {
+            if (!Number.isSafeInteger(text) || text < 0 || text >= HEAPU8.length) return -1;
+            let end = text;
+            while (end < HEAPU8.length && end - text <= 1024 * 1024 && HEAPU8[end]) ++end;
+            if (end >= HEAPU8.length || end - text > 1024 * 1024) return -1;
+        }
+        inputA = HEAPU8.slice(a, a + alen);
         const bridge = Module['circl'] || Module['tkn20'];
         if (typeof bridge !== 'function')
             return -1;
         result = bridge(op, inputA,
                               text ? UTF8ToString(text) : "", HEAPU8.slice(b, b + blen));
-        if (!result)
+        if (!Array.isArray(result) || result.length !== (out2 ? 2 : 1) ||
+            result.some(data => !(data instanceof Uint8Array) || data.length > maxBuffer))
             return -1;
         const outputs = [ out, out2 ];
         for (let i = 0; i < result.length; ++i)
@@ -58,8 +70,9 @@ EM_JS(int, circl_call, (int op, const uint8_t *a, size_t alen, const char *text,
     finally
     {
         if (op === 4 || op === 5 || op === 7)
-            inputA.fill(0);
-        if (op === 7 && result) for (const bytes of result) bytes.fill(0);
+            if (inputA) inputA.fill(0);
+        if (op === 7 && Array.isArray(result))
+            for (const bytes of result) if (bytes instanceof Uint8Array) bytes.fill(0);
     }
 });
 // clang-format on

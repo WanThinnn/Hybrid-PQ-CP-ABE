@@ -71,7 +71,7 @@ func build() error {
 	}
 	env = replaceEnv(env, "VERSION_FILE", versionFile)
 	env = replaceEnv(env, "CGO_ENABLED", "1")
-	env = replaceEnv(env, "CGO_CFLAGS", strings.TrimSpace(os.Getenv("CGO_CFLAGS")+" -DHCPABE_VAULT_NATIVE_"+identity))
+	env = replaceEnv(env, "CGO_CFLAGS", strings.TrimSpace(os.Getenv("CGO_CFLAGS")+" -fstack-protector-strong -fPIE -DHCPABE_VAULT_NATIVE_"+identity))
 	env = replaceEnv(env, "PATH", output+string(os.PathListSeparator)+os.Getenv("PATH"))
 	env = replaceEnv(env, "LD_LIBRARY_PATH", output+":"+os.Getenv("LD_LIBRARY_PATH"))
 	command := func(args ...string) error {
@@ -96,7 +96,7 @@ func build() error {
 	}
 	plugin := filepath.Join(output, executable)
 	if err := preparePlugin(native, plugin, pluginIdentity, *tests, func() error {
-		return command("build", "-buildvcs=false", "-trimpath", "-o", plugin, "./cmd/vault-plugin-abe")
+		return command(vaultBuildArgs(plugin)...)
 	}); err != nil {
 		return err
 	}
@@ -106,6 +106,12 @@ func build() error {
 		return command("test", "-buildvcs=false", "-timeout=20m", "-count=1", "-v", "./...")
 	}
 	return nil
+}
+
+func vaultBuildArgs(plugin string) []string {
+	return []string{"build", "-buildvcs=false", "-trimpath", "-buildmode=pie",
+		"-ldflags=-linkmode=external -extldflags=-Wl,-z,relro,-z,now,-z,noexecstack",
+		"-o", plugin, "./cmd/vault-plugin-abe"}
 }
 
 func replaceEnv(env []string, key, value string) []string {

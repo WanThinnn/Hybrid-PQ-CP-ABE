@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { AbeError } from '../utils/errors.mjs';
+import { budget, boundedText, heapRange } from '../runtime/limits.mjs';
 import { SignatureAlgorithm, DocumentFormat } from '../models/enums.mjs';
 import createNative from '../runtime/native.mjs';
 import { createNativeUserProfile } from '../user_profile/native-profile.mjs';
@@ -94,10 +95,13 @@ export function createSignatureApi(native) {
     if (typeof native[`_${name}`] !== 'function') throw new Error(`Native runtime does not export ${name}`);
     const allocations = [], outputs = [], args = [], types = [], result = [];
     let completed = false;
+    const reserve = budget();
     const add = (value, type = 'number') => { args.push(value); types.push(type); };
     const allocate = size => {
+      reserve(size);
       const ptr = native._malloc(Math.max(1, size));
       if (!ptr) throw new AbeError(-6, name, 'WASM allocation failed');
+      heapRange(native, ptr, size);
       allocations.push([ptr, size]); native.HEAPU8.fill(0, ptr, ptr + size); return ptr;
     };
     const input = value => {
@@ -123,6 +127,8 @@ export function createSignatureApi(native) {
         } else if (typeof value === 'bigint') add(value, 'bigint');
         else if (typeof value === 'string') {
           if (value.includes('\0')) throw new TypeError('Embedded NUL');
+          boundedText(value);
+          reserve(new TextEncoder().encode(value).length + 1);
           add(value, 'string');
         } else if (value === null) add(0);
         else if (typeof value === 'number' && Number.isSafeInteger(value)) add(value);
@@ -135,6 +141,8 @@ export function createSignatureApi(native) {
         if (type !== 'bytes') result.push(type === 'int' ? view.getInt32(ptr, true) : view.getUint32(ptr, true));
         else {
           const data = view.getUint32(ptr, true), size = view.getUint32(ptr + 4, true);
+          heapRange(native, data, size);
+          reserve(size);
           result.push(native.HEAPU8.slice(data, data + size));
         }
       }
@@ -151,7 +159,10 @@ export function createSignatureApi(native) {
       for (const { ptr, type } of outputs) if (type === 'bytes') {
         const view = new DataView(native.HEAPU8.buffer);
         const data = view.getUint32(ptr, true), size = view.getUint32(ptr + 4, true);
-        if (data) { native.HEAPU8.fill(0, data, data + size); native._freeBuffer(data); }
+        if (data && data < native.HEAPU8.length) {
+          if (size <= native.HEAPU8.length - data) native.HEAPU8.fill(0, data, data + size);
+          native._freeBuffer(data);
+        }
       }
       for (const [ptr, size] of allocations) { native.HEAPU8.fill(0, ptr, ptr + size); native._free(ptr); }
     }

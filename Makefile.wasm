@@ -36,7 +36,7 @@ SDK_FILES += $(wildcard bindings/wasm/signatures/*.mjs bindings/wasm/user_profil
 STATIC := $(BUILD_DIR)/libhybrid-pq-cp-abe.a
 READY := $(DEPS_DIR)/lib/.ready
 LINKFLAGS := -sMODULARIZE=1 -sEXPORT_ES6=1 -sEXPORT_NAME=createHybridCPABE -sENVIRONMENT=web,node \
- -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=8388608 -sFORCE_FILESYSTEM=1 \
+ -sALLOW_MEMORY_GROWTH=1 -sMAXIMUM_MEMORY=2147483648 -sSTACK_SIZE=8388608 -sFORCE_FILESYSTEM=1 \
  -sEXPORTED_RUNTIME_METHODS='["ccall","cwrap","FS","ENV","callMain","UTF8ToString","HEAPU8","HEAPU32"]' \
  -sEXPORTED_FUNCTIONS=@$(BUILD_DIR)/exports.json -sINVOKE_RUN=0
 
@@ -98,11 +98,14 @@ publish: $(MODULE) $(SDK_FILES) | $(READY)
 test:
 	@python3 scripts/check-build-artifacts.py "$(MODULE)" "$(STATIC)" "$(LIB_DIR)/hybrid-pq-cp-abe.mjs" "$(LIB_DIR)/hybrid-pq-cp-abe.wasm" "$(LIB_DIR)/circl_ffi.wasm" "$(LIB_DIR)/tkn20.wasm" "$(LIB_DIR)/wasm_exec.js" "$(LIB_DIR)/loader.mjs" "$(LIB_DIR)/api.mjs" "$(LIB_DIR)/pq_cp_abe.mjs" "$(LIB_DIR)/signatures/index.mjs"
 	node tests/wasm/runtime-exports.mjs
+	python3 scripts/wasm-hardening.py --directory $(LIB_DIR) --report build/reports/security/wasm-build-hardening.json
+	node tests/wasm/resource-limits.mjs "$(abspath $(LIB_DIR))/loader.mjs"
 	node tests/wasm/modern-api.mjs
 	node tests/wasm/oop.mjs
 	node tests/wasm/cli.mjs
 	node tests/wasm/signatures.mjs
 	node tests/wasm/key-formats.mjs
+	node tests/wasm/openssl-interop.mjs
 	node tests/wasm/offline-pki.mjs
 	node tests/wasm/signature-negative.mjs
 	node tests/wasm/document-facade.mjs

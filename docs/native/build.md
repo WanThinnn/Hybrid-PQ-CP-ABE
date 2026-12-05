@@ -42,13 +42,35 @@ dependency build log. Core libraries retain PIC, while the CLI uses PIE. ELF
 shared libraries and the CLI use a non-executable stack and full RELRO/NOW.
 The core export map preserves the declared C and C++ APIs. CET is not enabled.
 
-Windows native builds enable GS and CFG with explicit ASLR/NX/high-entropy
-linker flags. SDL applies to C/C++ builds except `covercrypt.cpp`, whose existing
-`getenv` calls fail under MSVC SDL (C4996); no diagnostic is globally suppressed.
-Rust MSVC dependencies enable CFG; the Go/MinGW TKN20 DLL uses its own GNU PE
-linker flags and is not claimed to have CFG. CET is not enabled. Full ABI,
-wheel and runtime regression validation is performed separately from these
-build settings.
+macOS builds probe `-fstack-protector-strong` and inspect the probe object for a
+stack-canary reference before compiling. The flags apply to the C++ core,
+Crypto++, liboqs C/C++ and CIRCL's C/CGO compilation; they do not claim to
+instrument Rust or Go native code. An exact dylib export list is generated from
+the core objects and public C/C++ declarations, keeping public scheme adapters
+while hiding dependency/runtime internals. CLI linkage explicitly requests PIE.
+
+macOS SDK packaging signs the final CLI and dylib ad hoc after path changes.
+The extracted ZIP must pass architecture/deployment-target, PIE, stack-check,
+segment-permission, dependency-path and exact-export checks, followed by
+`codesign --verify --strict` and a dynamic C++ adapter consumer. CI retains the
+export list and per-binary report. Ad-hoc signatures verify file integrity;
+they do not establish publisher identity, Developer ID or notarization. Repaired
+macOS wheels also verify their installed dylib signatures before upload.
+
+Windows native builds enable GS, SDL and CFG with explicit ASLR/NX/high-entropy
+linker flags. CoverCrypt reads environment values through `_dupenv_s` on MSVC,
+so its former SDL exception is removed. Rust MSVC dependencies enable CFG;
+the Go/MinGW TKN20 DLL retains an explicit CFG exception. The release gate probes
+the selected GCC's CFG option and records that capability separately from actual
+PE instrumentation. It requires ASLR/NX/high-entropy on all three binaries and
+CFG instrumentation/target tables on the core and CLI, including extracted ZIPs.
+
+`WINDOWS_CET=1` opts MSVC core/CLI linkage into `/CETCOMPAT`; the default is `0`.
+Manual SDK CI exposes the corresponding `windows_cet` input and requires the
+marker when selected. CI also compiles a CET probe and queries process Shadow
+Stack policy. A marker, a supported policy query or one successful consumer
+does not establish enforced compatibility across every Rust/Go path and host.
+Full ABI, wheel and runtime regression validation remains separate.
 
 ### 2. Configure for your machine
 

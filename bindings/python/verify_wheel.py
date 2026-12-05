@@ -169,6 +169,13 @@ def verify(wheel_path: Path):
         env = os.environ.copy()
         env["PYTHONPATH"] = str(target)
         env["PYTHONNOUSERSITE"] = "1"
+        # The installed wheel must choose its own bundled runtime.
+        env.pop("HCPABE_NATIVE_LIBRARY", None)
+        if sys.platform == "darwin":
+            # delocate may rewrite Mach-O paths/signatures. Verify the actual
+            # installed, repaired wheel before running or uploading it.
+            for library in sorted(target.rglob("*.dylib")):
+                subprocess.run(["codesign", "--verify", "--strict", "--verbose=2", str(library)], check=True)
         subprocess.run(
             [sys.executable, "-s", "-c", script, VERSION, str(Version(VERSION))],
             cwd=folder, env=env, check=True,
@@ -177,6 +184,31 @@ def verify(wheel_path: Path):
         # imports or native library paths borrowed from the source checkout.
         subprocess.run(
             [sys.executable, "-s", "-m", "pq_cp_abe", "--test"],
+            cwd=folder, env=env, check=True,
+        )
+        # Run the acceptance harness against the installed/repaired wheel.
+        # Load only the test file from the checkout; package imports resolve
+        # through the isolated target, never bindings/python in the source tree.
+        offline_pki = textwrap.dedent("""
+            import importlib.util
+            import sys
+            import unittest
+            from pq_cp_abe._native import abe_lib
+
+            if hasattr(abe_lib, 'digital_signature_export_pkcs12_with_mac_iterations'):
+                spec = importlib.util.spec_from_file_location('installed_offline_pki', sys.argv[1])
+                module = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(module)
+                suite = unittest.defaultTestLoader.loadTestsFromModule(module)
+                result = unittest.TextTestRunner(verbosity=2).run(suite)
+                if not result.wasSuccessful():
+                    raise SystemExit(1)
+            else:
+                print('Installed runtime predates offline PKI; no newer-runtime test is applied.')
+        """)
+        subprocess.run(
+            [sys.executable, "-s", "-c", offline_pki,
+             str(ROOT / "bindings/python/tests/test_offline_pki.py")],
             cwd=folder, env=env, check=True,
         )
         command = "pq-cp-abe.exe" if os.name == "nt" else "pq-cp-abe"

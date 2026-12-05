@@ -25,6 +25,21 @@ NPM_SPEC.loader.exec_module(NPM)
 
 
 class ReleasePackageTests(unittest.TestCase):
+    def test_macos_install_names_are_changed_before_signing_final_cli_and_library(self):
+        with tempfile.TemporaryDirectory() as directory:
+            package = Path(directory)
+            (package / 'lib').mkdir()
+            library = package / 'lib/libhybrid-pq-cp-abe.dylib'
+            library.write_bytes(b'fixture')
+            with patch.object(PACKAGE.subprocess, 'run') as run:
+                PACKAGE.prepare_shared_libraries(package, 'macos')
+            commands = [call.args[0] for call in run.call_args_list]
+            self.assertEqual(commands, [
+                ['install_name_tool', '-id', '@rpath/libhybrid-pq-cp-abe.dylib', str(library)],
+                ['codesign', '--force', '--sign', '-', str(library)],
+                ['codesign', '--force', '--sign', '-', str(package / 'bin/pq-cp-abe')],
+            ])
+
     def setUp(self):
         # These fixtures provide VERSION; do not inherit the CI build selection.
         selection = patch.dict(os.environ, {"VERSION_FILE": "VERSION"})

@@ -5,6 +5,7 @@ import contextlib
 import importlib.util
 import io
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -26,6 +27,22 @@ interop = load("pfx_interop_test", "tests/test_pfx_openssl_interop.py")
 
 
 class OptionalOpenSSLTests(unittest.TestCase):
+    def test_wasm_external_tool_policy_without_openssl(self):
+        node = shutil.which("node")
+        if node is None:
+            self.skipTest("Node.js unavailable for WASM external-tool policy test")
+        script = ROOT / "tests/wasm/openssl-interop.mjs"
+        env = dict(os.environ, PATH="", HCPABE_REQUIRE_OPENSSL_TESTS="0")
+        optional = subprocess.run([node, str(script)], env=env, capture_output=True,
+                                  text=True, timeout=30)
+        self.assertEqual(optional.returncode, 0, optional.stderr)
+        self.assertIn("SKIP WASM OpenSSL", optional.stdout)
+        env["HCPABE_REQUIRE_OPENSSL_TESTS"] = "1"
+        required = subprocess.run([node, str(script)], env=env, capture_output=True,
+                                  text=True, timeout=30)
+        self.assertNotEqual(required.returncode, 0)
+        self.assertIn("interoperability is required", required.stderr)
+
     def test_check_command_without_openssl_reports_skip_and_succeeds(self):
         env = dict(os.environ, PATH="", HCPABE_REQUIRE_OPENSSL_TESTS="0")
         result = subprocess.run([sys.executable, str(ROOT / "scripts/check-openssl.py")],

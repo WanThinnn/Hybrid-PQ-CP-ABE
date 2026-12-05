@@ -136,6 +136,21 @@ The functional `api` offers `aesGcmGenerateKey/Encrypt/Decrypt`, `mlDsaGenerateK
 
 ## Errors, memory and formats
 
+Source builds cap each Emscripten and Go linear memory at 2 GiB independently.
+The synchronous buffer/signature wrappers reject buffers over 256 MiB, text
+over 1 MiB of UTF-8, and accumulated bridge allocations/copies over 512 MiB per
+call. These limits include outputs, so an input at the buffer limit can still
+fail when its encoded result is larger. Invalid sizes/ranges fail before unsafe
+heap access; owned input allocations are cleared before release.
+
+The call budget is not an aggregate process-memory quota: caller-owned arrays,
+native cryptographic workspaces, Go allocations, filesystem contents and the two
+independent heaps consume additional memory. Raw `api.native`, `ccall`, `malloc`
+and direct FS access remain low-level interfaces. Use application input limits
+and an isolated worker when processing untrusted workloads. Build and package
+gates check the exact C exports plus explicit runtime helpers, Go exports and
+the declared memory maxima, including the installed npm package.
+
 - Native operation failures raise `AbeError` (`code`, `operation`), with specialized `PolicyMismatchError` and `SignatureInvalidError`. Invalid arguments can raise `TypeError`/`RangeError`.
 - Modern APIs return copied buffers and release native allocations. For raw `ccall` users, manual allocation, `freeBuffer` and FFI ownership rules remain your responsibility.
 - Combined authority signing/verification values are **Base64-encoded Uint8Array**. Standalone `MlDsa` returns raw key bytes.

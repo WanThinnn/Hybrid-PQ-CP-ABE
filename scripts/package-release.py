@@ -40,7 +40,7 @@ WASM_FILES = ("loader.mjs", "api.mjs", "loader.d.mts", "hybrid-pq-cp-abe.mjs", "
               "models/enums.mjs", "utils/errors.mjs", "utils/validation.mjs", "utils/encoding.mjs",
               "pq_cp_abe.mjs", "abe/index.mjs", "abe/base.mjs", "abe/ac17.mjs", "abe/tkn20.mjs", "abe/covercrypt.mjs",
               "primitives/index.mjs", "primitives/aes_gcm.mjs", "primitives/ml_dsa.mjs", "primitives/ml_kem.mjs",
-              "runtime/primitive.mjs")
+              "runtime/primitive.mjs", "runtime/limits.mjs")
 
 
 def version_string(value):
@@ -329,7 +329,12 @@ def verify_wasm_runtime(root, archive, version):
             zipped.extractall(directory)
         package = Path(directory) / archive.stem
         loader = (package / "lib/wasm/loader.mjs").resolve()
+        subprocess.run([sys.executable, str(root / "scripts/wasm-hardening.py"),
+                        "--directory", str(package / "lib/wasm"),
+                        "--report", str(root / "build/reports/security/wasm-package-hardening.json")], check=True)
         subprocess.run(["node", str(root / "tests/wasm/runtime-exports.mjs"), str(loader), version],
+                       cwd=package, check=True)
+        subprocess.run(["node", str(root / "tests/wasm/resource-limits.mjs"), str(loader)],
                        cwd=package, check=True)
         subprocess.run(["node", str(root / "tests/wasm/modern-api.mjs"), str(loader)],
                        cwd=package, check=True)
@@ -338,6 +343,8 @@ def verify_wasm_runtime(root, archive, version):
         subprocess.run(["node", str(root / "tests/wasm/signatures.mjs"), str(loader)],
                        cwd=package, check=True)
         subprocess.run(["node", str(root / "tests/wasm/key-formats.mjs"), str(loader)],
+                       cwd=package, check=True)
+        subprocess.run(["node", str(root / "tests/wasm/openssl-interop.mjs"), str(loader)],
                        cwd=package, check=True)
         subprocess.run(["node", str(root / "tests/wasm/offline-pki.mjs"), str(loader)],
                        cwd=package, check=True)
@@ -355,6 +362,10 @@ def verify_vault_runtime(root, archive):
             zipped.extractall(directory)
         package = Path(directory) / archive.stem
         (package / "vault-plugin-abe").chmod(0o755)
+        subprocess.run([sys.executable, str(root / "scripts/check-elf-hardening.py"),
+                        "--executable", str(package / "vault-plugin-abe"),
+                        "--library", str(package / f"{LIBRARY}.so"),
+                        "--report", str(root / "build/reports/security/vault-package-hardening.json")], check=True)
         subprocess.run([os.sys.executable, str(root / "plugins/vault/tests/test_vault.py"),
                         "--docker", "--raft", "--artifact-dir", str(package.resolve())], cwd=root, check=True)
 
@@ -367,6 +378,14 @@ def verify_runtime(archive, target):
         executable = package / "bin" / ("pq-cp-abe.exe" if target == "windows" else "pq-cp-abe")
         if target != "windows":
             executable.chmod(0o755)
+        else:
+            root = Path(__file__).resolve().parents[1]
+            checks = [sys.executable, str(root / 'scripts/check-windows-hardening.py'), '--inspect-only',
+                      '--core', str(package / 'lib/libhybrid-pq-cp-abe.dll'), '--cli', str(executable),
+                      '--circl', str(package / 'lib/libcircl_ffi.dll'),
+                      '--report', str(root / 'build/reports/security/windows-package-hardening.json')]
+            if os.environ.get('WINDOWS_CET') == '1': checks.append('--require-cet')
+            subprocess.run(checks, check=True)
         subprocess.run([str(executable.resolve()), "version"], cwd=package, check=True)
         extension = {"windows": "dll", "linux": "so", "macos": "dylib"}[target]
         library_path = (package / "lib" / f"{LIBRARY}.{extension}").resolve()
@@ -394,6 +413,9 @@ def prepare_shared_libraries(package, target):
         for library in (package / "lib").rglob("*.dylib"):
             subprocess.run(["install_name_tool", "-id", f"@rpath/{library.name}", str(library)], check=True)
             subprocess.run(["codesign", "--force", "--sign", "-", str(library)], check=True)
+        # Intel CLI binaries are not necessarily signed by the linker. Sign the
+        # final staged file explicitly, just as for the patched dylibs.
+        subprocess.run(["codesign", "--force", "--sign", "-", str(package / "bin/pq-cp-abe")], check=True)
 
 
 def verify_macos_deployment_target(package, arch, deployment_target):
@@ -489,6 +511,12 @@ def main():
     if args.vault:
         verify_vault_runtime(root, archive)
     else:
+        if args.platform == "macos":
+            subprocess.run([sys.executable, str(root / "scripts/macos-hardening.py"), "verify",
+                            "--archive", str(archive), "--arch", args.arch,
+                            "--deployment-target", os.environ.get("MACOSX_DEPLOYMENT_TARGET", "12.0"),
+                            "--exports-file", str(root / "build/artifacts/macos/exports.txt"),
+                            "--report", str(root / f"build/reports/security/macos-{args.arch}-hardening.json")], check=True)
         verify_runtime(archive, args.platform)
     print(f"Verified release archive: {archive}")
 
