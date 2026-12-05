@@ -41,6 +41,10 @@ compiler/libc support it, then level 2; the probe emits the actual flags in the
 dependency build log. Core libraries retain PIC, while the CLI uses PIE. ELF
 shared libraries and the CLI use a non-executable stack and full RELRO/NOW.
 The core export map preserves the declared C and C++ APIs. CET is not enabled.
+The native release workflow checks these ELF properties on both the build
+outputs and the extracted SDK before upload. It retains build/package JSON
+reports. The repaired Linux wheel's installed core is checked again for
+NX stack and full RELRO/NOW before runtime tests.
 
 macOS builds probe `-fstack-protector-strong` and inspect the probe object for a
 stack-canary reference before compiling. The flags apply to the C++ core,
@@ -71,6 +75,12 @@ marker when selected. CI also compiles a CET probe and queries process Shadow
 Stack policy. A marker, a supported policy query or one successful consumer
 does not establish enforced compatibility across every Rust/Go path and host.
 Full ABI, wheel and runtime regression validation remains separate.
+Final repaired wheels also undergo platform binary checks before their
+isolated runtime tests: Windows requires core CFG and records CIRCL's exception;
+macOS checks the core's architecture, deployment target, public exports,
+stack-check reference, segment permissions and relocatable paths, then verifies
+strict code signatures on all bundled dylibs. These checks consume built
+binaries and do not trigger dependency rebuilds.
 
 ### 2. Configure for your machine
 

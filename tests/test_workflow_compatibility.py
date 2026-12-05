@@ -10,6 +10,25 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class WorkflowCompatibility(unittest.TestCase):
+    def test_final_linux_sdk_and_wheels_keep_required_hardening_gates(self):
+        release = yaml.safe_load((ROOT / '.github/workflows/release.yml').read_text(encoding='utf-8'))
+        steps = release['jobs']['build']['steps']
+        elf = next(step for step in steps if 'check-elf-hardening.py' in step.get('run', ''))
+        self.assertEqual(elf['if'], "runner.os == 'Linux'")
+        self.assertNotIn('continue-on-error', elf)
+        package = (ROOT / 'scripts/package-release.py').read_text()
+        self.assertIn('linux-package-hardening.json', package)
+        wheels = yaml.safe_load((ROOT / '.github/workflows/publish-pypi.yml').read_text(encoding='utf-8'))
+        steps = wheels['jobs']['wheels']['steps']
+        test = next(i for i, step in enumerate(steps) if 'bindings/python/verify_wheel.py' in step.get('run', ''))
+        upload = next(i for i, step in enumerate(steps) if step.get('name') == 'Upload tested wheel')
+        self.assertLess(test, upload)
+        evidence = next(step for step in steps if step.get('name') == 'Retain final wheel hardening evidence')
+        self.assertIn('always()', evidence['if'])
+        verifier = (ROOT / 'bindings/python/verify_wheel.py').read_text()
+        self.assertIn('scripts/check-wheel-hardening.py', verifier)
+        self.assertLess(verifier.index('scripts/check-wheel-hardening.py'), verifier.index('[sys.executable, "-s", "-c", script'))
+
     def test_platform_mitigation_gates_remain_required(self):
         release = yaml.safe_load((ROOT / '.github/workflows/release.yml').read_text(encoding='utf-8'))
         self.assertIs(release[True]['workflow_dispatch']['inputs']['windows_cet']['default'], False)

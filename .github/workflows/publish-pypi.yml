@@ -190,8 +190,16 @@ jobs:
           New-Item -ItemType Directory -Path bindings/python/repaired -Force | Out-Null
           Copy-Item bindings/python/dist/*.whl bindings/python/repaired/
 
-      - name: Test wheel in isolated installation (all ABE schemes)
+      - name: Test wheel in isolated installation (hardening, all ABE schemes and OpenSSL)
         run: python bindings/python/verify_wheel.py --wheel-dir bindings/python/repaired
+
+      - name: Retain final wheel hardening evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: wheel-hardening-${{ matrix.platform }}-${{ matrix.arch }}-v${{ steps.sdk.outputs.version }}
+          path: build/reports/security/wheel-*-hardening.json
+          if-no-files-found: warn
 
       - name: Upload tested wheel
         uses: actions/upload-artifact@v7

@@ -4,6 +4,7 @@
 
 import argparse
 import os
+import platform
 from pathlib import Path
 import subprocess
 import sys
@@ -171,11 +172,15 @@ def verify(wheel_path: Path):
         env["PYTHONNOUSERSITE"] = "1"
         # The installed wheel must choose its own bundled runtime.
         env.pop("HCPABE_NATIVE_LIBRARY", None)
-        if sys.platform == "darwin":
-            # delocate may rewrite Mach-O paths/signatures. Verify the actual
-            # installed, repaired wheel before running or uploading it.
-            for library in sorted(target.rglob("*.dylib")):
-                subprocess.run(["codesign", "--verify", "--strict", "--verbose=2", str(library)], check=True)
+        # Inspect the actual repaired/installed binaries before loading them.
+        target_platform = {"win32": "windows", "linux": "linux", "darwin": "macos"}[sys.platform]
+        arch = {"amd64": "x86_64", "aarch64": "arm64"}.get(platform.machine().lower(), platform.machine().lower())
+        subprocess.run([
+            sys.executable, str(ROOT / "scripts/check-wheel-hardening.py"),
+            "--directory", str(target), "--platform", target_platform, "--arch", arch,
+            "--deployment-target", os.environ.get("MACOSX_DEPLOYMENT_TARGET", "12.0"),
+            "--report", str(ROOT / f"build/reports/security/wheel-{target_platform}-{arch}-hardening.json"),
+        ], check=True)
         subprocess.run(
             [sys.executable, "-s", "-c", script, VERSION, str(Version(VERSION))],
             cwd=folder, env=env, check=True,

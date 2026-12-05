@@ -89,6 +89,7 @@ jobs:
           python tests/test_release_package.py
           python tests/test_macos_hardening.py
           python tests/test_binary_hardening.py
+          python tests/test_wheel_hardening.py
 
       - name: Generate and validate third-party license bundle
         run: bash scripts/gen-third-party-licenses.sh --all
@@ -231,6 +232,10 @@ jobs:
           & ./build/artifacts/windows/tests/cryptopp_dll_runtime_test.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Verify Linux ELF mitigations
+        if: runner.os == 'Linux'
+        run: python scripts/check-elf-hardening.py --executable build/artifacts/linux/pq-cp-abe --library build/artifacts/linux/libhybrid-pq-cp-abe.so --report build/reports/security/linux-build-hardening.json
+
       - name: Verify Windows PE mitigations and evaluate CET/MinGW CFG
         if: runner.os == 'Windows'
         shell: pwsh
@@ -259,6 +264,14 @@ jobs:
           python -m unittest discover -s tests -p test_covercrypt_growth.py -v
           python -m unittest discover -s tests -p test_version_header.py -v
           python scripts/package-release.py --platform ${{ matrix.platform }} --arch ${{ matrix.arch }} --version "$(tr -d '\r\n' < "$VERSION_FILE")"
+
+      - name: Retain Linux hardening evidence
+        if: ${{ always() && runner.os == 'Linux' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: linux-hardening-v${{ needs.license-compliance.outputs.version }}
+          path: build/reports/security/linux-*-hardening.json
+          if-no-files-found: warn
 
       - name: Retain macOS hardening evidence
         if: ${{ always() && runner.os == 'macOS' }}

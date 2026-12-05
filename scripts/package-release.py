@@ -378,6 +378,12 @@ def verify_runtime(archive, target):
         executable = package / "bin" / ("pq-cp-abe.exe" if target == "windows" else "pq-cp-abe")
         if target != "windows":
             executable.chmod(0o755)
+            if target == "linux":
+                root = Path(__file__).resolve().parents[1]
+                subprocess.run([sys.executable, str(root / "scripts/check-elf-hardening.py"),
+                                "--executable", str(executable),
+                                "--library", str(package / "lib" / f"{LIBRARY}.so"),
+                                "--report", str(root / "build/reports/security/linux-package-hardening.json")], check=True)
         else:
             root = Path(__file__).resolve().parents[1]
             checks = [sys.executable, str(root / 'scripts/check-windows-hardening.py'), '--inspect-only',
