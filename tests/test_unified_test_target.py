@@ -5,16 +5,34 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 MAKE = shutil.which('make')
+HOST_PLATFORM = {'win32': 'windows', 'linux': 'linux', 'darwin': 'macos'}.get(sys.platform)
 
 
 @unittest.skipUnless(MAKE, 'GNU Make required for the actual test-target graph regression')
 class PrebuiltOnlyTestGraph(unittest.TestCase):
+    def test_foreign_recipes_are_rejected_before_launching_make(self):
+        # A Linux CI runner has no cmd.exe; Windows likewise cannot execute
+        # arbitrary Unix recipes. Foreign graphs are only safe to dry-run.
+        for host in ('windows', 'linux', 'macos'):
+            for platform in ('windows', 'linux', 'macos'):
+                if platform == host:
+                    continue
+                with self.subTest(host=host, platform=platform):
+                    with patch(f'{__name__}.HOST_PLATFORM', host), patch('subprocess.run') as run:
+                        with self.assertRaisesRegex(ValueError, 'dry-run only'):
+                            self.make(platform, 'test-pfx-interop', dry_run=False)
+                        run.assert_not_called()
+
     def make(self, platform, target, dry_run=True):
+        if not dry_run and platform != HOST_PLATFORM:
+            raise ValueError('Foreign platform recipes are dry-run only')
         # Missing artifacts force traversal through every build prerequisite.
         # Dry-run the real graph so a regression never launches real builders.
         with tempfile.TemporaryDirectory(prefix='native-test-graph-') as directory:
@@ -50,19 +68,21 @@ class PrebuiltOnlyTestGraph(unittest.TestCase):
                     self.assertFalse(forbidden, '\n'.join(forbidden[:5]))
                     self.assertEqual(result.returncode, 0, output[-2000:])
 
+    @unittest.skipUnless(HOST_PLATFORM, 'Native recipe execution requires a supported host')
     def test_missing_artifacts_fail_without_starting_dependency_builds(self):
         # Only execute after checking the graph is safe: never run a builder
         # against the user's real dependency stage even if this test regresses.
-        for platform in ('windows', 'linux', 'macos'):
-            with self.subTest(platform=platform):
-                preview = self.make(platform, 'test-pfx-interop')
-                self.assertNotIn('scripts/build-deps.', preview.stdout + preview.stderr)
-                result = self.make(platform, 'test-pfx-interop', dry_run=False)
-                output = result.stdout + result.stderr
-                self.assertNotEqual(result.returncode, 0)
-                self.assertIn('Missing build artifacts:', output)
-                self.assertIn("Run 'make' first", output)
-                self.assertNotIn('Dependency build starting', output)
+        # CI runs this suite on each native runner; other platforms' graphs
+        # remain covered above without invoking their host-specific shells.
+        preview = self.make(HOST_PLATFORM, 'test-pfx-interop')
+        self.assertEqual(preview.returncode, 0, preview.stdout + preview.stderr)
+        self.assertNotIn('scripts/build-deps.', preview.stdout + preview.stderr)
+        result = self.make(HOST_PLATFORM, 'test-pfx-interop', dry_run=False)
+        output = result.stdout + result.stderr
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Missing build artifacts:', output)
+        self.assertIn("Run 'make' first", output)
+        self.assertNotIn('Dependency build starting', output)
 
 
 class UnifiedTestTarget(unittest.TestCase):
