@@ -58,7 +58,7 @@ main module. Crate name is `pqc-underskrift-ffi`; artifact/header basename is
 FFI tests cover ownership, structural rejection and Contents overflow.
 Native/Python/WASM tests exercise real signatures and combined ABE workflows.
 See [PDF signing](../../../docs/post-quantum-digital-signature/README.md) and
-[native acceptance](../../../tests/windows/test-signature-hardening.cmd).
+[native acceptance](../../../docs/post-quantum-digital-signature/replay-protection.md#acceptance-checks).
 
 ## Scope
 

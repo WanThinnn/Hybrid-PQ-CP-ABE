@@ -164,8 +164,8 @@ build_cryptopp() {
   rm -rf "$work" "$INCLUDE_DIR/cryptopp" "$LIB_DIR/cryptopp"
   mkdir -p "$work" "$INCLUDE_DIR/cryptopp" "$LIB_DIR/cryptopp"
 
-  # Crypto++ GNUmakefile relies on wildcard *.cpp in CWD, so use a disposable
-  # staged worktree rather than producing objects inside vendor/cryptopp.
+  # Keep Crypto++ objects in a disposable staged worktree, not vendor/cryptopp.
+  # GNU Make reads source-layout.mk and resolves grouped sources via VPATH.
   cp -a vendor/cryptopp/. "$work/"
   make -C "$work" clean >/dev/null 2>&1 || true
 
@@ -182,7 +182,7 @@ build_cryptopp() {
   else
     cp -L "$work/libcryptopp.so" "$shared_out"
   fi
-  cp "$work"/*.h "$INCLUDE_DIR/cryptopp/"
+  cp "$work/include/"*.h "$INCLUDE_DIR/cryptopp/"
   write_fingerprint cryptopp "$fingerprint"
   rm -rf "$work"
 }

@@ -195,9 +195,27 @@ def snapshot(base, name):
                             f'lib/pqc-underskrift/libpqc_underskrift_ffi.{extension}',
                             'include/pqc-underskrift/pqc_underskrift_ffi.h'],
     }
+    if name == 'cryptopp':
+        # Include all template implementations in the cache completeness gate.
+        # A previous install with aes.h alone is no longer sufficient.
+        required[name] += [f'include/cryptopp/{stem}_impl.h' for stem in
+                           ('algebra', 'eccrypto', 'eprecomp', 'strciphr')]
     for name_required in required[name]:
         if not (base / name_required).is_file():
             raise FileNotFoundError(base / name_required)
+    if name == 'cryptopp':
+        # Reject partial or stale flat header installs, not just missing
+        # aes.h or the four template implementation headers.
+        source_dir = ROOT / 'vendor/cryptopp/include'
+        if not source_dir.is_dir():
+            raise FileNotFoundError(source_dir)
+        expected_headers = {p.name for p in source_dir.glob('*.h') if p.is_file()}
+        installed_dir = base / 'include/cryptopp'
+        actual_headers = {p.name for p in installed_dir.glob('*.h') if p.is_file()}
+        if not expected_headers or actual_headers != expected_headers:
+            missing = sorted(expected_headers - actual_headers)
+            extra = sorted(actual_headers - expected_headers)
+            raise ValueError(f'Crypto++ installed header inventory mismatch: missing={missing}, extra={extra}')
     paths = output_paths(base, name)
     if not paths:
         raise RuntimeError('Empty dependency output: ' + name)
@@ -236,7 +254,10 @@ def main():
         try:
             verify(base, args.name, args.context)
         except (OSError, ValueError, KeyError, TypeError) as exc:
-            print(f"Dependency cache miss ({args.platform}/{args.name}): {exc}", file=sys.stderr)
+            # A rejected cache is recoverable: both Bash and PowerShell builders
+            # handle exit 1 by rebuilding. Keep this status off stderr so native
+            # command handling does not present an expected miss as a build error.
+            print(f"WARNING: Dependency cache miss ({args.platform}/{args.name}): {exc}", flush=True)
             # Invalidate readiness before a repair starts, including single-dep builds.
             (base / 'lib' / '.ready').unlink(missing_ok=True)
             raise SystemExit(1)

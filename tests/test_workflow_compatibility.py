@@ -10,6 +10,62 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class WorkflowCompatibility(unittest.TestCase):
+    def test_cryptopp_source_package_is_checked_before_native_builds(self):
+        config = yaml.safe_load((ROOT / '.github/workflows/release.yml').read_text(encoding='utf-8'))
+        steps = config['jobs']['license-compliance']['steps']
+        source_check = next(step for step in steps
+                            if 'python scripts/check-cryptopp-layout.py' in step.get('run', ''))
+        self.assertIn('python tests/test_cryptopp_source_package.py', source_check['run'])
+        self.assertNotIn('continue-on-error', source_check)
+        self.assertEqual(config['jobs']['build']['needs'], 'license-compliance')
+        vault = yaml.safe_load((ROOT / '.github/workflows/publish-vault.yml').read_text(encoding='utf-8'))
+        steps = vault['jobs']['build']['steps']
+        source_check = next(i for i, step in enumerate(steps)
+                            if 'python scripts/check-cryptopp-layout.py' in step.get('run', ''))
+        build = next(i for i, step in enumerate(steps) if 'make deps' in step.get('run', ''))
+        self.assertLess(source_check, build)
+        self.assertIn('python tests/test_cryptopp_source_package.py', steps[source_check]['run'])
+
+    def test_release_preflight_requires_make_for_prebuilt_test_graph_regression(self):
+        config = yaml.safe_load((ROOT / '.github/workflows/release.yml').read_text(encoding='utf-8'))
+        step = next(step for step in config['jobs']['license-compliance']['steps']
+                    if 'python tests/test_unified_test_target.py' in step.get('run', ''))
+        self.assertNotIn('continue-on-error', step)
+        self.assertLess(step['run'].index('make --version'),
+                        step['run'].index('python tests/test_unified_test_target.py'))
+
+    def test_windows_runs_real_powershell_cache_regression(self):
+        config = yaml.safe_load((ROOT / '.github/workflows/release.yml').read_text(encoding='utf-8'))
+        step = next(step for step in config['jobs']['build']['steps']
+                    if step.get('name') == 'Build and test MSVC libraries')
+        command = '& python tests/test_native_dependency_cache.py'
+        self.assertEqual(step['if'], "runner.os == 'Windows'")
+        self.assertEqual(step['shell'], 'pwsh')
+        self.assertIn(command + '\nif ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }', step['run'])
+        self.assertLess(step['run'].index(command), step['run'].index('& make deps'))
+
+    def test_cryptopp_validator_and_vectors_follow_native_builds_and_retain_evidence(self):
+        config = yaml.safe_load((ROOT / '.github/workflows/release.yml').read_text(encoding='utf-8'))
+        steps = config['jobs']['build']['steps']
+        unix_build = next(i for i, step in enumerate(steps) if step.get('name') == 'Build and test Unix libraries')
+        unix_tests = next(i for i, step in enumerate(steps)
+                          if 'scripts/test-cryptopp.py --platform ${{ matrix.platform }}' in step.get('run', ''))
+        self.assertLess(unix_build, unix_tests)
+        self.assertEqual(steps[unix_tests]['if'], "runner.os != 'Windows'")
+        self.assertNotIn('continue-on-error', steps[unix_tests])
+        windows = next(step for step in steps if step.get('name') == 'Build and test MSVC libraries')
+        command = '& python scripts/test-cryptopp.py --platform windows --jobs 4'
+        self.assertIn(command + '\nif ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }', windows['run'])
+        self.assertLess(windows['run'].index('& make -j4'), windows['run'].index(command))
+        evidence = next(step for step in steps if step.get('name') == 'Retain Crypto++ test executable and logs')
+        self.assertEqual(evidence['if'], 'always()')
+        self.assertIn('cryptest.exe', evidence['with']['path'])
+        self.assertIn('*.log', evidence['with']['path'])
+        self.assertIn('/TestData/', evidence['with']['path'])
+        self.assertIn('/TestVectors/', evidence['with']['path'])
+        regressions = '\n'.join(step.get('run', '') for step in config['jobs']['license-compliance']['steps'])
+        self.assertIn('python tests/test_cryptopp_test_runner.py', regressions)
+
     def test_final_linux_sdk_and_wheels_keep_required_hardening_gates(self):
         release = yaml.safe_load((ROOT / '.github/workflows/release.yml').read_text(encoding='utf-8'))
         steps = release['jobs']['build']['steps']

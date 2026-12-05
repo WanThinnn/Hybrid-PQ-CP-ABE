@@ -84,6 +84,7 @@ jobs:
           VERSION_FILE=VERSION-DEV python tests/test_version_header.py
           python tests/test_sdk_input.py
 
+          make --version
           python tests/test_unified_test_target.py
           python tests/test_optional_openssl.py
           python tests/test_release_package.py
@@ -99,6 +100,10 @@ jobs:
           python tests/test_license_metadata.py
           python tests/test_license_generator.py
           python tests/test_native_dependency_cache.py
+          python tests/test_cryptopp_staging_p5.py
+          python tests/test_cryptopp_test_runner.py
+          python scripts/check-cryptopp-layout.py
+          python tests/test_cryptopp_source_package.py
           python tests/test_cryptopp_apple_arm_features.py
 
       - uses: actions/upload-artifact@v7
@@ -193,6 +198,10 @@ jobs:
           make deps -j4
           make -j4
 
+      - name: Build and run Crypto++ validation and test vectors
+        if: runner.os != 'Windows'
+        run: python scripts/test-cryptopp.py --platform ${{ matrix.platform }} --jobs 4
+
       - name: Test release packaging checks
         run: python -m unittest discover -s tests -p test_release_package.py
 
@@ -218,11 +227,15 @@ jobs:
           $env:PATH = (Split-Path (Get-Command cl.exe).Source) + ';' + $env:PATH
           & python tests/test_windows_header_install.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & python tests/test_native_dependency_cache.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/windows/test-dependency-hashes.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & make deps -j4
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & make -j4
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & python scripts/test-cryptopp.py --platform windows --jobs 4
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & python -m unittest discover -s tests -p test_windows_runtime.py -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -232,6 +245,18 @@ jobs:
           $env:PATH = "$PWD\build\deps\windows\lib\cryptopp;" + $env:PATH
           & ./build/artifacts/windows/tests/cryptopp_dll_runtime_test.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Retain Crypto++ test executable and logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: cryptopp-tests-${{ matrix.platform }}-${{ matrix.arch }}-v${{ needs.license-compliance.outputs.version }}
+          path: |
+            build/artifacts/${{ matrix.platform }}/cryptopp-tests/cryptest.exe
+            build/artifacts/${{ matrix.platform }}/cryptopp-tests/*.log
+            build/artifacts/${{ matrix.platform }}/cryptopp-tests/TestData/
+            build/artifacts/${{ matrix.platform }}/cryptopp-tests/TestVectors/
+          if-no-files-found: warn
 
       - name: Verify Linux ELF mitigations
         if: runner.os == 'Linux'

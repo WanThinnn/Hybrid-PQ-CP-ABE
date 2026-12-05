@@ -77,9 +77,10 @@ metadata, invalid signatures, expiry, future issue time, excessive lifetime,
 eight concurrent submissions, reopening the database and key rotation.
 The native and WASM negative suites separately check envelope tampering.
 
-Run `tests/windows/test-signature-hardening.cmd` from the repository root for
-the native compatibility, PDF/CMS and replay suite. It activates x64 MSVC and
-sets `VERSION_FILE=VERSION-DEV`. Run Rust FFI tests with the configured Rust
+After building the SDK, run `make test-signature-hardening` from the repository
+root for the native compatibility, PDF/CMS and replay suite. It uses prebuilt
+artifacts without activating a compiler, rebuilding or changing the version
+selection. Run Rust FFI tests with the configured Rust
 toolchain and `cargo test --locked --manifest-path
 bindings/ffi/pqc-underskrift/Cargo.toml --test ffi_api` for structural overflow
 and prepare/finalize ownership checks.

@@ -301,9 +301,12 @@ struct ed25519_MessageAccumulator : public PK_MessageAccumulator
     }
 
     /// \brief Reset the accumulator
+    /// \details The signature storage is filled with a value that cannot
+    ///  verify, so verification fails until a signature is supplied.
     void Restart() {
         m_msg.reserve(RESERVE_SIZE);
         m_msg.resize(SIGNATURE_LENGTH);
+        std::memset(&m_msg[0], 0xFF, SIGNATURE_LENGTH);
     }
 
     /// \brief Retrieve pointer to signature buffer
@@ -780,11 +783,12 @@ struct ed25519Verifier : public PK_Verifier
     }
 
     void InputSignature(PK_MessageAccumulator &messageAccumulator, const byte *signature, size_t signatureLength) const {
-        CRYPTOPP_ASSERT(signature != NULLPTR);
-        CRYPTOPP_ASSERT(signatureLength == SIGNATURE_LENGTH);
         ed25519_MessageAccumulator& accum = static_cast<ed25519_MessageAccumulator&>(messageAccumulator);
-        if (signature && signatureLength)
-            std::memcpy(accum.signature(), signature, STDMIN((size_t)SIGNATURE_LENGTH, signatureLength));
+        // An all-ones S is rejected as non-canonical.
+        if (signature && signatureLength == SIGNATURE_LENGTH)
+            std::memcpy(accum.signature(), signature, SIGNATURE_LENGTH);
+        else
+            std::memset(accum.signature(), 0xFF, SIGNATURE_LENGTH);
     }
 
     bool VerifyAndRestart(PK_MessageAccumulator &messageAccumulator) const;

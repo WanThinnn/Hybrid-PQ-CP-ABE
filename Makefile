@@ -124,7 +124,9 @@ SIGNATURE_LEGACY_TEST = $(BUILD_DIR)/signature-legacy-test$(if $(filter windows,
 # staged files and .ready timestamps unchanged; only changed deps rebuild.
 CRYPTOPP_HEADERS = $(DEPS_INC_DIR)/cryptopp/aes.h $(DEPS_INC_DIR)/cryptopp/gcm.h $(DEPS_INC_DIR)/cryptopp/filters.h \
                    $(DEPS_INC_DIR)/cryptopp/osrng.h $(DEPS_INC_DIR)/cryptopp/sha.h $(DEPS_INC_DIR)/cryptopp/sha3.h \
-                   $(DEPS_INC_DIR)/cryptopp/base64.h
+                   $(DEPS_INC_DIR)/cryptopp/base64.h $(DEPS_INC_DIR)/cryptopp/algebra_impl.h \
+                   $(DEPS_INC_DIR)/cryptopp/eccrypto_impl.h $(DEPS_INC_DIR)/cryptopp/eprecomp_impl.h \
+                   $(DEPS_INC_DIR)/cryptopp/strciphr_impl.h
 GENERATED_HEADERS = $(RABE_HEADER) $(OQS_HEADER) $(CIRCL_HEADER) $(CRYPTOPP_HEADERS) $(COVERCRYPT_HEADER)
 COMMON_HEADERS = $(PROJECT_HEADERS) $(GENERATED_HEADERS)
 
@@ -256,11 +258,14 @@ PFX_INTEROP_SRCS = tests/cpp/pfx_interop_test.cpp $(SECURITY_DIR)/keys/composite
 PFX_INTEROP_TEST = $(BUILD_DIR)/pfx-interop-test$(if $(filter windows,$(PLATFORM)),.exe,)
 COVERCRYPT_ENV_TEST = $(BUILD_DIR)/covercrypt-environment-test$(if $(filter windows,$(PLATFORM)),.exe,)
 .PHONY: test-pfx-interop test-security
-test-pfx-interop: $(PFX_INTEROP_TEST)
+# Test targets must not depend on file targets with build rules: even an existing
+# binary would traverse .ready/FORCE_DEPS and could rebuild dependency outputs.
+# `all` builds these binaries; test recipes only check and execute them.
+test-pfx-interop:
 	@$(VERSION_PYTHON) scripts/check-build-artifacts.py "$(PFX_INTEROP_TEST)"
 	$(VERSION_PYTHON) tests/test_pfx_openssl_interop.py "$(PFX_INTEROP_TEST)"
 
-test-security: test-pfx-interop $(COVERCRYPT_ENV_TEST)
+test-security: test-pfx-interop
 	@$(VERSION_PYTHON) scripts/check-build-artifacts.py "$(COVERCRYPT_ENV_TEST)"
 	"$(COVERCRYPT_ENV_TEST)" "$(BUILD_DIR)/covercrypt-environment-fixture.json"
 	$(VERSION_PYTHON) tests/test_unified_test_target.py

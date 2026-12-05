@@ -37,10 +37,23 @@ layout Git discovers the **main** repository. Use the helper instead.
 
 ## Crypto++ Modern (optional vendor)
 
-The SDK builds with the original Crypto++ (`vendor/cryptopp/`) by default.
-`vendor/cryptopp-modern/` is provided as an optional upstream source only;
-it is **not** selected automatically. To use the modern fork, users must
-manually adapt the SDK dependency build scripts and verify compatibility.
+The SDK selects the original Crypto++ 8.9.0 (`vendor/cryptopp/`) by default.
+`vendor/cryptopp-modern/` is an optional upstream reference only, **not**
+selected or substituted automatically. The Crypto++ 8.9.0 checkout is being
+reorganized into flat `vendor/cryptopp/include/*.h` headers and grouped
+`vendor/cryptopp/src/*` implementation files. Consumers must continue to use
+staged `<cryptopp/...>` headers rather than include the vendor directory
+itself. Migration phases P0-P2 have passed source/layout checks. GNU Make
+metadata has passed dry-runs; Windows x64 MSVC Release static/DLL/cryptest
+builds, header staging and warm-cache checks pass. Crypto++ validation passes,
+and its all-vectors run reports 18,540 tests with zero failures. Real Linux/macOS
+and WASM builds, full SDK/package regressions and hosted CI acceptance remain pending
+under P5-P7; see `docs/plan/cryptopp-migrate/migration.md` and
+`vendor/cryptopp/UPSTREAM.md` for the latest gates and provenance.
+
+To use the modern fork, users must manually adapt SDK dependency build
+scripts and verify compatibility; migration to a grouped layout does not
+switch cryptographic implementations.
 If this directory was cloned with its own `.git`, run the following once from
 the SDK root to preserve its Git history and initialize the private database:
 

@@ -7,7 +7,7 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="dlltest.cpp">
+    <ClCompile Include="src\test\dlltest.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>

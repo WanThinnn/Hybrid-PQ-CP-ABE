@@ -1,0 +1,10 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildThisFileDirectory)cryptopp-msvc.props" />
+  <ItemDefinitionGroup>
+    <Link>
+      <!-- The test runner stages the matching static SDK archive here under
+           the upstream cryptest project's expected name, cryptlib.lib. -->
+      <AdditionalLibraryDirectories>$(OutDir);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+    </Link>
+  </ItemDefinitionGroup>
+</Project>

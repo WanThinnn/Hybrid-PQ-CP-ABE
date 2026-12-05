@@ -16,7 +16,7 @@ class WindowsHeaderInstallTests(unittest.TestCase):
     def run_install(self, mode):
         with tempfile.TemporaryDirectory(prefix="cryptopp headers ") as directory:
             root = Path(directory)
-            source = root / "vendor/cryptopp"
+            source = root / "vendor/cryptopp/include"
             source.mkdir(parents=True)
             (source / "aes.h").write_text("new header", encoding="ascii")
             (source / "directory.h").mkdir()
@@ -66,7 +66,7 @@ try {
     if ($Mode -ne 'permanent') { throw }
     if ($script:CopyAttempts -ne 5) { throw 'Permanent failure did not exhaust retries' }
     if ($_.Exception.Message -notlike '*Cannot install Crypto++ header*' -or
-        -not $_.Exception.Message.Contains((Join-Path $PWD 'vendor\cryptopp\aes.h')) -or
+        -not $_.Exception.Message.Contains((Join-Path $PWD 'vendor\cryptopp\include\aes.h')) -or
         -not $_.Exception.Message.Contains((Join-Path $DepIncludeDir 'aes.h'))) {
         throw 'Copy failure did not identify the source and destination'
     }

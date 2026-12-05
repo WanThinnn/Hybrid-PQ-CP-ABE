@@ -156,7 +156,7 @@ private:
 NAMESPACE_END
 
 #ifdef CRYPTOPP_MANUALLY_INSTANTIATE_TEMPLATES
-#include "eprecomp.cpp"
+#include "eprecomp_impl.h"
 #endif
 
 #endif

@@ -447,7 +447,7 @@ protected:
 NAMESPACE_END
 
 #ifdef CRYPTOPP_MANUALLY_INSTANTIATE_TEMPLATES
-#include "algebra.cpp"
+#include "algebra_impl.h"
 #endif
 
 #endif

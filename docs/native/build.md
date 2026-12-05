@@ -18,6 +18,18 @@ icon: lucide/hammer
 !!! note
     **Dependency source of truth:** third-party source is vendored under `vendor/`. Built dependency headers and libraries are normalized under `build/deps/<platform>/`; the top level of that directory contains only `include/` and `lib/` after a successful dependency build.
 
+    The vendored Crypto++ 8.9.0 source uses flat `vendor/cryptopp/include/*.h` headers and grouped `vendor/cryptopp/src/*` implementations. **This does not change the SDK consumer include layout:** installed headers must still reside under `build/deps/<platform>/include/cryptopp/` and be referenced as `<cryptopp/...>`. The layout migration has passed source-path and GNU Make/MSVC metadata checks, and SDK dependency staging scripts now copy all `vendor/cryptopp/include/*.h` (including the four `*_impl.h` headers). Staging/cache checks and isolated Windows x64 MSVC static/DLL builds pass, including header hashes, warm-cache integrity and Crypto++ validation/test vectors. Linux/macOS and WASM dependency build acceptance remains pending. Maintainers should follow `docs/plan/cryptopp-migrate/migration.md` before treating builds from the reorganized vendor tree as verified.
+
+
+After building native dependencies, maintainers can build and run Crypto++'s own
+test driver with `python scripts/test-cryptopp.py --platform windows --jobs 4`
+in the configured x64 MSVC shell. On Linux/macOS, select `--platform linux` or
+`--platform macos`. The helper reuses the staged static archive and runs
+`cryptest v` and `cryptest tv all`; it preserves `cryptest.exe`, logs and copied
+`TestData`/`TestVectors` under `build/artifacts/<platform>/cryptopp-tests/`.
+Run the executable with that directory as the working directory to repeat tests.
+These Crypto++ checks supplement the SDK tests.
+
 For maintainer-only upstream Git histories and update commands, see
 [vendor/README.md](../../vendor/README.md). Source stays vendored; ordinary clones do
 not require submodule initialization.
@@ -292,6 +304,12 @@ The core consumes headers and libraries directly from `build/deps/<platform>/`. 
 make test -j8
 ```
 
+`make test` and `make tests` use the SDK and test executables already produced
+by `make`. They do not invoke dependency builders, regenerate version headers
+or rebuild SDK/test binaries. Missing artifacts stop the test with a
+`Run 'make' first` message. If sources or dependencies changed, run the build
+explicitly before testing again.
+
 On Windows, run these commands in the **x64 Native Tools Command Prompt**
 prepared in step 2. Windows uses the MSVC x64 ABI; the SDK RABE bridge targets `x86_64-pc-windows-msvc`, while CIRCL uses Go/MinGW only behind a C ABI DLL plus an MSVC import `.lib`.
 
@@ -303,9 +321,10 @@ Normal core builds are incremental. Use `make clean` only to remove the project 
 
 ### Run built Windows artifacts
 
-The configured x64 developer shell is required for the source-build commands
-above, including `make test`, which can compile test executables. It is not
-required to run the resulting CLI or an application linked against the SDK.
+The configured x64 developer shell is required for source builds. After `make`
+has produced the SDK and test executables, `make test` uses those existing
+artifacts. Running the resulting CLI or an application linked against the SDK
+does not require the developer shell.
 
 After building, you can close the developer shell and use ordinary CMD,
 PowerShell or Git Bash. Keep the required runtime DLLs beside the executable
@@ -450,7 +469,7 @@ and WebAssembly builds use their own settings. Prefer this variable when changin
 only the standard: setting `CXXFLAGS` on the Make command line replaces the
 complete default flag list, including include paths and optimization flags.
 
-The C header compatibility check in `make test` compiles `crypto_params.c` as C
+The C header compatibility check built by `make` compiles `crypto_params.c` as C
 and filters C++ standard flags from that command. Choosing C++17, C++20, or
 another C++ standard therefore does not pass an incompatible C++ flag to the C
 compiler mode.
@@ -467,7 +486,7 @@ See [build/README.md](../../build/README.md) for the output layout. Keep logs un
 - `make static`: Build only the project static library.
 - `make shared`: Build only the project shared library.
 - `make executable`: Build only the CLI executable.
-- `make test -j8`: Incrementally build and run the tests.
+- `make test -j8`: Run tests against prebuilt artifacts; missing artifacts fail without starting a build.
 - `make tests -j8`: Run native and security tests on Windows, Linux and macOS,
   including PKCS#8/PFX, offline CRLs, RFC 9879 vectors and OpenSSL interoperability.
   Uses prebuilt artifacts from `make`; requires Python and Node.js. OpenSSL is

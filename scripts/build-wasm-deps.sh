@@ -98,12 +98,13 @@ digest="$({
   printf '%s\n' "$source_digest"
   emcc --version && cargo +"$rust_toolchain" --version && rustc +"$rust_toolchain" -vV &&
     (cd bindings/ffi/circl && go version) &&
-    "${hash[@]}" scripts/{build-wasm-deps.sh,wasm-source-digest.py,wasm-hardening.py} bindings/ffi/rabe/include/rabe_ffi.h bindings/ffi/covercrypt/include/covercrypt_ffi.h bindings/ffi/rabe/Cargo.{toml,lock} vendor/rabe/Cargo.toml vendor/cover_crypt/Cargo.{toml,lock} bindings/ffi/covercrypt/Cargo.{toml,lock}
+    "${hash[@]}" scripts/{build-wasm-deps.sh,wasm-source-digest.py,wasm-hardening.py,check-cryptopp-headers.py} bindings/ffi/rabe/include/rabe_ffi.h bindings/ffi/covercrypt/include/covercrypt_ffi.h bindings/ffi/rabe/Cargo.{toml,lock} vendor/rabe/Cargo.toml vendor/cover_crypt/Cargo.{toml,lock} bindings/ffi/covercrypt/Cargo.{toml,lock}
 } | "${hash[@]}" | cut -d' ' -f1)"
-outputs=(lib/cryptopp/libcryptopp.a lib/liboqs/liboqs.a lib/rabe/librabe_ffi.a lib/covercrypt/libcovercrypt_ffi.a lib/circl/circl_ffi.wasm lib/circl/tkn20.wasm lib/circl/wasm_exec.js include/cryptopp/aes.h include/liboqs/oqs/oqs.h include/rabe/rabe_ffi.h include/covercrypt/covercrypt_ffi.h)
+outputs=(lib/cryptopp/libcryptopp.a lib/liboqs/liboqs.a lib/rabe/librabe_ffi.a lib/covercrypt/libcovercrypt_ffi.a lib/circl/circl_ffi.wasm lib/circl/tkn20.wasm lib/circl/wasm_exec.js include/cryptopp/aes.h include/cryptopp/algebra_impl.h include/cryptopp/eccrypto_impl.h include/cryptopp/eprecomp_impl.h include/cryptopp/strciphr_impl.h include/liboqs/oqs/oqs.h include/rabe/rabe_ffi.h include/covercrypt/covercrypt_ffi.h)
 cached=true
 for output in "${outputs[@]}"; do [[ -f "$DEPS/$output" ]] || cached=false; done
-if $cached && [[ -f "$DEPS/lib/.ready" ]] && [[ "$(cat "$DEPS/lib/.ready")" == "$digest" ]]; then
+if $cached && [[ -f "$DEPS/lib/.ready" ]] && [[ "$(cat "$DEPS/lib/.ready")" == "$digest" ]] &&
+    python3 scripts/check-cryptopp-headers.py vendor/cryptopp/include "$DEPS/include/cryptopp"; then
   echo 'WASM dependencies: cached'; exit 0
 fi
 rm -f "$DEPS/lib/.ready"
@@ -115,7 +116,11 @@ make -C "$WORK/cryptopp" clean >/dev/null 2>&1 || true
 make -C "$WORK/cryptopp" -j"$JOBS" static CXX=em++ AR=emar RANLIB=emranlib \
   CXXFLAGS='-O2 -DNDEBUG -DCRYPTOPP_DISABLE_ASM -fwasm-exceptions'
 cp "$WORK/cryptopp/libcryptopp.a" "$DEPS/lib/cryptopp/"
-cp "$WORK/cryptopp/"*.h "$DEPS/include/cryptopp/"
+# Replace the flat installed header set so obsolete headers cannot survive a
+# rebuild and prevent an otherwise valid cache from ever becoming complete.
+rm -f "$DEPS/include/cryptopp/"*.h
+cp "$WORK/cryptopp/include/"*.h "$DEPS/include/cryptopp/"
+python3 scripts/check-cryptopp-headers.py vendor/cryptopp/include "$DEPS/include/cryptopp"
 
 echo '==> liboqs (portable ML-KEM + ML-DSA)'
 # CMake otherwise retains the previous SDK's absolute compiler paths.

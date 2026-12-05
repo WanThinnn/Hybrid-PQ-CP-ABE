@@ -127,7 +127,8 @@ function Get-NativeFingerprint([string]$Name, [string]$Context) {
 }
 
 function Test-DependencyCache([string]$Name, [string]$Fingerprint, [string[]]$Outputs) {
-    & python scripts/native-dependency-cache.py check windows $Name $Fingerprint
+    # Render status text without adding it to this function's Boolean result.
+    & python scripts/native-dependency-cache.py check windows $Name $Fingerprint | Out-Host
     if ($LASTEXITCODE -ne 0) { return $false }
     foreach ($Output in $Outputs) {
         if (-not (Test-Path $Output)) { return $false }
@@ -197,7 +198,7 @@ function Build-CryptoPPStatic {
     # Install headers one-by-one. Avoid pipeline Copy-Item here: on GitHub
     # Windows runners it can fail with a generic UnauthorizedAccessException
     # and hide which source/destination caused the failure.
-    foreach ($Header in Get-ChildItem "vendor\cryptopp" -Filter "*.h" -File) {
+    foreach ($Header in Get-ChildItem "vendor\cryptopp\include" -Filter "*.h" -File) {
         $Target = Join-Path $DepIncludeDir $Header.Name
         $Copied = $false
         for ($Attempt = 1; $Attempt -le 5 -and -not $Copied; $Attempt++) {
@@ -225,8 +226,8 @@ function Build-CryptoPPDll {
     $DllProps = Join-Path $PSScriptRoot "cryptopp-dll.props"
     $RuntimePropsHash = Get-FileDigest (Join-Path $PSScriptRoot "cryptopp-msvc.props")
     $DllPropsHash = Get-FileDigest $DllProps
-    $SelfTestHash = Get-FileDigest "vendor\cryptopp\fipstest.cpp"
-    $DllSourceHash = Get-FileDigest "vendor\cryptopp\dll.cpp"
+    $SelfTestHash = Get-FileDigest "vendor\cryptopp\src\test\fipstest.cpp"
+    $DllSourceHash = Get-FileDigest "vendor\cryptopp\src\core\dll.cpp"
     $Upstream = Get-FileDigest "vendor\cryptopp\UPSTREAM.md"
     $Toolchain = (Get-Command cl.exe).Source
     $Fingerprint = Get-NativeFingerprint "cryptopp-dll" "cryptopp-dll|$BuildVersion|$Upstream|$Toolchain|x64|Release|MD|$RuntimePropsHash|$DllPropsHash|$SelfTestHash|$DllSourceHash"

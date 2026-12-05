@@ -44,18 +44,61 @@ Local security backports from cryptopp-modern 2026.12.0 source:
   conversion; `src/test/validat4.cpp`: selected GCM zero-tag regression cases.
 These patches retain the Crypto++ 8.9.0 API and cryptographic behavior.
 
-Local source-layout migration (P0-P2): public/internal headers are flat under
-`include/*.h`, and implementation files are grouped under `src/*`.
+Local source-layout migration (P0-P4, configuration stage): public/internal
+headers are flat under `include/*.h`, and implementation files are grouped
+under `src/{core,encoding,hash,kdf,mac,modes,pubkey,random,symmetric,test,util}/`.
 To preserve the conditional `CRYPTOPP_MANUALLY_INSTANTIATE_TEMPLATES` mode
 when only flat headers are installed, the original bodies of `algebra.cpp`,
 `eccrypto.cpp`, `eprecomp.cpp` and `strciphr.cpp` live exactly once in the
 corresponding `include/*_impl.h` headers. Their `src/*/*.cpp` files are
 thin compile wrappers; SDK header staging must install **all** `include/*.h`
 (including `*_impl.h`). Original implementation bodies are SHA-256 checked
-against `docs/plan/cryptopp-migrate/source-map.csv` by
-`scripts/cryptopp-p2-includes.py --verify`. This is a layout-only adaptation,
-not a replacement with the cryptopp-modern implementation. GNU Make/MSVC
-project source paths and SDK staging must still be updated in P3-P5.
+against pinned integration hashes by the read-only
+`scripts/check-cryptopp-layout.py`. Historical P0 hashes remain in the local
+migration evidence; normal source checks do not require ignored plan files.
+This is a layout-only adaptation,
+not a replacement with the cryptopp-modern implementation.
+
+GNU Make and MSVC source/project paths were updated in the P3/P4 configuration
+phase. `source-layout.mk` contains an explicit source list; `GNUmakefile` and
+`GNUmakefile-cross` retain basename object names through `VPATH`, including
+their architecture-specific SIMD and assembly rules. MSVC `.vcxproj` and
+`.filters` reference the relocated sources, PCH and assembly inputs. The
+source-layout and MSVC metadata checks pass:
+
+```sh
+python scripts/check-cryptopp-layout.py
+```
+
+GNU Make static, shared, DLL, `cryptest`, dependency and install targets have
+passed **non-compiling dry-runs**; use `DETECT_FEATURES=0` only when deliberately
+avoiding parse-time compiler probes during a dry-run, not as a production
+build default. Installed-header syntax checks with normal and conditional
+manual templates passed on the user's MinGW64/GCC 15.2.0 environment. These
+results do **not** establish binary, MSVC, macOS, ARM or WASM build success.
+
+**Migration remains incomplete.** P5 updated SDK dependency staging in
+`scripts/build-deps.sh`, `scripts/build-deps.ps1` and
+`scripts/build-wasm-deps.sh` to install all flat `include/*.h` headers,
+including `*_impl.h`, into the unchanged consumer path
+`build/deps/<platform>/include/cryptopp/`. The native dependency cache now
+rejects missing or obsolete staged headers by comparing the complete vendor
+header inventory. Isolated staging, Windows header copy/retry, cache and
+workflow compatibility tests pass. On 2026-12-05, isolated Windows x64 MSVC
+Release static/DLL staging, PCH/MASM/resources, 196 exact installed headers,
+warm-cache integrity and normal/manual static and DLL consumers passed.
+The MSVC adhoc custom command now uses `src/test/adhoc.cpp` and an `IntDir`
+marker rather than generating an obsolete root source. `cryptest.exe` also
+builds with `/MD`: `v` passed and `tv all` reported 18,540 tests, zero failures.
+`scripts/test-cryptopp.py` and `scripts/cryptopp-test.props` preserve the test
+driver, copy its fixtures and run validation/vectors against the staged archive;
+native release CI now invokes this runner and retains its executable/logs.
+WASM staging/cache checks verify all installed header names and SHA-256 bytes.
+Linux/macOS real builds, WASM compilation/runtime, full SDK/package checks and
+hosted CI acceptance remain OPEN. P6 owns those gates and remaining explicit
+security-backport negative tests; Release cryptest is not Debug extended
+validation or full CVE-2024-28285 coverage. See
+`docs/plan/cryptopp-migrate/migration.md` for phase gates and evidence.
 
 Local integration patch: `DoDllPowerUpSelfTest` supplies an expected module MAC
 only when FIPS compliance mode is enabled. The ordinary MSVC DLL runs

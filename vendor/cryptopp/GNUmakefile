@@ -7,6 +7,8 @@
 
 SHELL = /bin/sh
 
+include source-layout.mk
+
 # If needed
 TMPDIR ?= /tmp
 # Used for feature tests
@@ -92,8 +94,8 @@ ifneq ($(IS_LINUX)$(IS_HURD)$(IS_SUN),000)
 endif
 
 # Formerly adhoc.cpp was created from adhoc.cpp.proto when needed.
-ifeq ($(wildcard adhoc.cpp),)
-$(shell cp adhoc.cpp.proto adhoc.cpp)
+ifeq ($(wildcard src/test/adhoc.cpp),)
+$(shell cp src/test/adhoc.cpp.proto src/test/adhoc.cpp)
 endif
 
 # Hack to skip CPU feature tests for some recipes
@@ -1135,7 +1137,7 @@ ifeq ($(findstring lean,$(MAKECMDGOALS)),lean)
 endif # Dead code stripping
 
 # For Shared Objects, Diff, Dist/Zip rules
-LIB_VER := $(shell $(GREP) "define CRYPTOPP_VERSION" config_ver.h | cut -d" " -f 3)
+LIB_VER := $(shell $(GREP) "define CRYPTOPP_VERSION" include/config_ver.h | cut -d" " -f 3)
 LIB_MAJOR := $(shell echo $(LIB_VER) | cut -c 1)
 LIB_MINOR := $(shell echo $(LIB_VER) | cut -c 2)
 LIB_PATCH := $(shell echo $(LIB_VER) | cut -c 3)
@@ -1184,9 +1186,9 @@ endif
 ###########################################################
 
 # List cryptlib.cpp first, then cpu.cpp, then integer.cpp to tame C++ static initialization problems.
-SRCS := cryptlib.cpp cpu.cpp integer.cpp $(filter-out cryptlib.cpp cpu.cpp integer.cpp pch.cpp simple.cpp,$(sort $(wildcard *.cpp)))
+SRCS := cryptlib.cpp cpu.cpp integer.cpp $(filter-out cryptlib.cpp cpu.cpp integer.cpp pch.cpp simple.cpp,$(sort $(notdir $(CRYPTOPP_LAYOUT_ALL_CPP))))
 # For Makefile.am; resource.h is Windows
-INCL := $(filter-out resource.h,$(sort $(wildcard *.h)))
+INCL := $(filter-out include/resource.h,$(CRYPTOPP_LAYOUT_HEADERS))
 
 ifneq ($(IS_MINGW),0)
 INCL += resource.h
@@ -1248,7 +1250,7 @@ OBJS := $(OBJS:.S=.o)
 
 # List test.cpp first to tame C++ static initialization problems.
 TESTSRCS := adhoc.cpp test.cpp bench1.cpp bench2.cpp bench3.cpp datatest.cpp dlltest.cpp fipsalgt.cpp validat0.cpp validat1.cpp validat2.cpp validat3.cpp validat4.cpp validat5.cpp validat6.cpp validat7.cpp validat8.cpp validat9.cpp validat10.cpp regtest1.cpp regtest2.cpp regtest3.cpp regtest4.cpp
-TESTINCL := bench.h factory.h validate.h
+TESTINCL := include/bench.h include/factory.h include/validate.h
 
 # Test objects
 TESTOBJS := $(TESTSRCS:.cpp=.o)
@@ -1268,7 +1270,7 @@ DLLTESTOBJS := dlltest.dllonly.o
 
 # Clean recipe, Issue 998. Don't filter-out some artifacts from the list of objects
 # The *.S is a hack. It makes the ASM appear like C++ so the object files make the CLEAN_OBJS list
-CLEAN_SRCS := $(wildcard *.cpp) $(patsubst %.S,%.cpp,$(wildcard *.S))
+CLEAN_SRCS := $(notdir $(CRYPTOPP_LAYOUT_ALL_CPP)) $(patsubst %.S,%.cpp,$(notdir $(CRYPTOPP_LAYOUT_ARM_ASM)))
 CLEAN_OBJS := $(CLEAN_SRCS:.cpp=.o) $(CLEAN_SRCS:.cpp=.import.o) $(CLEAN_SRCS:.cpp=.export.o)
 
 ###########################################################
@@ -1346,15 +1348,15 @@ test check: cryptest.exe
 
 # Used to generate list of source files for Autotools, CMakeList, Android.mk, etc
 .PHONY: sources
-sources: adhoc.cpp
+sources: src/test/adhoc.cpp
 	$(info ***** Library sources *****)
-	$(info $(filter-out $(TESTSRCS),$(SRCS)))
+	$(info $(foreach source,$(filter-out $(TESTSRCS),$(SRCS)),$(filter %/$(source),$(CRYPTOPP_LAYOUT_ALL_CPP) $(CRYPTOPP_LAYOUT_ARM_ASM))))
 	$(info )
 	$(info ***** Library headers *****)
 	$(info $(filter-out $(TESTINCL),$(INCL)))
 	$(info )
 	$(info ***** Test sources *****)
-	$(info $(TESTSRCS))
+	$(info $(addprefix src/test/,$(TESTSRCS)))
 	$(info )
 	$(info ***** Test headers *****)
 	$(info $(TESTINCL))
@@ -1402,12 +1404,12 @@ autotools-clean:
 
 .PHONY: android-clean
 android-clean:
-	@-$(RM) -f $(patsubst %_simd.cpp,%_simd.cpp.neon,$(wildcard *_simd.cpp))
+	@-$(RM) -f $(patsubst %_simd.cpp,%_simd.cpp.neon,$(filter %_simd.cpp,$(CRYPTOPP_LAYOUT_ALL_CPP)))
 	@-$(RM) -rf obj/
 
 .PHONY: distclean
 distclean: clean autotools-clean android-clean
-	-$(RM) adhoc.cpp adhoc.cpp.copied GNUmakefile.deps benchmarks.html cryptest.txt
+	-$(RM) adhoc.cpp.copied GNUmakefile.deps benchmarks.html cryptest.txt
 	-$(RM) cryptest_all.info cryptest_debug.info cryptest_noasm.info cryptest_base.info cryptest.info cryptest_release.info
 	@-$(RM) cryptest-*.txt cryptopp.tgz libcryptopp.pc *.o *.bc *.ii *~
 	@-$(RM) -r cryptlib.lib cryptest.exe *.suo *.sdf *.pdb Win32/ x64/ ipch/
@@ -1437,7 +1439,7 @@ install: cryptest.exe install-lib
 .PHONY: install-lib
 install-lib:
 	@-$(MKDIR) $(DESTDIR)$(INCLUDEDIR)/cryptopp
-	$(CP) *.h $(DESTDIR)$(INCLUDEDIR)/cryptopp
+	$(CP) include/*.h $(DESTDIR)$(INCLUDEDIR)/cryptopp
 	$(CHMOD) u=rw,go=r $(DESTDIR)$(INCLUDEDIR)/cryptopp/*.h
 ifneq ($(wildcard libcryptopp.a),)
 	@-$(MKDIR) $(DESTDIR)$(LIBDIR)
@@ -1551,7 +1553,7 @@ cryptopp.pc libcryptopp.pc:
 	@echo 'Libs: -L$${libdir} -lcryptopp' >> libcryptopp.pc
 
 # This recipe prepares the distro files
-TEXT_FILES := *.h *.cpp *.S GNUmakefile GNUmakefile-cross License.txt Readme.txt Install.txt Filelist.txt Doxyfile cryptest* cryptlib* dlltest* cryptdll* *.sln *.vcxproj *.filters cryptopp.rc TestVectors/*.txt TestData/*.dat TestPrograms/*.cpp
+TEXT_FILES := $(CRYPTOPP_LAYOUT_HEADERS) $(CRYPTOPP_LAYOUT_ALL_CPP) $(CRYPTOPP_LAYOUT_ARM_ASM) $(CRYPTOPP_LAYOUT_MASM) source-layout.mk GNUmakefile GNUmakefile-cross License.txt Readme.txt Install.txt Filelist.txt Doxyfile cryptest* cryptlib* dlltest* cryptdll* *.sln *.vcxproj *.filters cryptopp.rc TestVectors/*.txt TestData/*.dat TestPrograms/*.cpp
 EXEC_FILES := TestScripts/*.sh TestScripts/*.cmd
 ifneq ($(wildcard *.sh),)
   EXEC_FILES += $(wildcard *.sh)
@@ -1565,12 +1567,12 @@ endif
 .PHONY: trim
 trim:
 ifneq ($(IS_DARWIN),0)
-	$(SED) -i '' -e's/[[:space:]]*$$//' *.supp *.txt .*.yml *.h *.cpp *.asm *.S
+	$(SED) -i '' -e's/[[:space:]]*$$//' *.supp *.txt .*.yml $(CRYPTOPP_LAYOUT_HEADERS) $(CRYPTOPP_LAYOUT_ALL_CPP) $(CRYPTOPP_LAYOUT_MASM) $(CRYPTOPP_LAYOUT_ARM_ASM)
 	$(SED) -i '' -e's/[[:space:]]*$$//' *.sln *.vcxproj *.filters *.rc GNUmakefile GNUmakefile-cross
 	$(SED) -i '' -e's/[[:space:]]*$$//' TestData/*.dat TestVectors/*.txt TestPrograms/*.cpp TestScripts/*.*
 	make convert
 else
-	$(SED) -i -e's/[[:space:]]*$$//' *.supp *.txt .*.yml *.h *.cpp *.asm *.S
+	$(SED) -i -e's/[[:space:]]*$$//' *.supp *.txt .*.yml $(CRYPTOPP_LAYOUT_HEADERS) $(CRYPTOPP_LAYOUT_ALL_CPP) $(CRYPTOPP_LAYOUT_MASM) $(CRYPTOPP_LAYOUT_ARM_ASM)
 	$(SED) -i -e's/[[:space:]]*$$//' *.sln *.vcxproj *.filters *.rc GNUmakefile GNUmakefile-cross
 	$(SED) -i -e's/[[:space:]]*$$//' TestData/*.dat TestVectors/*.txt TestPrograms/*.cpp TestScripts/*.*
 	make convert
@@ -1579,10 +1581,10 @@ endif
 .PHONY: convert
 convert:
 	@-$(CHMOD) u=rwx,go=rx $(EXEC_DIRS)
-	@-$(CHMOD) u=rw,go=r $(TEXT_FILES) *.supp .*.yml *.asm *.zip TestVectors/*.txt TestData/*.dat TestPrograms/*.cpp
+	@-$(CHMOD) u=rw,go=r $(TEXT_FILES) *.supp .*.yml *.zip TestVectors/*.txt TestData/*.dat TestPrograms/*.cpp
 	@-$(CHMOD) u=rwx,go=rx $(EXEC_FILES)
-	-unix2dos --keepdate --quiet $(TEXT_FILES) .*.yml *.asm TestScripts/*.cmd TestScripts/*.txt TestScripts/*.cpp
-	-dos2unix --keepdate --quiet GNUmakefile GNUmakefile-cross *.sh *.S *.supp *.mapfile TestScripts/*.sh
+	-unix2dos --keepdate --quiet $(TEXT_FILES) .*.yml TestScripts/*.cmd TestScripts/*.txt TestScripts/*.cpp
+	-dos2unix --keepdate --quiet GNUmakefile GNUmakefile-cross *.sh $(CRYPTOPP_LAYOUT_ARM_ASM) *.supp *.mapfile TestScripts/*.sh
 ifneq ($(IS_DARWIN),0)
 	@-xattr -c *
 endif
@@ -1616,11 +1618,11 @@ bench benchmark benchmarks: cryptest.exe
 	@-$(RM) -f benchmarks.html
 	./cryptest.exe b 2 $(CRYPTOPP_CPU_FREQ)
 
-adhoc.cpp: adhoc.cpp.proto
-ifeq ($(wildcard adhoc.cpp),)
-	cp adhoc.cpp.proto adhoc.cpp
+src/test/adhoc.cpp: src/test/adhoc.cpp.proto
+ifeq ($(wildcard src/test/adhoc.cpp),)
+	cp src/test/adhoc.cpp.proto src/test/adhoc.cpp
 else
-	touch adhoc.cpp
+	touch src/test/adhoc.cpp
 endif
 
 # Include dependencies, if present. You must issue `make deps` to create them.
@@ -1818,4 +1820,4 @@ endif
 
 .PHONY: dep deps depend
 dep deps depend GNUmakefile.deps:
-	$(CXX) $(strip $(CPPFLAGS) $(CXXFLAGS)) -MM *.cpp > GNUmakefile.deps
+	$(CXX) $(strip $(CPPFLAGS) $(CXXFLAGS)) -MM $(CRYPTOPP_LAYOUT_ALL_CPP) > GNUmakefile.deps

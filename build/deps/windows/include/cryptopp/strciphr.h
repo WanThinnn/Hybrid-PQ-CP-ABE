@@ -716,7 +716,7 @@ NAMESPACE_END
 
 // Used by dll.cpp to ensure objects are in dll.o, and not strciphr.o.
 #ifdef CRYPTOPP_MANUALLY_INSTANTIATE_TEMPLATES
-# include "strciphr.cpp"
+# include "strciphr_impl.h"
 #endif
 
 NAMESPACE_BEGIN(CryptoPP)

@@ -14,529 +14,529 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="3way.cpp">
+    <ClCompile Include="src\symmetric\3way.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="adler32.cpp">
+    <ClCompile Include="src\hash\adler32.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="algebra.cpp">
+    <ClCompile Include="src\core\algebra.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="algparam.cpp">
+    <ClCompile Include="src\core\algparam.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="allocate.cpp">
+    <ClCompile Include="src\core\allocate.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="arc4.cpp">
+    <ClCompile Include="src\symmetric\arc4.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="aria.cpp">
+    <ClCompile Include="src\symmetric\aria.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="ariatab.cpp">
+    <ClCompile Include="src\symmetric\ariatab.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="asn.cpp">
+    <ClCompile Include="src\core\asn.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="authenc.cpp">
+    <ClCompile Include="src\modes\authenc.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="base32.cpp">
+    <ClCompile Include="src\encoding\base32.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="base64.cpp">
+    <ClCompile Include="src\encoding\base64.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="basecode.cpp">
+    <ClCompile Include="src\encoding\basecode.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="bfinit.cpp">
+    <ClCompile Include="src\symmetric\bfinit.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="blake2.cpp">
+    <ClCompile Include="src\hash\blake2.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="blake2s_simd.cpp">
+    <ClCompile Include="src\hash\blake2s_simd.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="blake2b_simd.cpp">
+    <ClCompile Include="src\hash\blake2b_simd.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="blowfish.cpp">
+    <ClCompile Include="src\symmetric\blowfish.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="blumshub.cpp">
+    <ClCompile Include="src\random\blumshub.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="camellia.cpp">
+    <ClCompile Include="src\symmetric\camellia.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="cast.cpp">
+    <ClCompile Include="src\symmetric\cast.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="casts.cpp">
+    <ClCompile Include="src\symmetric\casts.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="cbcmac.cpp">
+    <ClCompile Include="src\mac\cbcmac.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="ccm.cpp">
+    <ClCompile Include="src\modes\ccm.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="chacha.cpp">
+    <ClCompile Include="src\symmetric\chacha.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="chacha_simd.cpp">
+    <ClCompile Include="src\symmetric\chacha_simd.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="chacha_avx.cpp">
+    <ClCompile Include="src\symmetric\chacha_avx.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="chachapoly.cpp">
+    <ClCompile Include="src\modes\chachapoly.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="cham.cpp">
+    <ClCompile Include="src\symmetric\cham.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="cham_simd.cpp">
+    <ClCompile Include="src\symmetric\cham_simd.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="channels.cpp">
+    <ClCompile Include="src\core\channels.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="cmac.cpp">
+    <ClCompile Include="src\mac\cmac.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="cpu.cpp">
+    <ClCompile Include="src\core\cpu.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="crc.cpp">
+    <ClCompile Include="src\hash\crc.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="crc_simd.cpp">
+    <ClCompile Include="src\hash\crc_simd.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="cryptlib.cpp">
+    <ClCompile Include="src\core\cryptlib.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="darn.cpp">
+    <ClCompile Include="src\random\darn.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="default.cpp">
+    <ClCompile Include="src\modes\default.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="des.cpp">
+    <ClCompile Include="src\symmetric\des.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="dessp.cpp">
+    <ClCompile Include="src\symmetric\dessp.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="dh.cpp">
+    <ClCompile Include="src\pubkey\dh.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="dh2.cpp">
+    <ClCompile Include="src\pubkey\dh2.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="dll.cpp">
+    <ClCompile Include="src\core\dll.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="donna_32.cpp">
+    <ClCompile Include="src\pubkey\donna_32.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="donna_64.cpp">
+    <ClCompile Include="src\pubkey\donna_64.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="donna_sse.cpp">
+    <ClCompile Include="src\pubkey\donna_sse.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="dsa.cpp">
+    <ClCompile Include="src\pubkey\dsa.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="eax.cpp">
+    <ClCompile Include="src\modes\eax.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="ec2n.cpp">
+    <ClCompile Include="src\pubkey\ec2n.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="eccrypto.cpp">
+    <ClCompile Include="src\pubkey\eccrypto.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="ecp.cpp">
+    <ClCompile Include="src\pubkey\ecp.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="elgamal.cpp">
+    <ClCompile Include="src\pubkey\elgamal.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="emsa2.cpp">
+    <ClCompile Include="src\pubkey\emsa2.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="eprecomp.cpp">
+    <ClCompile Include="src\pubkey\eprecomp.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="esign.cpp">
+    <ClCompile Include="src\pubkey\esign.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="files.cpp">
+    <ClCompile Include="src\core\files.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="filters.cpp">
+    <ClCompile Include="src\core\filters.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="fips140.cpp">
+    <ClCompile Include="src\core\fips140.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="fipstest.cpp">
+    <ClCompile Include="src\test\fipstest.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="gcm.cpp">
+    <ClCompile Include="src\modes\gcm.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="gcm_simd.cpp">
+    <ClCompile Include="src\modes\gcm_simd.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="gf256.cpp">
+    <ClCompile Include="src\core\gf256.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="gf2_32.cpp">
+    <ClCompile Include="src\core\gf2_32.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="gf2n.cpp">
+    <ClCompile Include="src\core\gf2n.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="gf2n_simd.cpp">
+    <ClCompile Include="src\core\gf2n_simd.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="gfpcrypt.cpp">
+    <ClCompile Include="src\pubkey\gfpcrypt.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="gost.cpp">
+    <ClCompile Include="src\symmetric\gost.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="gzip.cpp">
+    <ClCompile Include="src\encoding\gzip.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="hc128.cpp">
+    <ClCompile Include="src\symmetric\hc128.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="hc256.cpp">
+    <ClCompile Include="src\symmetric\hc256.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="hex.cpp">
+    <ClCompile Include="src\encoding\hex.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="hight.cpp">
+    <ClCompile Include="src\symmetric\hight.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="hmac.cpp">
+    <ClCompile Include="src\mac\hmac.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="hrtimer.cpp">
+    <ClCompile Include="src\util\hrtimer.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="ida.cpp">
+    <ClCompile Include="src\util\ida.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="idea.cpp">
+    <ClCompile Include="src\symmetric\idea.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="integer.cpp">
+    <ClCompile Include="src\core\integer.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="iterhash.cpp">
+    <ClCompile Include="src\core\iterhash.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="kalyna.cpp">
+    <ClCompile Include="src\symmetric\kalyna.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="kalynatab.cpp">
+    <ClCompile Include="src\symmetric\kalynatab.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="keccak.cpp">
+    <ClCompile Include="src\hash\keccak.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="keccak_core.cpp">
+    <ClCompile Include="src\hash\keccak_core.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="keccak_simd.cpp">
+    <ClCompile Include="src\hash\keccak_simd.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="lea.cpp">
+    <ClCompile Include="src\symmetric\lea.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="lea_simd.cpp">
+    <ClCompile Include="src\symmetric\lea_simd.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="lsh256.cpp">
+    <ClCompile Include="src\hash\lsh256.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="lsh256_sse.cpp">
+    <ClCompile Include="src\hash\lsh256_sse.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="lsh256_avx.cpp">
+    <ClCompile Include="src\hash\lsh256_avx.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="lsh512.cpp">
+    <ClCompile Include="src\hash\lsh512.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="lsh512_sse.cpp">
+    <ClCompile Include="src\hash\lsh512_sse.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="lsh512_avx.cpp">
+    <ClCompile Include="src\hash\lsh512_avx.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="luc.cpp">
+    <ClCompile Include="src\pubkey\luc.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="mars.cpp">
+    <ClCompile Include="src\symmetric\mars.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="marss.cpp">
+    <ClCompile Include="src\symmetric\marss.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="md2.cpp">
+    <ClCompile Include="src\hash\md2.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="md4.cpp">
+    <ClCompile Include="src\hash\md4.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="md5.cpp">
+    <ClCompile Include="src\hash\md5.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="misc.cpp">
+    <ClCompile Include="src\core\misc.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="modes.cpp">
+    <ClCompile Include="src\modes\modes.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="mqueue.cpp">
+    <ClCompile Include="src\core\mqueue.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="mqv.cpp">
+    <ClCompile Include="src\pubkey\mqv.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="nbtheory.cpp">
+    <ClCompile Include="src\core\nbtheory.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="oaep.cpp">
+    <ClCompile Include="src\pubkey\oaep.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="osrng.cpp">
+    <ClCompile Include="src\random\osrng.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="padlkrng.cpp">
+    <ClCompile Include="src\random\padlkrng.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="panama.cpp">
+    <ClCompile Include="src\hash\panama.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="pch.cpp">
+    <ClCompile Include="src\core\pch.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="pkcspad.cpp">
+    <ClCompile Include="src\pubkey\pkcspad.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="poly1305.cpp">
+    <ClCompile Include="src\mac\poly1305.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="polynomi.cpp">
+    <ClCompile Include="src\core\polynomi.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="primetab.cpp">
+    <ClCompile Include="src\core\primetab.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="pssr.cpp">
+    <ClCompile Include="src\pubkey\pssr.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="pubkey.cpp">
+    <ClCompile Include="src\pubkey\pubkey.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="queue.cpp">
+    <ClCompile Include="src\core\queue.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="rabin.cpp">
+    <ClCompile Include="src\pubkey\rabin.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="randpool.cpp">
+    <ClCompile Include="src\random\randpool.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="rabbit.cpp">
+    <ClCompile Include="src\symmetric\rabbit.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="rc2.cpp">
+    <ClCompile Include="src\symmetric\rc2.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="rc5.cpp">
+    <ClCompile Include="src\symmetric\rc5.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="rc6.cpp">
+    <ClCompile Include="src\symmetric\rc6.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="rdrand.cpp">
+    <ClCompile Include="src\random\rdrand.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="rdtables.cpp">
+    <ClCompile Include="src\core\rdtables.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="rijndael.cpp">
+    <ClCompile Include="src\symmetric\rijndael.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="rijndael_simd.cpp">
+    <ClCompile Include="src\symmetric\rijndael_simd.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="ripemd.cpp">
+    <ClCompile Include="src\hash\ripemd.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="rng.cpp">
+    <ClCompile Include="src\random\rng.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="rsa.cpp">
+    <ClCompile Include="src\pubkey\rsa.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="rw.cpp">
+    <ClCompile Include="src\pubkey\rw.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="safer.cpp">
+    <ClCompile Include="src\symmetric\safer.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="salsa.cpp">
+    <ClCompile Include="src\symmetric\salsa.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="scrypt.cpp">
+    <ClCompile Include="src\kdf\scrypt.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="seal.cpp">
+    <ClCompile Include="src\symmetric\seal.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="seed.cpp">
+    <ClCompile Include="src\symmetric\seed.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="serpent.cpp">
+    <ClCompile Include="src\symmetric\serpent.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="sha.cpp">
+    <ClCompile Include="src\hash\sha.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="sha_simd.cpp">
+    <ClCompile Include="src\hash\sha_simd.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="sha3.cpp">
+    <ClCompile Include="src\hash\sha3.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="shacal2.cpp">
+    <ClCompile Include="src\symmetric\shacal2.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="shacal2_simd.cpp">
+    <ClCompile Include="src\symmetric\shacal2_simd.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="shake.cpp">
+    <ClCompile Include="src\hash\shake.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="shark.cpp">
+    <ClCompile Include="src\symmetric\shark.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="sharkbox.cpp">
+    <ClCompile Include="src\symmetric\sharkbox.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="simeck.cpp">
+    <ClCompile Include="src\symmetric\simeck.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="simon.cpp">
+    <ClCompile Include="src\symmetric\simon.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="simon128_simd.cpp">
+    <ClCompile Include="src\symmetric\simon128_simd.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="simple.cpp">
+    <ClCompile Include="src\util\simple.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="skipjack.cpp">
+    <ClCompile Include="src\symmetric\skipjack.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="sm3.cpp">
+    <ClCompile Include="src\hash\sm3.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="sm4.cpp">
+    <ClCompile Include="src\symmetric\sm4.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="sm4_simd.cpp">
+    <ClCompile Include="src\symmetric\sm4_simd.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="speck.cpp">
+    <ClCompile Include="src\symmetric\speck.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="speck128_simd.cpp">
+    <ClCompile Include="src\symmetric\speck128_simd.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="sosemanuk.cpp">
+    <ClCompile Include="src\symmetric\sosemanuk.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="square.cpp">
+    <ClCompile Include="src\symmetric\square.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="squaretb.cpp">
+    <ClCompile Include="src\symmetric\squaretb.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="sse_simd.cpp">
+    <ClCompile Include="src\core\sse_simd.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="strciphr.cpp">
+    <ClCompile Include="src\core\strciphr.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="tea.cpp">
+    <ClCompile Include="src\symmetric\tea.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="tftables.cpp">
+    <ClCompile Include="src\core\tftables.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="threefish.cpp">
+    <ClCompile Include="src\symmetric\threefish.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="tiger.cpp">
+    <ClCompile Include="src\hash\tiger.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="tigertab.cpp">
+    <ClCompile Include="src\hash\tigertab.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="ttmac.cpp">
+    <ClCompile Include="src\mac\ttmac.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="tweetnacl.cpp">
+    <ClCompile Include="src\core\tweetnacl.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="twofish.cpp">
+    <ClCompile Include="src\symmetric\twofish.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="vmac.cpp">
+    <ClCompile Include="src\mac\vmac.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="wake.cpp">
+    <ClCompile Include="src\symmetric\wake.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="whrlpool.cpp">
+    <ClCompile Include="src\hash\whrlpool.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="xed25519.cpp">
+    <ClCompile Include="src\pubkey\xed25519.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="xtr.cpp">
+    <ClCompile Include="src\pubkey\xtr.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="xtrcrypt.cpp">
+    <ClCompile Include="src\pubkey\xtrcrypt.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="xts.cpp">
+    <ClCompile Include="src\modes\xts.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="zdeflate.cpp">
+    <ClCompile Include="src\encoding\zdeflate.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="zinflate.cpp">
+    <ClCompile Include="src\encoding\zinflate.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="zlib.cpp">
+    <ClCompile Include="src\encoding\zlib.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>
@@ -555,555 +555,567 @@
     </None>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="3way.h">
+    <ClInclude Include="include\3way.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="adler32.h">
+    <ClInclude Include="include\adler32.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="adv_simd.h">
+    <ClInclude Include="include\adv_simd.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="aes.h">
+    <ClInclude Include="include\aes.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="algebra.h">
+    <ClInclude Include="include\algebra.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="algparam.h">
+    <ClInclude Include="include\algebra_impl.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="allocate.h">
+    <ClInclude Include="include\algparam.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="arc4.h">
+    <ClInclude Include="include\allocate.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="aria.h">
+    <ClInclude Include="include\arc4.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="argnames.h">
+    <ClInclude Include="include\aria.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="asn.h">
+    <ClInclude Include="include\argnames.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="authenc.h">
+    <ClInclude Include="include\asn.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="base32.h">
+    <ClInclude Include="include\authenc.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="base64.h">
+    <ClInclude Include="include\base32.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="basecode.h">
+    <ClInclude Include="include\base64.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="blake2.h">
+    <ClInclude Include="include\basecode.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="blowfish.h">
+    <ClInclude Include="include\blake2.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="blumshub.h">
+    <ClInclude Include="include\blowfish.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="camellia.h">
+    <ClInclude Include="include\blumshub.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="cast.h">
+    <ClInclude Include="include\camellia.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="cbcmac.h">
+    <ClInclude Include="include\cast.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="ccm.h">
+    <ClInclude Include="include\cbcmac.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="cham.h">
+    <ClInclude Include="include\ccm.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="channels.h">
+    <ClInclude Include="include\cham.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="cmac.h">
+    <ClInclude Include="include\channels.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="config.h">
+    <ClInclude Include="include\cmac.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="config_align.h">
+    <ClInclude Include="include\config.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="config_asm.h">
+    <ClInclude Include="include\config_align.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="config_cpu.h">
+    <ClInclude Include="include\config_asm.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="config_cxx.h">
+    <ClInclude Include="include\config_cpu.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="config_dll.h">
+    <ClInclude Include="include\config_cxx.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="config_int.h">
+    <ClInclude Include="include\config_dll.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="config_misc.h">
+    <ClInclude Include="include\config_int.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="config_ns.h">
+    <ClInclude Include="include\config_misc.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="config_os.h">
+    <ClInclude Include="include\config_ns.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="config_ver.h">
+    <ClInclude Include="include\config_os.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="cpu.h">
+    <ClInclude Include="include\config_ver.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="crc.h">
+    <ClInclude Include="include\cpu.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="cryptlib.h">
+    <ClInclude Include="include\crc.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="darn.h">
+    <ClInclude Include="include\cryptlib.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="default.h">
+    <ClInclude Include="include\darn.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="des.h">
+    <ClInclude Include="include\default.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="dh.h">
+    <ClInclude Include="include\des.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="dh2.h">
+    <ClInclude Include="include\dh.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="dmac.h">
+    <ClInclude Include="include\dh2.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="drbg.h">
+    <ClInclude Include="include\dmac.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="dsa.h">
+    <ClInclude Include="include\drbg.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="donna.h">
+    <ClInclude Include="include\dsa.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="donna_32.h">
+    <ClInclude Include="include\donna.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="donna_64.h">
+    <ClInclude Include="include\donna_32.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="donna_sse.h">
+    <ClInclude Include="include\donna_64.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="eax.h">
+    <ClInclude Include="include\donna_sse.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="ec2n.h">
+    <ClInclude Include="include\eax.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="eccrypto.h">
+    <ClInclude Include="include\ec2n.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="ecp.h">
+    <ClInclude Include="include\eccrypto.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="ecpoint.h">
+    <ClInclude Include="include\eccrypto_impl.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="elgamal.h">
+    <ClInclude Include="include\ecp.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="emsa2.h">
+    <ClInclude Include="include\ecpoint.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="eprecomp.h">
+    <ClInclude Include="include\elgamal.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="esign.h">
+    <ClInclude Include="include\emsa2.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="files.h">
+    <ClInclude Include="include\eprecomp.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="filters.h">
+    <ClInclude Include="include\eprecomp_impl.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="fips140.h">
+    <ClInclude Include="include\esign.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="fhmqv.h">
+    <ClInclude Include="include\files.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="fltrimpl.h">
+    <ClInclude Include="include\filters.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="gcm.h">
+    <ClInclude Include="include\fips140.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="gf256.h">
+    <ClInclude Include="include\fhmqv.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="gf2_32.h">
+    <ClInclude Include="include\fltrimpl.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="gf2n.h">
+    <ClInclude Include="include\gcm.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="gfpcrypt.h">
+    <ClInclude Include="include\gf256.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="gost.h">
+    <ClInclude Include="include\gf2_32.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="gzip.h">
+    <ClInclude Include="include\gf2n.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="hc128.h">
+    <ClInclude Include="include\gfpcrypt.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="hc256.h">
+    <ClInclude Include="include\gost.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="hex.h">
+    <ClInclude Include="include\gzip.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="hight.h">
+    <ClInclude Include="include\hc128.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="hkdf.h">
+    <ClInclude Include="include\hc256.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="hmac.h">
+    <ClInclude Include="include\hex.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="hmqv.h">
+    <ClInclude Include="include\hight.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="hrtimer.h">
+    <ClInclude Include="include\hkdf.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="ida.h">
+    <ClInclude Include="include\hmac.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="idea.h">
+    <ClInclude Include="include\hmqv.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="integer.h">
+    <ClInclude Include="include\hrtimer.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="iterhash.h">
+    <ClInclude Include="include\ida.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="kalyna.h">
+    <ClInclude Include="include\idea.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="keccak.h">
+    <ClInclude Include="include\integer.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="lubyrack.h">
+    <ClInclude Include="include\iterhash.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="lea.h">
+    <ClInclude Include="include\kalyna.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="lsh.h">
+    <ClInclude Include="include\keccak.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="luc.h">
+    <ClInclude Include="include\lubyrack.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="mars.h">
+    <ClInclude Include="include\lea.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="md2.h">
+    <ClInclude Include="include\lsh.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="md4.h">
+    <ClInclude Include="include\luc.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="md5.h">
+    <ClInclude Include="include\mars.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="mdc.h">
+    <ClInclude Include="include\md2.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="misc.h">
+    <ClInclude Include="include\md4.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="modarith.h">
+    <ClInclude Include="include\md5.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="modes.h">
+    <ClInclude Include="include\mdc.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="modexppc.h">
+    <ClInclude Include="include\misc.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="mqueue.h">
+    <ClInclude Include="include\modarith.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="mqv.h">
+    <ClInclude Include="include\modes.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="nbtheory.h">
+    <ClInclude Include="include\modexppc.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="naclite.h">
+    <ClInclude Include="include\mqueue.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="nr.h">
+    <ClInclude Include="include\mqv.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="oaep.h">
+    <ClInclude Include="include\nbtheory.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="oids.h">
+    <ClInclude Include="include\naclite.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="osrng.h">
+    <ClInclude Include="include\nr.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="padlkrng.h">
+    <ClInclude Include="include\oaep.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="panama.h">
+    <ClInclude Include="include\oids.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="pch.h">
+    <ClInclude Include="include\osrng.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="pkcspad.h">
+    <ClInclude Include="include\padlkrng.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="poly1305.h">
+    <ClInclude Include="include\panama.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="polynomi.h">
+    <ClInclude Include="include\pch.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="pssr.h">
+    <ClInclude Include="include\pkcspad.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="pubkey.h">
+    <ClInclude Include="include\poly1305.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="pwdbased.h">
+    <ClInclude Include="include\polynomi.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="queue.h">
+    <ClInclude Include="include\pssr.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="rabin.h">
+    <ClInclude Include="include\pubkey.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="randpool.h">
+    <ClInclude Include="include\pwdbased.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="rabbit.h">
+    <ClInclude Include="include\queue.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="rc2.h">
+    <ClInclude Include="include\rabin.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="rc5.h">
+    <ClInclude Include="include\randpool.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="rc6.h">
+    <ClInclude Include="include\rabbit.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="rdrand.h">
+    <ClInclude Include="include\rc2.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="rijndael.h">
+    <ClInclude Include="include\rc5.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="ripemd.h">
+    <ClInclude Include="include\rc6.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="rng.h">
+    <ClInclude Include="include\rdrand.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="rsa.h">
+    <ClInclude Include="include\rijndael.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="rw.h">
+    <ClInclude Include="include\ripemd.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="safer.h">
+    <ClInclude Include="include\rng.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="salsa.h">
+    <ClInclude Include="include\rsa.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="scrypt.h">
+    <ClInclude Include="include\rw.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="seal.h">
+    <ClInclude Include="include\safer.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="secblock.h">
+    <ClInclude Include="include\salsa.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="secblockfwd.h">
+    <ClInclude Include="include\scrypt.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="seckey.h">
+    <ClInclude Include="include\seal.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="seed.h">
+    <ClInclude Include="include\secblock.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="serpent.h">
+    <ClInclude Include="include\secblockfwd.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="sha.h">
+    <ClInclude Include="include\seckey.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="sha3.h">
+    <ClInclude Include="include\seed.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="shacal2.h">
+    <ClInclude Include="include\serpent.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="shake.h">
+    <ClInclude Include="include\sha.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="shark.h">
+    <ClInclude Include="include\sha3.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="simeck.h">
+    <ClInclude Include="include\shacal2.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="simon.h">
+    <ClInclude Include="include\shake.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="simple.h">
+    <ClInclude Include="include\shark.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="siphash.h">
+    <ClInclude Include="include\simeck.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="skipjack.h">
+    <ClInclude Include="include\simon.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="sm3.h">
+    <ClInclude Include="include\simple.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="sm4.h">
+    <ClInclude Include="include\siphash.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="smartptr.h">
+    <ClInclude Include="include\skipjack.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="speck.h">
+    <ClInclude Include="include\sm3.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="sosemanuk.h">
+    <ClInclude Include="include\sm4.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="square.h">
+    <ClInclude Include="include\smartptr.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="stdcpp.h">
+    <ClInclude Include="include\speck.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="strciphr.h">
+    <ClInclude Include="include\sosemanuk.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="tea.h">
+    <ClInclude Include="include\square.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="threefish.h">
+    <ClInclude Include="include\stdcpp.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="tiger.h">
+    <ClInclude Include="include\strciphr.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="trap.h">
+    <ClInclude Include="include\strciphr_impl.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="trunhash.h">
+    <ClInclude Include="include\tea.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="ttmac.h">
+    <ClInclude Include="include\threefish.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="tweetnacl.h">
+    <ClInclude Include="include\tiger.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="twofish.h">
+    <ClInclude Include="include\trap.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="vmac.h">
+    <ClInclude Include="include\trunhash.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="wake.h">
+    <ClInclude Include="include\ttmac.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="whrlpool.h">
+    <ClInclude Include="include\tweetnacl.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="words.h">
+    <ClInclude Include="include\twofish.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="xed25519.h">
+    <ClInclude Include="include\vmac.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="xtr.h">
+    <ClInclude Include="include\wake.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="xtrcrypt.h">
+    <ClInclude Include="include\whrlpool.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="xts.h">
+    <ClInclude Include="include\words.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="zdeflate.h">
+    <ClInclude Include="include\xed25519.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="zinflate.h">
+    <ClInclude Include="include\xtr.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="zlib.h">
+    <ClInclude Include="include\xtrcrypt.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="chacha.h">
+    <ClInclude Include="include\xts.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="chachapoly.h">
+    <ClInclude Include="include\zdeflate.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\zinflate.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\zlib.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\chacha.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\chachapoly.h">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <CustomBuild Include="cpuid64.asm">
+    <CustomBuild Include="src\core\cpuid64.asm">
       <Filter>Source Files</Filter>
     </CustomBuild>
-    <CustomBuild Include="rdrand.asm">
+    <CustomBuild Include="src\random\rdrand.asm">
       <Filter>Source Files</Filter>
     </CustomBuild>
-    <CustomBuild Include="rdseed.asm">
+    <CustomBuild Include="src\random\rdseed.asm">
       <Filter>Source Files</Filter>
     </CustomBuild>
-    <CustomBuild Include="x64dll.asm">
+    <CustomBuild Include="src\core\x64dll.asm">
       <Filter>Source Files</Filter>
     </CustomBuild>
-    <CustomBuild Include="x64masm.asm">
+    <CustomBuild Include="src\core\x64masm.asm">
       <Filter>Source Files</Filter>
     </CustomBuild>
-    <CustomBuild Include="adhoc.cpp.proto">
+    <CustomBuild Include="src\test\adhoc.cpp.proto">
       <Filter>Miscellaneous</Filter>
     </CustomBuild>
   </ItemGroup>

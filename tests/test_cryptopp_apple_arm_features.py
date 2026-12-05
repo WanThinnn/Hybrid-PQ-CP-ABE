@@ -9,7 +9,7 @@ import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "vendor/cryptopp/cpu.cpp"
+SOURCE = ROOT / "vendor/cryptopp/src/core/cpu.cpp"
 
 
 class AppleArmDetection(unittest.TestCase):
