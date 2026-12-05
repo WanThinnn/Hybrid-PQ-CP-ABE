@@ -25,6 +25,23 @@ Local security backports from cryptopp-modern 2026.12.0 source:
 - `src/core/asn.cpp`: bound `DERReencode` BER nesting to 32 levels
   (upstream issue #1353).
 - `src/test/validat9.cpp`: Ed25519 negative test vectors.
+- `src/core/tweetnacl.cpp`: reject non-canonical Ed25519 signature scalars
+  (`S >= L`) in the NaCl verifier (upstream issue #1352).
+- `src/hash/blake2.cpp`: validate BLAKE2s/BLAKE2b digest size, keyed input,
+  salt and personalization at runtime (GHSA-796q-fcgc-jpr9).
+- `include/cryptopp/elgamal.h`: reject oversized plaintext before encrypting
+  (GHSA-9h6m-rc67-h3j9), and avoid writing plaintext to the caller on
+  failed symmetric decryption (CVE-2024-28285 hardening component).
+- `include/cryptopp/pubkey.h`: ensure DSA/ECDSA signatures have nonzero r/s,
+  retrying probabilistic signatures or rejecting invalid deterministic output
+  (upstream issue #1342).
+- `src/pubkey/dsa.cpp`: reject malformed signature components, invalid P1363
+  field sizes, and insufficient DER/OpenPGP output buffers before writing
+  (cryptopp-modern PR #159).
+- `src/modes/authenc.cpp`: reject empty AEAD tags (upstream issue #1364)
+  and skip AuthenticateData calls on zero-length input.
+- `src/test/validat9.cpp`: upstream regression coverage for signature format
+  conversion; `src/test/validat4.cpp`: selected GCM zero-tag regression cases.
 These patches retain the existing Crypto++ 8.9.0 API and source layout.
 
 Local integration patch: `DoDllPowerUpSelfTest` supplies an expected module MAC

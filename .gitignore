@@ -388,6 +388,8 @@ test_api
 /build/deps/*
 !/build/deps/linux/
 !/build/deps/macos/
+# Legacy tracked folder casing on GitHub; build scripts use lowercase macos.
+!/build/deps/macOS/
 !/build/deps/windows/
 
 /build/deps/linux/*
@@ -397,6 +399,11 @@ test_api
 /build/deps/macos/*
 !/build/deps/macos/include/
 !/build/deps/macos/include/**
+
+# Keep the legacy macOS capitalization consistent with its include allowlist.
+/build/deps/macOS/*
+!/build/deps/macOS/include/
+!/build/deps/macOS/include/**
 
 /build/deps/windows/*
 !/build/deps/windows/include/
