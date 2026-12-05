@@ -438,6 +438,31 @@ using CryptoPP::SHA512;
 // Bring in all the symbols from the 64-bit header
 using namespace CryptoPP::Donna::Arch64;
 
+/* Reject y >= p (RFC 8032 canonical encoding check). */
+inline bool
+ed25519_pubkey_is_canonical(const byte pk[32]) {
+    if ((pk[31] & 0x7f) != 0x7f) return true;
+    for (int i = 30; i >= 1; --i)
+        if (pk[i] != 0xff) return true;
+    return pk[0] < 0xed;
+}
+
+/* Reject S >= L (RFC 8032 canonical encoding check). */
+inline bool
+ed25519_scalar_is_canonical(const byte S[32]) {
+    static const byte L[32] = {
+        0xed,0xd3,0xf5,0x5c,0x1a,0x63,0x12,0x58,
+        0xd6,0x9c,0xf7,0xa2,0xde,0xf9,0xde,0x14,
+        0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
+        0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x10
+    };
+    for (int i = 31; i >= 0; --i) {
+        if (S[i] < L[i]) return true;
+        if (S[i] > L[i]) return false;
+    }
+    return false;
+}
+
 /* out = in */
 inline void
 curve25519_copy(bignum25519 out, const bignum25519 in) {
@@ -1751,7 +1776,8 @@ ed25519_sign_open_CXX(const byte *m, size_t mlen, const byte pk[32], const byte 
     bignum256modm hram, S;
     byte checkR[32];
 
-    if ((RS[63] & 224) || !ge25519_unpack_negative_vartime(&A, pk))
+    if (!ed25519_scalar_is_canonical(RS + 32) || !ed25519_pubkey_is_canonical(pk) ||
+        !ge25519_unpack_negative_vartime(&A, pk))
         return -1;
 
     /* hram = H(R,A,m) */
@@ -1779,7 +1805,8 @@ ed25519_sign_open_CXX(std::istream& stream, const byte pk[32], const byte RS[64]
     bignum256modm hram, S;
     byte checkR[32];
 
-    if ((RS[63] & 224) || !ge25519_unpack_negative_vartime(&A, pk))
+    if (!ed25519_scalar_is_canonical(RS + 32) || !ed25519_pubkey_is_canonical(pk) ||
+        !ge25519_unpack_negative_vartime(&A, pk))
         return -1;
 
     /* hram = H(R,A,m) */

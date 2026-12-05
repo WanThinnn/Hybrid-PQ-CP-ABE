@@ -728,6 +728,214 @@ bool ValidateEd25519()
 	std::cout << (fail ? "FAILED    " : "passed    ");
 	std::cout << "verification check against test vector\n";
 
+	// Non-canonical public-key rejection (RFC 8032).
+	try {
+		// canonical y
+		const byte pk_id[32] = { 0x01 };
+		const byte pk_pminus1[32] = {
+			0xec,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,
+			0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0x7f };
+		// non-canonical y: p, p+1, 2^255-1
+		const byte pk_p[32] = {
+			0xed,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,
+			0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0x7f };
+		const byte pk_pplus1[32] = {
+			0xee,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,
+			0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0x7f };
+		const byte pk_top[32] = {
+			0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,
+			0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0x7f };
+
+		ed25519PublicKey k_id; k_id.SetPublicElement(pk_id);
+		ed25519PublicKey k_pminus1; k_pminus1.SetPublicElement(pk_pminus1);
+		ed25519PublicKey k_p; k_p.SetPublicElement(pk_p);
+		ed25519PublicKey k_pplus1; k_pplus1.SetPublicElement(pk_pplus1);
+		ed25519PublicKey k_top; k_top.SetPublicElement(pk_top);
+
+		// Level 1 exercises canonicality only; level 2+ adds small-order
+		// rejection which would also catch the canonical baselines below.
+		const bool v_id = k_id.Validate(NullRNG(), 1);
+		const bool v_pminus1 = k_pminus1.Validate(NullRNG(), 1);
+		const bool v_p = k_p.Validate(NullRNG(), 1);
+		const bool v_pplus1 = k_pplus1.Validate(NullRNG(), 1);
+		const bool v_top = k_top.Validate(NullRNG(), 1);
+
+		// R = identity, S = 0 is the forgery for the identity key and its aliases.
+		// The verifier's small-order check stops y = p and p + 1 before Donna;
+		// y = 2^255 - 1 reaches Donna's canonical check.
+		byte sig[64] = { 0 };
+		sig[0] = 0x01;
+		const byte msg[] = { 't','e','s','t' };
+
+		ed25519Verifier ver_p(pk_p);
+		ed25519Verifier ver_pplus1(pk_pplus1);
+		ed25519Verifier ver_top(pk_top);
+
+		const bool s_p = ver_p.VerifyMessage(msg, sizeof(msg), sig, sizeof(sig));
+		const bool s_pplus1 = ver_pplus1.VerifyMessage(msg, sizeof(msg), sig, sizeof(sig));
+		const bool s_top = ver_top.VerifyMessage(msg, sizeof(msg), sig, sizeof(sig));
+
+		fail = !(v_id && v_pminus1 && !v_p && !v_pplus1 && !v_top &&
+		         !s_p && !s_pplus1 && !s_top);
+	}
+	catch (const Exception&) {
+		fail = true;
+	}
+
+	pass = pass && !fail;
+
+	std::cout << (fail ? "FAILED    " : "passed    ");
+	std::cout << "non-canonical public-key rejection\n";
+
+	// Small-order public-key rejection at level 2. The rows are y = 0, 1, the
+	// two of order 8 and p-1, then p and p+1, each tried with either sign bit.
+	try {
+		const byte smallOrder[7][32] = {
+			{ 0x00 },
+			{ 0x01 },
+			{ 0x26,0xe8,0x95,0x8f,0xc2,0xb2,0x27,0xb0,0x45,0xc3,0xf4,0x89,0xf2,0xef,0x98,0xf0,
+			  0xd5,0xdf,0xac,0x05,0xd3,0xc6,0x33,0x39,0xb1,0x38,0x02,0x88,0x6d,0x53,0xfc,0x05 },
+			{ 0xc7,0x17,0x6a,0x70,0x3d,0x4d,0xd8,0x4f,0xba,0x3c,0x0b,0x76,0x0d,0x10,0x67,0x0f,
+			  0x2a,0x20,0x53,0xfa,0x2c,0x39,0xcc,0xc6,0x4e,0xc7,0xfd,0x77,0x92,0xac,0x03,0x7a },
+			{ 0xec,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,
+			  0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0x7f },
+			{ 0xed,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,
+			  0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0x7f },
+			{ 0xee,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,
+			  0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0x7f }
+		};
+
+		// R = identity, S = 0 verifies under a key of order n for one message in n.
+		byte forged[64] = { 0 };
+		forged[0] = 0x01;
+
+		bool rejected = true;
+		for (size_t i = 0; i < 7; i++) {
+			for (int sign = 0; sign < 2; sign++) {
+				byte y[32];
+				for (size_t j = 0; j < 32; j++)
+					y[j] = smallOrder[i][j];
+				if (sign) y[31] |= 0x80;
+				ed25519PublicKey key; key.SetPublicElement(y);
+				rejected = !key.Validate(NullRNG(), 2) && rejected;
+				rejected = ed25519PrivateKey().IsSmallOrder(y) && rejected;
+
+				ed25519Verifier verifier(y);
+				for (unsigned int m = 0; m < 64; m++) {
+					const byte msg[1] = { (byte)m };
+					rejected = !verifier.VerifyMessage(msg, 1, forged, 64) && rejected;
+					std::istringstream stream(std::string(1, (char)m));
+					rejected = !verifier.VerifyStream(stream, forged, 64) && rejected;
+				}
+			}
+		}
+
+		// The private key checks its public key at level 1.
+		const byte sk[32] = { 0 };
+		ed25519PrivateKey priv;
+		priv.AssignFrom(MakeParameters
+			(Name::PrivateExponent(), ConstByteArrayParameter(sk, 32))
+			(Name::PublicElement(), ConstByteArrayParameter(smallOrder[2], 32)));
+		rejected = !priv.Validate(NullRNG(), 1) && rejected;
+
+		ed25519Signer freshSigner(GlobalRNG());
+		ed25519Verifier fresh(freshSigner);
+		bool freshOk = fresh.GetPublicKey().Validate(NullRNG(), 2);
+		freshOk = freshSigner.GetPrivateKey().Validate(NullRNG(), 1) && freshOk;
+
+		// A rejected call leaves the accumulator empty for the next message.
+		const byte msg[] = { 't','e','s','t' };
+		byte sig[64];
+		freshSigner.SignMessage(GlobalRNG(), msg, sizeof(msg), sig);
+
+		ed25519Verifier small(smallOrder[1]);
+		member_ptr<PK_MessageAccumulator> acc(small.NewVerificationAccumulator());
+		small.InputSignature(*acc, forged, 64);
+		acc->Update(msg, sizeof(msg));
+		rejected = !small.VerifyAndRestart(*acc) && rejected;
+		fresh.InputSignature(*acc, sig, 64);
+		acc->Update(msg, sizeof(msg));
+		freshOk = fresh.VerifyAndRestart(*acc) && freshOk;
+
+		fail = !(rejected && freshOk);
+	}
+	catch (const Exception&) {
+		fail = true;
+	}
+
+	pass = pass && !fail;
+
+	std::cout << (fail ? "FAILED    " : "passed    ");
+	std::cout << "small-order public-key rejection\n";
+
+	// A signature is exactly 64 bytes (RFC 8032).
+	try {
+		// RFC 8032 test 1 key. This signature ends in a zero byte.
+		const byte pk[32] = {
+			0xd7,0x5a,0x98,0x01,0x82,0xb1,0x0a,0xb7,0xd5,0x4b,0xfe,0xd3,0xc9,0x64,0x07,0x3a,
+			0x0e,0xe1,0x72,0xf3,0xda,0xa6,0x23,0x25,0xaf,0x02,0x1a,0x68,0xf7,0x07,0x51,0x1a };
+		const byte msg[1] = { 0x16 };
+		const byte sig[64] = {
+			0x9c,0x13,0x1e,0xa1,0x4e,0x59,0x40,0x71,0x6c,0x95,0x7c,0x5d,0x4a,0x4b,0x47,0x79,
+			0xd4,0xe2,0xa4,0x22,0x4f,0x42,0x56,0xfe,0xcb,0xe4,0xfa,0x4d,0xe2,0x92,0xc7,0x32,
+			0x53,0x52,0xff,0xb0,0x8a,0x95,0x15,0x12,0x15,0x11,0xad,0xcb,0xf4,0x35,0x3f,0x41,
+			0x49,0xde,0xd0,0x61,0x09,0x2d,0xfe,0x25,0x03,0xce,0x33,0xed,0x9e,0x27,0xeb,0x00 };
+		const std::string text(1, (char)msg[0]);
+		ed25519Verifier ver(pk);
+
+		std::istringstream good(text);
+		bool accepted = ver.VerifyMessage(msg, 1, sig, 64);
+		accepted = ver.VerifyStream(good, sig, 64) && accepted;
+
+		// Each buffer is allocated at its stated length.
+		bool rejected = true;
+		const size_t lengths[] = { 1, 32, 63, 65 };
+		for (size_t i = 0; i < COUNTOF(lengths); ++i) {
+			std::vector<byte> buf(lengths[i], 0);
+			std::memcpy(&buf[0], sig, STDMIN(lengths[i], sizeof(sig)));
+			std::istringstream stream(text);
+			rejected = !ver.VerifyMessage(msg, 1, &buf[0], buf.size()) && rejected;
+			rejected = !ver.VerifyStream(stream, &buf[0], buf.size()) && rejected;
+		}
+		std::istringstream empty(text);
+		rejected = !ver.VerifyMessage(msg, 1, sig, 0) && rejected;
+		rejected = !ver.VerifyStream(empty, sig, 0) && rejected;
+		rejected = !ver.VerifyMessage(msg, 1, NULLPTR, 64) && rejected;
+
+		// An accumulator verifies only the signature supplied for that pass.
+		member_ptr<PK_MessageAccumulator> acc(ver.NewVerificationAccumulator());
+		acc->Update(msg, 1);
+		rejected = !ver.VerifyAndRestart(*acc) && rejected;
+
+		ver.InputSignature(*acc, sig, 64);
+		ver.InputSignature(*acc, sig, 32);
+		acc->Update(msg, 1);
+		rejected = !ver.VerifyAndRestart(*acc) && rejected;
+
+		ver.InputSignature(*acc, sig, 64);
+		acc->Update(msg, 1);
+		accepted = ver.VerifyAndRestart(*acc) && accepted;
+		acc->Update(msg, 1);
+		rejected = !ver.VerifyAndRestart(*acc) && rejected;
+
+		ver.InputSignature(*acc, sig, 64);
+		acc->Update(msg, 1);
+		accepted = ver.VerifyAndRestart(*acc) && accepted;
+
+		std::istringstream null(text);
+		rejected = !ver.VerifyStream(null, NULLPTR, 64) && rejected;
+
+		fail = !(accepted && rejected);
+	}
+	catch (const Exception&) {
+		fail = true;
+	}
+
+	pass = pass && !fail;
+
+	std::cout << (fail ? "FAILED    " : "passed    ");
+	std::cout << "signature length\n";
+
 	return pass;
 }
 

@@ -37,8 +37,10 @@ layout Git discovers the **main** repository. Use the helper instead.
 
 ## Crypto++ Modern (optional vendor)
 
-`vendor/cryptopp-modern/` is registered separately from the existing
-`vendor/cryptopp/`. Registration does not switch SDK build dependencies.
+The SDK builds with the original Crypto++ (`vendor/cryptopp/`) by default.
+`vendor/cryptopp-modern/` is provided as an optional upstream source only;
+it is **not** selected automatically. To use the modern fork, users must
+manually adapt the SDK dependency build scripts and verify compatibility.
 If this directory was cloned with its own `.git`, run the following once from
 the SDK root to preserve its Git history and initialize the private database:
 

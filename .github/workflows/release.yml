@@ -99,6 +99,7 @@ jobs:
           python tests/test_license_metadata.py
           python tests/test_license_generator.py
           python tests/test_native_dependency_cache.py
+          python tests/test_cryptopp_apple_arm_features.py
 
       - uses: actions/upload-artifact@v7
         with:

@@ -151,8 +151,8 @@ inline bool IsVIA(const word32 output[4])
 
 #if defined(__APPLE__)
 
+#if defined(__POWERPC__)
 // http://stackoverflow.com/questions/45637888/how-to-determine-armv8-features-at-runtime-on-ios
-// Also see mega-wli's analysis at https://github.com/weidai11/cryptopp/issues/1373
 class AppleMachineInfo
 {
 public:
@@ -227,32 +227,8 @@ public:
 		}
 		else if (machine.find("arm64") != std::string::npos)
 		{
-			// M1 machine?
-			std::string brand;
-			size_t size = 32;
-
-			// Supply an oversized buffer, and avoid
-			// an extra call to sysctlbyname.
-			brand.resize(size);
-			if (sysctlbyname("machdep.cpu.brand_string", &brand[0], &size, NULL, 0) == 0 && size > 0)
-			{
-				if (brand[size-1] == '\0')
-					size--;
-				brand.resize(size);
-			}
-
-			// Not a good test for newer Apple SIlicon; see https://github.com/weidai11/cryptopp/issues/1373
-			if (brand == "Apple M1")
-			{
-				m_device = Mac;
-				m_arch = ARMV82;
-			}
-			else
-			{
-				// ???
-				m_device = 0;
-				m_arch = ARMV8;
-			}
+			m_device = Mac;
+			m_arch = ARMV8;
 		}
 		else
 		{
@@ -305,50 +281,20 @@ void GetAppleMachineInfo(unsigned int& device, unsigned int& version, unsigned i
 	version = info.Version();
 	arch = info.Arch();
 }
+#endif  // __POWERPC__
 
-inline bool IsAppleMachineARM32()
+#if defined(__aarch64__)
+
+// Query optional ARM features directly; chip marketing names are not ISA flags.
+inline bool IsAppleFeaturePresent(const char* name)
 {
-	static unsigned int arch;
-	if (arch == 0)
-	{
-		unsigned int unused;
-		GetAppleMachineInfo(unused, unused, arch);
-	}
-	return arch == AppleMachineInfo::ARM32;
+	int value = 0;
+	size_t size = sizeof(value);
+	return sysctlbyname(name, &value, &size, NULL, 0) == 0 &&
+		size == sizeof(value) && value != 0;
 }
 
-inline bool IsAppleMachineARMv8()
-{
-	static unsigned int arch;
-	if (arch == 0)
-	{
-		unsigned int unused;
-		GetAppleMachineInfo(unused, unused, arch);
-	}
-	return arch >= AppleMachineInfo::ARMV8;
-}
-
-inline bool IsAppleMachineARMv82()
-{
-	static unsigned int arch;
-	if (arch == 0)
-	{
-		unsigned int unused;
-		GetAppleMachineInfo(unused, unused, arch);
-	}
-	return arch >= AppleMachineInfo::ARMV82;
-}
-
-inline bool IsAppleMachineARMv83()
-{
-	static unsigned int arch;
-	if (arch == 0)
-	{
-		unsigned int unused;
-		GetAppleMachineInfo(unused, unused, arch);
-	}
-	return arch >= AppleMachineInfo::ARMV83;
-}
+#endif  // __aarch64__
 
 #endif  // __APPLE__
 
@@ -911,8 +857,7 @@ inline bool CPU_QueryCRC32()
 	if ((getauxval(AT_HWCAP2) & HWCAP2_CRC32) != 0)
 		return true;
 #elif defined(__APPLE__) && defined(__aarch64__)
-	// M1 processor
-	if (IsAppleMachineARMv82())
+	if (IsAppleFeaturePresent("hw.optional.armv8_crc32"))
 		return true;
 #elif defined(_WIN32) && defined(_M_ARM64)
 	if (IsProcessorFeaturePresent(PF_ARM_V8_CRC32_INSTRUCTIONS_AVAILABLE) != 0)
@@ -1053,8 +998,8 @@ inline bool CPU_QuerySHA3()
 	if ((getauxval(AT_HWCAP2) & HWCAP2_SHA3) != 0)
 		return true;
 #elif defined(__APPLE__) && defined(__aarch64__)
-	// M1 processor
-	if (IsAppleMachineARMv82())
+	if (IsAppleFeaturePresent("hw.optional.arm.FEAT_SHA3") ||
+		IsAppleFeaturePresent("hw.optional.armv8_2_sha3"))
 		return true;
 #endif
 	return false;
@@ -1084,8 +1029,8 @@ inline bool CPU_QuerySHA512()
 	if ((getauxval(AT_HWCAP2) & HWCAP2_SHA512) != 0)
 		return true;
 #elif defined(__APPLE__) && defined(__aarch64__)
-	// M1 processor
-	if (IsAppleMachineARMv82())
+	if (IsAppleFeaturePresent("hw.optional.arm.FEAT_SHA512") ||
+		IsAppleFeaturePresent("hw.optional.armv8_2_sha512"))
 		return true;
 #endif
 	return false;

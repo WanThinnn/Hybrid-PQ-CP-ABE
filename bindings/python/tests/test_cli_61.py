@@ -16,9 +16,20 @@ class Cli61Tests(unittest.TestCase):
     def run_cli(self, directory, *arguments, success=True):
         env = dict(os.environ, PYTHONPATH=str(PYTHON_BINDING),
                    HCPABE_COVERCRYPT_CONFIG=str(DEMO_CONFIG), HCPABE_COVERCRYPT_MODE="hybridized")
-        development_dll = PYTHON_BINDING.parents[1] / "build" / "artifacts" / "windows" / "libhybrid-pq-cp-abe.dll"
-        if development_dll.is_file():
-            env["HCPABE_NATIVE_LIBRARY"] = str(development_dll)
+        # Preserve the native artifact selected by the test runner. When this
+        # test runs standalone, use only a binary for the current OS.
+        if not env.get("HCPABE_NATIVE_LIBRARY"):
+            import platform
+            native_names = {
+                "Windows": ("windows", "libhybrid-pq-cp-abe.dll"),
+                "Linux": ("linux", "libhybrid-pq-cp-abe.so"),
+                "Darwin": ("macos", "libhybrid-pq-cp-abe.dylib"),
+            }
+            if platform.system() in native_names:
+                native_platform, native_name = native_names[platform.system()]
+                artifact = PYTHON_BINDING.parents[1] / "build" / "artifacts" / native_platform / native_name
+                if artifact.is_file():
+                    env["HCPABE_NATIVE_LIBRARY"] = str(artifact)
         result = subprocess.run([sys.executable, "-m", "pq_cp_abe", *arguments], cwd=directory,
                                 env=env, capture_output=True, text=True, timeout=60)
         self.assertEqual(result.returncode == 0, success, result.stdout + result.stderr)

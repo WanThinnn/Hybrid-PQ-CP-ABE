@@ -8,6 +8,25 @@
 
 The upstream license and copyright notices are retained unchanged.
 
+Local Apple arm64 CPU-dispatch backport: optional CRC32, SHA-3 and SHA-512
+features are queried with `sysctlbyname` instead of testing the CPU brand
+against `Apple M1`. Adapted from the cryptopp-modern fork's Apple ARM
+feature-detection fix (cryptopp-modern 2026.9.1, upstream issue #1373).
+The legacy Apple PowerPC `AppleMachineInfo` helper remains available only
+under `__POWERPC__`, as in the fork, for compatibility with existing Altivec
+detection. This patch does not replace Crypto++ 8.9.0 or change its license.
+
+Local security backports from cryptopp-modern 2026.12.0 source:
+- `src/pubkey/xed25519.cpp` and `include/cryptopp/xed25519.h`: Ed25519
+  canonical public keys, Ed25519-specific small-order rejection, strict
+  signature input handling, and reset of verification accumulator state.
+- `src/pubkey/donna_32.cpp` and `src/pubkey/donna_64.cpp`: canonical public
+  key and signature scalar checks in both Ed25519 verification backends.
+- `src/core/asn.cpp`: bound `DERReencode` BER nesting to 32 levels
+  (upstream issue #1353).
+- `src/test/validat9.cpp`: Ed25519 negative test vectors.
+These patches retain the existing Crypto++ 8.9.0 API and source layout.
+
 Local integration patch: `DoDllPowerUpSelfTest` supplies an expected module MAC
 only when FIPS compliance mode is enabled. The ordinary MSVC DLL runs
 the algorithm self-tests without requiring the legacy Win32 MAC-generation tool.
