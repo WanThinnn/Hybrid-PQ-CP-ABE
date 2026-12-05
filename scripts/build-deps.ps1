@@ -77,6 +77,19 @@ foreach ($Tool in $Required) {
     }
 }
 
+function Use-MsvcToolchain {
+    # MSYS2 also ships link.exe (the Unix link utility). Resolve the real
+    # MSVC linker beside cl.exe instead of trusting the inherited PATH.
+    $Compiler = (Get-Command cl.exe -ErrorAction Stop).Source
+    $BinDir = Split-Path $Compiler -Parent
+    $Linker = Join-Path $BinDir 'link.exe'
+    if (-not (Test-Path -LiteralPath $Linker -PathType Leaf)) {
+        throw "MSVC linker not found beside cl.exe: $Linker"
+    }
+    $env:PATH = $BinDir + ';' + $env:PATH
+    return [PSCustomObject]@{ Compiler = $Compiler; Linker = $Linker }
+}
+
 function Get-TextHash([string]$Text) {
     $sha = [System.Security.Cryptography.SHA256]::Create()
     try {
@@ -245,7 +258,7 @@ function Build-CryptoPPDll {
 
 function Build-LibOqs {
     $Upstream = Get-FileDigest "vendor\liboqs\UPSTREAM.md"
-    $Toolchain = (Get-Command cl.exe).Source
+    $Toolchain = $MsvcTools.Compiler
     $Ninja = Get-Command ninja -ErrorAction SilentlyContinue
     $Generator = if ($Ninja) { "Ninja" } else { "Visual Studio 17 2022" }
     $CompilerOptsHash = Get-FileDigest "vendor\liboqs\.CMake\compiler_opts.cmake"
@@ -289,7 +302,8 @@ function Build-LibOqs {
     if ($Generator -eq "Visual Studio 17 2022") {
         $BaseArgs += @("-A", "x64")
     } else {
-        $BaseArgs += @("-DCMAKE_BUILD_TYPE=Release")
+        # Ninja must not auto-detect MinGW cc.exe and pass it MSVC-only flags.
+        $BaseArgs += @("-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_C_COMPILER=$Toolchain", "-DCMAKE_CXX_COMPILER=$Toolchain")
     }
 
     $Sccache = Get-Sccache
@@ -712,7 +726,12 @@ function Build-All {
 
 # Workers configure only their own toolchain, before computing fingerprints.
 # Go/MinGW never receives MSVC flags. Preserve Cargo's encoded flag precedence.
+if ($Dependency -in @('liboqs', 'rabe', 'covercrypt', 'covercrypt-test', 'pqc-underskrift')) {
+    $MsvcTools = Use-MsvcToolchain
+}
 if ($Dependency -in @('rabe', 'covercrypt', 'covercrypt-test', 'pqc-underskrift')) {
+    # Pin the linker for Rust build scripts as well as the final bridge DLL.
+    $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER = $MsvcTools.Linker
     [string[]]$RustFlags = if ($null -ne $env:CARGO_ENCODED_RUSTFLAGS) {
         @($env:CARGO_ENCODED_RUSTFLAGS -split [char]31 | Where-Object { $_ })
     } else {
