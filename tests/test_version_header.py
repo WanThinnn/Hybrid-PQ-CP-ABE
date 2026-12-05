@@ -19,7 +19,8 @@ class VersionHeaderTests(unittest.TestCase):
             (root / 'scripts').mkdir()
             shutil.copy2(ROOT / 'scripts/windows-shell.sh', root / 'scripts/windows-shell.sh')
             shutil.copy2(ROOT / 'scripts/generate-version-header.py', root / 'scripts/generate-version-header.py')
-            shutil.copy2(ROOT / 'scripts/linux-hardening.py', root / 'scripts/linux-hardening.py')
+            for name in ('linux-hardening.py', 'macos-hardening.py'):
+                shutil.copy2(ROOT / 'scripts' / name, root / 'scripts' / name)
             header = root / 'include/hybrid_pq_cp_abe/version.h'
             header.parent.mkdir(parents=True)
             # This fixture changes VERSION itself; the caller's CI selection
@@ -41,7 +42,8 @@ class VersionHeaderTests(unittest.TestCase):
             for name in ('Makefile', 'Makefile.wasm', 'scripts/windows-shell.sh',
                          'scripts/generate-version-header.py'):
                 shutil.copy2(ROOT / name, root / name)
-            shutil.copy2(ROOT / 'scripts/linux-hardening.py', root / 'scripts/linux-hardening.py')
+            for name in ('linux-hardening.py', 'macos-hardening.py'):
+                shutil.copy2(ROOT / 'scripts' / name, root / 'scripts' / name)
             (root / 'VERSION').write_text('6.1.0\n')
             (root / 'VERSION-DEV').write_text('6.2.0-alpha\n')
             # Selecting a file older than the generated header must still work.
