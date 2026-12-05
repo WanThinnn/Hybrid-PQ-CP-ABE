@@ -10,6 +10,35 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class WorkflowCompatibility(unittest.TestCase):
+    def test_wasm_build_is_parallel_and_native_interop_still_gates_publication(self):
+        config = yaml.safe_load((ROOT / '.github/workflows/release.yml').read_text(encoding='utf-8'))
+        jobs = config['jobs']
+        self.assertEqual(jobs['build-wasm']['needs'], 'license-compliance')
+        self.assertFalse(any('native-signature-interop-' in step.get('with', {}).get('name', '')
+                             for step in jobs['build-wasm']['steps']))
+        interop = jobs['verify-wasm-interop']
+        self.assertEqual(set(interop['needs']), {'license-compliance', 'build', 'build-wasm'})
+        self.assertEqual(interop['env']['HCPABE_REQUIRE_NATIVE_INTEROP'], '1')
+        self.assertEqual(interop['env']['HCPABE_REQUIRE_OPENSSL_TESTS'], '1')
+        downloads = [step['with'] for step in interop['steps']
+                     if step.get('uses', '').startswith('actions/download-artifact@')]
+        self.assertEqual({step['name'] for step in downloads}, {
+            'release-wasm-v${{ needs.license-compliance.outputs.version }}',
+            'native-signature-interop-v${{ needs.license-compliance.outputs.version }}',
+        })
+        self.assertTrue(all('run-id' not in step and 'repository' not in step for step in downloads))
+        steps = interop['steps']
+        checksum = next(i for i, step in enumerate(steps)
+                        if 'sha256sum --strict -c SHA256SUMS.txt' in step.get('run', ''))
+        verify = next(i for i, step in enumerate(steps)
+                      if "['verify_wasm_runtime']" in step.get('run', ''))
+        self.assertLess(checksum, verify)
+        self.assertNotIn('continue-on-error', interop)
+        self.assertNotIn('if', interop)
+        for step in steps:
+            self.assertNotIn('continue-on-error', step)
+        self.assertIn('verify-wasm-interop', jobs['publish']['needs'])
+
     def test_cryptopp_source_package_is_checked_before_native_builds(self):
         config = yaml.safe_load((ROOT / '.github/workflows/release.yml').read_text(encoding='utf-8'))
         steps = config['jobs']['license-compliance']['steps']
@@ -118,6 +147,7 @@ class WorkflowCompatibility(unittest.TestCase):
     def test_wasm_and_npm_openssl_checks_are_required_before_packaging(self):
         for workflow, job_name, test_command in (
             ("release.yml", "build-wasm", "make wasm-test"),
+            ("release.yml", "verify-wasm-interop", "['verify_wasm_runtime']"),
             ("publish-npm.yml", "pack", "bindings/npm/pack_release.py"),
         ):
             config = yaml.safe_load((ROOT / ".github/workflows" / workflow).read_text(encoding="utf-8"))

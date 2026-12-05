@@ -139,7 +139,7 @@ class UnifiedTestTarget(unittest.TestCase):
         self.assertIn("tests/cpp/cryptopp_dll_runtime_test.cpp", release)
         self.assertIn("native-signature-interop-v", release)
         self.assertIn("build/tmp/pdf-signature-native.json", release)
-        self.assertIn("needs: [license-compliance, build]", release)
+        self.assertIn("needs: [license-compliance, build, build-wasm]", release)
         self.assertIn("HCPABE_REQUIRE_NATIVE_INTEROP", release)
         self.assertIn("'--password-file'", wasm_cli)
         self.assertIn("'signature_export_pkcs12'", wasm_cli)

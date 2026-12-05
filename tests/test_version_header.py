@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -10,17 +11,35 @@ ROOT = Path(__file__).resolve().parents[1]
 MAKE = shutil.which('make')
 
 
+def stage_make_fixture(root):
+    (root / 'scripts').mkdir()
+    for name in ('Makefile', 'Makefile.wasm', 'scripts/windows-shell.sh',
+                 'scripts/generate-version-header.py', 'scripts/linux-hardening.py',
+                 'scripts/macos-hardening.py', 'scripts/public_api.py'):
+        shutil.copy2(ROOT / name, root / name)
+
+
+class VersionFixtureTests(unittest.TestCase):
+    def test_staged_hardening_commands_import_without_checkout_on_pythonpath(self):
+        with tempfile.TemporaryDirectory(prefix='version imports ') as directory:
+            root = Path(directory)
+            stage_make_fixture(root)
+            for name in ('linux-hardening.py', 'macos-hardening.py'):
+                with self.subTest(script=name):
+                    # Ignore PYTHONPATH and user site packages. The temporary
+                    # fixture must supply the helpers used at Make parse time.
+                    result = subprocess.run(
+                        [sys.executable, '-B', '-E', '-s', str(root / 'scripts' / name), '--help'],
+                        cwd=root, capture_output=True, text=True, timeout=30)
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+
 @unittest.skipUnless(MAKE, 'GNU Make required')
 class VersionHeaderTests(unittest.TestCase):
     def test_version_changes_regenerate_the_header(self):
         with tempfile.TemporaryDirectory(prefix='version header ') as directory:
             root = Path(directory)
-            shutil.copy2(ROOT / 'Makefile', root / 'Makefile')
-            (root / 'scripts').mkdir()
-            shutil.copy2(ROOT / 'scripts/windows-shell.sh', root / 'scripts/windows-shell.sh')
-            shutil.copy2(ROOT / 'scripts/generate-version-header.py', root / 'scripts/generate-version-header.py')
-            for name in ('linux-hardening.py', 'macos-hardening.py'):
-                shutil.copy2(ROOT / 'scripts' / name, root / 'scripts' / name)
+            stage_make_fixture(root)
             header = root / 'include/hybrid_pq_cp_abe/version.h'
             header.parent.mkdir(parents=True)
             # This fixture changes VERSION itself; the caller's CI selection
@@ -38,12 +57,7 @@ class VersionHeaderTests(unittest.TestCase):
     def test_environment_switches_version_files_without_timestamp_rebuilds(self):
         with tempfile.TemporaryDirectory(prefix='version selection ') as directory:
             root = Path(directory)
-            (root / 'scripts').mkdir()
-            for name in ('Makefile', 'Makefile.wasm', 'scripts/windows-shell.sh',
-                         'scripts/generate-version-header.py'):
-                shutil.copy2(ROOT / name, root / name)
-            for name in ('linux-hardening.py', 'macos-hardening.py'):
-                shutil.copy2(ROOT / 'scripts' / name, root / 'scripts' / name)
+            stage_make_fixture(root)
             (root / 'VERSION').write_text('6.1.0\n')
             (root / 'VERSION-DEV').write_text('6.2.0-alpha\n')
             # Selecting a file older than the generated header must still work.

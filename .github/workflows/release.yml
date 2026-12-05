@@ -402,7 +402,7 @@ jobs:
           if-no-files-found: error
 
   build-wasm:
-    needs: [license-compliance, build]
+    needs: license-compliance
     name: Build WebAssembly SDK on Linux
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -448,15 +448,7 @@ jobs:
           "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSDK_VERSION"
           rustup toolchain install nightly --profile minimal --component rust-src
 
-      - name: Download native signature interoperability fixture
-        uses: actions/download-artifact@v8
-        with:
-          name: native-signature-interop-v${{ needs.license-compliance.outputs.version }}
-          path: build/tmp
-
       - name: Build, package and test the extracted WebAssembly SDK
-        env:
-          HCPABE_REQUIRE_NATIVE_INTEROP: '1'
         run: |
           source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
           make wasm -j4
@@ -484,9 +476,84 @@ jobs:
             build/release/SHA256SUMS.txt
           if-no-files-found: error
 
+  verify-wasm-interop:
+    needs: [license-compliance, build, build-wasm]
+    name: Verify native and WebAssembly interoperability
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      HCPABE_REQUIRE_NATIVE_INTEROP: '1'
+      HCPABE_REQUIRE_OPENSSL_TESTS: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          lfs: false
+          persist-credentials: false
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Install OpenSSL for WebAssembly interoperability
+        shell: bash
+        run: |
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          brew install --force-bottle openssl@3
+          echo "$(brew --prefix openssl@3)/bin" >> "$GITHUB_PATH"
+
+      - name: Require OpenSSL ML-DSA and PBMAC1 capabilities
+        run: python scripts/check-openssl.py
+
+      - name: Download the tested WebAssembly SDK from this run
+        uses: actions/download-artifact@v8
+        with:
+          name: release-wasm-v${{ needs.license-compliance.outputs.version }}
+          path: build/release
+
+      - name: Download native signature interoperability fixture
+        uses: actions/download-artifact@v8
+        with:
+          name: native-signature-interop-v${{ needs.license-compliance.outputs.version }}
+          path: build/tmp
+
+      - name: Verify downloaded SDK checksums
+        working-directory: build/release
+        run: sha256sum --strict -c SHA256SUMS.txt
+
+      - name: Require native interoperability against the extracted WebAssembly SDK
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          import runpy
+          import zipfile
+
+          root = Path.cwd()
+          package = runpy.run_path('scripts/package-release.py')
+          version = package['version_string']((root / os.environ['VERSION_FILE']).read_text().strip())
+          archive = root / 'build/release' / (package['wasm_archive_name'](version) + '.zip')
+          with zipfile.ZipFile(archive) as zipped:
+              if zipped.read(f'{archive.stem}/VERSION').decode('utf-8').strip() != version:
+                  raise ValueError('WebAssembly SDK version differs from the selected version')
+          package['verify_wasm_runtime'](root, archive, version)
+          PY
+
+      - name: Retain WebAssembly interoperability hardening evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: wasm-interop-hardening-v${{ needs.license-compliance.outputs.version }}
+          path: build/reports/security/wasm-package-hardening.json
+          if-no-files-found: warn
+
   publish:
     name: Attach all platform packages to release
-    needs: [build, build-wasm]
+    needs: [build, build-wasm, verify-wasm-interop]
     if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-22.04
     permissions:

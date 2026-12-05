@@ -6,8 +6,12 @@ icon: lucide/tags
 
 Pushing a `v*` tag or publishing a GitHub Release builds and tests Windows x64
 (MSVC), Linux x86_64, macOS Intel, and macOS Apple Silicon on native runners.
-A separate Linux job builds the WebAssembly SDK and runs the Node.js smoke
-suite against the extracted ZIP. The release attaches all four native SDK
+A separate Linux job builds the WebAssembly SDK and runs the Node.js runtime
+suite against the extracted ZIP. Native and WASM builds start in parallel after
+licensing checks. A subsequent interoperability job verifies the WASM archive's
+checksum and version, then tests it against the native Linux signature fixture.
+All these jobs must pass before publication or downstream npm/Python packaging.
+The release attaches all four native SDK
 ZIPs, the WASM ZIP, and `SHA256SUMS.txt` after every check passes. Vault is built
 separately by **Build Vault Plugin**. A manual workflow run produces downloadable
 Actions artifacts.
